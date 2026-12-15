@@ -1,0 +1,73 @@
+# ------------------------------------------------------------------
+# Project
+# ------------------------------------------------------------------
+[project]
+name = "engram"
+# The version is written here, because engram is an application and not a library.
+version = "0.1.0"
+description = "A flashcard web application that schedules reviews with spaced repetition."
+requires-python = ">=3.13"
+authors = [
+    {name = "Sherzod Juraev"},
+]
+license = "AGPL-3.0-only"
+
+# What engram needs at run time. The extra `standard` adds the web server (uvicorn), the test
+# client (httpx) and the other packages that FastAPI recommends for an application.
+dependencies = [
+    "fastapi[standard]>=0.168.1",
+]
+
+# ------------------------------------------------------------------
+# Dependency groups
+# ------------------------------------------------------------------
+[dependency-groups]
+# pytest runs the tests and pytest-sugar shows the progress. Used by the nox sessions `tests`
+# and `types`.
+dev-test = [
+    "pytest>=9.2.0",
+    "pytest-sugar>=1.0",
+]
+# ruff checks and formats the code (nox session `lint`).
+dev-lint = ["ruff>=0.17.5"]
+# mypy checks the types in strict mode (nox session `types`).
+dev-types = ["mypy>=2.4.1"]
+# interrogate counts the docstrings (nox session `docstrings`).
+dev-docstring = ["interrogate>=1.7.0"]
+# All the `dev-*` groups above. `uv sync` installs this group by default.
+dev = [
+    {include-group = "dev-test"},
+    {include-group = "dev-lint"},
+    {include-group = "dev-types"},
+    {include-group = "dev-docstring"},
+]
+# Nox, which runs all the checks (`uv sync --group nox`).
+nox = ["nox>=2026.10.20"]
+
+# ------------------------------------------------------------------
+# Interrogate
+# ------------------------------------------------------------------
+[tool.interrogate]
+# The docstring coverage must be 100%.
+fail-under = 100
+# Show the result of each file.
+verbose = 1
+quiet = false
+# Regular expressions of names that are skipped: none.
+whitelist-regex = []
+color = true
+# Folders that are not checked.
+exclude = [
+    "tests",
+]
+# All the ignore-* options are false, so nothing is exempt: a private function, an `__init__`, a
+# magic method, a nested function and a module need a docstring like everything else.
+ignore-init-method = false
+ignore-init-module = false
+ignore-magic = false
+ignore-semiprivate = false
+ignore-private = false
+ignore-property-decorators = false
+ignore-module = false
+ignore-nested-functions = false
+ignore-nested-classes = false
