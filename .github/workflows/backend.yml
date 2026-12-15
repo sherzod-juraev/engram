@@ -1,0 +1,62 @@
+# Continuous integration of the backend. The nox sessions of `backend/noxfile.py` run on every
+# pull request to `main` and on every push to `main`, in the same way as on a local computer.
+name: Backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The token of the workflow can only read the contents of the repository.
+permissions:
+  contents: read
+
+# A newer run of this workflow on the same branch cancels the older one that is still running.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # `pyproject.toml`, `uv.lock`, and `noxfile.py` are in this folder. The setting applies to the
+    # `run` steps only, not to the `uses` steps.
+    working-directory: backend
+
+jobs:
+  quality:
+    name: Lint, types, docstrings
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # Only nox is installed here. Each nox session installs the groups that it needs.
+      - name: Install nox
+        run: uv sync --locked --only-group nox
+      - name: Run lint, types and docstrings
+        run: uv run --no-sync nox -s lint types docstrings
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install nox
+        run: uv sync --locked --only-group nox
+      - name: Run the tests
+        run: uv run --no-sync nox -s tests
