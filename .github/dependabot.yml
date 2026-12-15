@@ -1,0 +1,39 @@
+# Dependabot opens pull requests that update the dependencies once a week. Every pull request is
+# checked by the workflow `backend.yml`, like any other change.
+version: 2
+
+updates:
+  # The actions that the workflows in `.github/workflows/` use.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+    # The title of the pull request follows Conventional Commits: `ci: bump ...`.
+    commit-message:
+      prefix: "ci"
+    # All the updates of the actions arrive in one pull request.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # The Python dependencies of the backend, which are locked in `backend/uv.lock`.
+  - package-ecosystem: "uv"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+    # Only `uv.lock` changes. The lower bounds in `pyproject.toml` are written by hand, so
+    # Dependabot leaves that file as it is.
+    versioning-strategy: lockfile-only
+    # The title of the pull request follows Conventional Commits: `build(backend): bump ...`.
+    commit-message:
+      prefix: "build(backend)"
+    # All the updates of the Python packages arrive in one pull request.
+    groups:
+      python-dependencies:
+        patterns:
+          - "*"
