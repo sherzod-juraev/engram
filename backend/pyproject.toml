@@ -71,3 +71,12 @@ ignore-property-decorators = false
 ignore-module = false
 ignore-nested-functions = false
 ignore-nested-classes = false
+
+# ------------------------------------------------------------------
+# FastAPI
+# ------------------------------------------------------------------
+[tool.fastapi]
+# The application that `fastapi dev` and `fastapi run` start: the variable `app` in the module
+# `engram/main.py`. Run the commands in the `backend/` folder. Change this line when the module
+# or the variable is renamed.
+entrypoint = "engram.main:app"
