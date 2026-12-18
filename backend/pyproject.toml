@@ -73,6 +73,98 @@ ignore-nested-functions = false
 ignore-nested-classes = false
 
 # ------------------------------------------------------------------
+# Ruff
+# ------------------------------------------------------------------
+# Ruff checks and formats the code. The nox session `lint` runs both commands.
+[tool.ruff]
+# The oldest Python that engram supports. It follows `requires-python` above.
+target-version = "py313"
+# The maximum length of a line. The formatter wraps the code at this length.
+line-length = 100
+
+[tool.ruff.format]
+# Format the code examples inside docstrings in the same way as the rest of the code, with lines
+# of at most 88 characters.
+docstring-code-format = true
+docstring-code-line-length = 88
+
+[tool.ruff.lint]
+# The enabled rule groups. Without `select`, Ruff enables only a small default set.
+select = [
+    "B",       # flake8-bugbear: likely bugs and risky patterns
+    "C4",      # flake8-comprehensions: simpler list, dict and set comprehensions
+    "D",       # pydocstyle: docstrings of public modules, classes and functions
+    "E",       # pycodestyle errors
+    "F",       # Pyflakes: unused imports and undefined names
+    "I",       # isort: sorted imports
+    "N",       # pep8-naming
+    "RUF012",  # a mutable class attribute needs `ClassVar`
+    "RUF022",  # the entries of `__all__` are sorted
+    "SIM",     # flake8-simplify: simpler code
+    "UP",      # pyupgrade: modern syntax for the target version
+    "W",       # pycodestyle warnings
+]
+
+[tool.ruff.lint.pydocstyle]
+# The docstring style. The numpy convention also turns off the pydocstyle rules that
+# contradict each other.
+convention = "numpy"
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies as default values, for example `db = Depends(get_db)`. The rule
+# B008 forbids a function call in a default value, so these calls are marked as safe.
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Depends",
+    "fastapi.Path",
+    "fastapi.Query",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A test function is named by what it checks, so it does not need a docstring.
+"tests/**" = ["D"]
+
+# ------------------------------------------------------------------
+# mypy
+# ------------------------------------------------------------------
+# mypy checks the types. The nox session `types` runs it.
+[tool.mypy]
+# The oldest Python that engram supports. It follows `requires-python` above.
+python_version = "3.13"
+# Strict mode turns on all the optional checks, for example no function may lack annotations.
+strict = true
+
+# The tests may leave their functions without annotations.
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+# ------------------------------------------------------------------
+# pytest
+# ------------------------------------------------------------------
+# The nox session `tests` runs pytest.
+[tool.pytest]
+# Stop with a clear message if the installed pytest is older than 9.0. The `[tool.pytest]` table
+# is supported since that version.
+minversion = "9.0"
+# Without path arguments, pytest searches only this folder.
+testpaths = ["tests"]
+# Add `backend/` to `sys.path`, so that the tests can write `import engram`. The project has no
+# build system, so uv does not install `engram` as a package.
+pythonpath = ["."]
+# How a test file, a test class and a test function are named.
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+# -v: one line per test. --tb=short: short tracebacks. --strict-markers: an unknown marker is an
+# error. --strict-config: a mistake in this file is an error.
+addopts = ["-v", "--tb=short", "--strict-markers", "--strict-config"]
+# Every warning becomes an error, so a new deprecation fails the run at once. A test that
+# expects a warning uses `pytest.warns`.
+filterwarnings = ["error"]
+
+# ------------------------------------------------------------------
 # FastAPI
 # ------------------------------------------------------------------
 [tool.fastapi]
