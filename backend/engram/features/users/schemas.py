@@ -24,6 +24,8 @@ class UserCreate(BaseModel):
         a request small. It is not a rule for good passwords.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 

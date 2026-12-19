@@ -28,11 +28,11 @@ from engram.features.users.service import (
 
 router = APIRouter(tags=["users"])
 
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
+_SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=UserRead)
-async def register(data: UserCreate, session: SessionDep) -> User:
+async def register(data: UserCreate, session: _SessionDep) -> User:
     """Register a new user.
 
     Parameters
@@ -62,7 +62,7 @@ async def register(data: UserCreate, session: SessionDep) -> User:
 
 @router.post("/auth/login", response_model=TokenRead)
 async def login(
-    form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep
+    form: Annotated[OAuth2PasswordRequestForm, Depends()], session: _SessionDep
 ) -> TokenRead:
     """Log in with an email and a password and receive an access token.
 
@@ -99,7 +99,7 @@ async def login(
 
 @router.get("/users/me", response_model=UserRead)
 async def read_me(
-    user_id: Annotated[UUID, Depends(get_current_user_id)], session: SessionDep
+    user_id: Annotated[UUID, Depends(get_current_user_id)], session: _SessionDep
 ) -> User:
     """Return the user who owns the access token of the request.
 

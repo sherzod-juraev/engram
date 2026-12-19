@@ -62,6 +62,15 @@ async def test_register_refuses_invalid_input(client, email: str, password: str)
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
+async def test_register_refuses_an_unknown_field(client) -> None:
+    """The answer is 422, so a field such as ``is_admin`` is not ignored in silence."""
+    body = {"email": new_email(), "password": PASSWORD, "is_admin": True}
+
+    response = await client.post("/auth/register", json=body)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
 async def test_login_gives_a_token_of_the_user(client) -> None:
     """The token belongs to the registered user, also if the email is typed in uppercase."""
     email = new_email()

@@ -107,8 +107,18 @@ select = [
     "RUF012",  # a mutable class attribute needs `ClassVar`
     "RUF022",  # the entries of `__all__` are sorted
     "SIM",     # flake8-simplify: simpler code
+    "TC",      # flake8-type-checking: imports used only in type hints go under TYPE_CHECKING
     "UP",      # pyupgrade: modern syntax for the target version
     "W",       # pycodestyle warnings
+]
+
+[tool.ruff.lint.flake8-type-checking]
+# Pydantic and SQLAlchemy read the type hints of these classes at run time, so the rules TC001 to
+# TC003 must not move the imports of those types under `TYPE_CHECKING`. The models inherit from
+# `Base`, which Ruff cannot trace back to `DeclarativeBase` from another file.
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "engram.core.database.Base",
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -127,6 +137,11 @@ extend-immutable-calls = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# FastAPI reads the type hints of the parameters of routes and dependencies at run time, so their
+# imports cannot move under `TYPE_CHECKING`. The rules TC001 to TC003 are off in these files.
+"engram/core/database.py" = ["TC001", "TC002", "TC003"]
+"engram/core/dependencies.py" = ["TC001", "TC002", "TC003"]
+"engram/features/*/router.py" = ["TC001", "TC002", "TC003"]
 # A test function is named by what it checks, so it does not need a docstring.
 "tests/**" = ["D"]
 # Alembic writes the migration files and `env.py` is a script, so they have no docstrings.
