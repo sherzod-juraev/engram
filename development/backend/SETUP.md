@@ -5,9 +5,12 @@
 ```text
 backend/
 ├── engram/                     # Source code
-│   ├── core/                   # Shared infrastructure: configuration and the database
+│   ├── core/                   # Shared infrastructure: configuration, database, authentication
 │   │   ├── config.py           # Settings models and the reader of the TOML file
-│   │   └── database.py         # Engine, session factory and the get_session dependency
+│   │   ├── database.py         # Engine, session factory and the get_session dependency
+│   │   ├── dependencies.py     # get_current_user_id: the user id from the bearer token
+│   │   ├── security.py         # Password hashing and access tokens
+│   │   └── startup.py          # check_startup: validates all the settings at start-up
 │   ├── scheduler/              # The SM-2 scheduler: pure Python, no other dependencies
 │   │   ├── __init__.py         # Public names of the package
 │   │   ├── models.py           # Grade, CardState and new_card
@@ -22,6 +25,7 @@ backend/
 │   ├── core/                   # Tests of engram/core/
 │   ├── scheduler/              # Tests of engram/scheduler/
 │   ├── conftest.py             # Shared fixtures: a clean configuration cache
+│   ├── helpers.py              # Builds the text of configuration files for the tests
 │   ├── test_health.py          # Tests of the health endpoint of engram/main.py
 │   └── test_lifespan.py        # Tests of the lifespan of engram/main.py
 ├── .gitignore                  # Git ignore rules of the backend
@@ -56,20 +60,28 @@ cp config.example.toml config.toml    # in the backend/ folder; then edit config
 | | `name` | text | Name of the database |
 | | `user` | text | Name of the database user |
 | | `password` | text | Password of the database user |
+| `[auth]` | `secret_key` | text | Key that signs the access tokens; at least 32 characters |
+| | `algorithm` | text | Signing algorithm of the tokens; only `HS256` is allowed |
+| | `access_token_expire_minutes` | integer | Minutes that an access token stays valid; greater than zero |
 
 - The path of the file comes from the environment variable `ENGRAM_CONFIG`. Without it, the file
   `backend/config.toml` is read.
-- The file is checked when the application starts. A missing file, a missing table, a missing key,
-  an unknown key or a value of a wrong type stops the application with a message that names the
-  problem. A wrong value is never printed, so a secret cannot leak into the message.
+- The file is checked when the application starts: the lifespan calls `check_startup()`, which
+  loads every table. A missing file, a missing table, a missing key, an unknown key or an invalid
+  value stops the application with a message that names the problem. A wrong value is never
+  printed, so a secret cannot leak into the message.
+- Create the secret key with
+  `python -c "import secrets; print(secrets.token_urlsafe(48))"`. The value in
+  `config.example.toml` is too short on purpose, so the application does not start until it is
+  replaced.
 - The application does not connect to the database at start-up. The first connection opens when
   the first query runs.
 - For local work, any database user who may create tables is enough. A deployment should use a
   user that has rights on the engram database only.
 
 > [!WARNING]
-> `config.toml` holds the password of the database, so git ignores it. Never commit it. Only
-> `config.example.toml`, with fake values, belongs in the repository.
+> `config.toml` holds the password of the database and the secret key, so git ignores it. Never
+> commit it. Only `config.example.toml`, with fake values, belongs in the repository.
 
 ## Running the application
 
@@ -156,6 +168,8 @@ The runtime dependencies are in `[project]`:
 | `sqlalchemy[asyncio]` | The ORM and the asynchronous engine; the extra adds greenlet |
 | `asyncpg` | The asynchronous PostgreSQL driver |
 | `alembic` | The database migrations, applied on every deployment with `alembic upgrade head` |
+| `argon2-cffi` | The Argon2id hashing of passwords |
+| `pyjwt` | The creation and the check of the JSON Web Tokens |
 
 The tools for development are in dependency groups, and each nox session installs only the groups
 that it needs.

@@ -29,7 +29,7 @@ The backend has four parts: three inside the Python package `engram`, and the Al
 | Part | Module | Responsibility |
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
-| Core | `engram/core/` | Shared infrastructure: the configuration and the database connection |
+| Core | `engram/core/` | Shared infrastructure: the configuration, the database connection and the building blocks of authentication |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
@@ -72,13 +72,15 @@ flowchart LR
 ### Configuration
 
 [`core/config.py`](../backend/engram/core/config.py) reads a TOML file. Each table has one frozen
-Pydantic model; the only model now is `DatabaseSettings` for the table `[database]`. The password
-is a `SecretStr`, so its `repr` shows only asterisks.
+Pydantic model: `DatabaseSettings` for the table `[database]` and `AuthSettings` for the table
+`[auth]`. The password and the secret key are `SecretStr`, so their `repr` shows only asterisks.
+The secret key must have at least 32 characters, and the algorithm can only be `HS256`, so a
+mistake in the file cannot turn on a weak signature.
 
-`get_database_settings()` reads the file on its first call, validates the table and caches the
-result, so every later call gets the same object. The models forbid unknown keys, and they report a
-wrong value without printing it. The file path comes from `ENGRAM_CONFIG` or, by default, from
-`backend/config.toml`. The setup steps are in the
+`get_database_settings()` and `get_auth_settings()` read the file on their first call, validate
+the table and cache the result, so every later call gets the same object. The models forbid unknown
+keys, and they report a wrong value without printing it. The file path comes from `ENGRAM_CONFIG`
+or, by default, from `backend/config.toml`. The setup steps are in the
 [backend setup](backend/SETUP.md#configuration).
 
 ### Database
@@ -101,11 +103,43 @@ generated. The [conventions](backend/CONVENTIONS.md#database) describe how they 
 The URL of the engine is built from its parts, so a special character in the password is escaped.
 `get_session` never commits: the code that changes data calls `await session.commit()` itself.
 
+### Security
+
+[`core/security.py`](../backend/engram/core/security.py) holds the building blocks of
+authentication. It knows no database and no user model.
+
+| Function | Result |
+|:---------|:-------|
+| `hash_password(password)` | An Argon2id hash, computed in a thread pool |
+| `verify_password(password, password_hash)` | `True` or `False`, computed in a thread pool |
+| `create_access_token(user_id, settings)` | A signed JWT with the claims `sub`, `iat` and `exp` |
+| `decode_access_token(token, settings)` | The user id, or `InvalidAccessTokenError` |
+
+Hashing is slow and uses much memory on purpose, because that makes guessing passwords expensive.
+In the event loop it would block every other request, so both functions run it in a thread pool.
+`decode_access_token` accepts only the algorithm of the settings and never the one that the header
+of the token names, and it requires the claims `exp` and `sub`. Every kind of invalid token raises
+the same exception.
+
+[`core/dependencies.py`](../backend/engram/core/dependencies.py) defines `get_current_user_id`. It
+reads the bearer token of the request and returns the user id, or answers 401 with the header
+`WWW-Authenticate: Bearer`. The id comes from the token alone, without a query to the database.
+So a feature needs only the id, for example as the owner of a deck, and `core` needs no `User`
+model. The consequence is that a token stays valid until it expires, even if its user was deleted
+meanwhile.
+
+### Start-up check
+
+[`core/startup.py`](../backend/engram/core/startup.py) defines `check_startup()`, which calls every
+settings function. A mistake in the configuration file then stops the application at start-up, not
+at the first use of a setting. A new settings function must be added to it, and a test fails if one
+is missing. The check does not connect to the database or to any other service.
+
 ### Lifespan
 
-The lifespan in `main.py` creates the engine and the session factory when the application starts
-and keeps them in `app.state`. `get_session` reads the factory from there. When the application
-stops, the lifespan disposes the engine and so closes its connections.
+The lifespan in `main.py` first calls `check_startup()`. Then it creates the engine and the
+session factory and keeps them in `app.state`. `get_session` reads the factory from there. When the
+application stops, the lifespan disposes the engine and so closes its connections.
 
 ```mermaid
 sequenceDiagram
@@ -114,8 +148,10 @@ sequenceDiagram
     participant Core as core
     participant Route as a route
     App->>Life: start
+    Life->>Core: check_startup()
+    Core-->>Life: every table of the file is valid
     Life->>Core: get_database_settings()
-    Core-->>Life: validated settings
+    Core-->>Life: database settings
     Life->>Core: create_engine and create_sessionmaker
     Life->>App: app.state.engine and app.state.sessionmaker
     Route->>Core: Depends(get_session)
@@ -245,6 +281,11 @@ The [CI](backend/SETUP.md#continuous-integration) runs these checks on every pul
 | A state is immutable and its `due` is timezone-aware | `tests/scheduler/test_models.py` |
 | The SM-2 results are correct | `tests/scheduler/test_sm2.py`, with results calculated by hand |
 | The configuration is validated and its secrets stay hidden | `tests/core/test_config.py` |
+| The secret key is long enough and only one algorithm is allowed | `tests/core/test_config.py` |
+| Passwords are hashed and verified in a thread pool | `tests/core/test_security.py` |
+| A token is accepted only with the right signature, algorithm, expiry and claims | `tests/core/test_security.py` |
+| A request without a valid token gets 401 | `tests/core/test_dependencies.py` |
+| The start-up stops on an invalid file, and every settings function is checked | `tests/core/test_startup.py`, `tests/test_lifespan.py` |
 | The engine and the sessions are built correctly | `tests/core/test_database.py` |
 | The engine and a session connect to a real PostgreSQL server | `tests/core/test_database_connection.py`, with a service container in the CI |
 | Every migration applies to an empty database | `migrations` session in the `Tests` job of the CI |
