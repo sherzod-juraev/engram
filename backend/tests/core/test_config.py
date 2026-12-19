@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from engram.core.config import (
+    DEFAULT_CONFIG_PATH,
+    DatabaseSettings,
+    _config_path,
+    get_database_settings,
+)
+
+
+def test_valid_file_gives_database_settings(write_config) -> None:
+    write_config()
+
+    settings = get_database_settings()
+
+    assert settings.host == "localhost"
+    assert settings.port == 5432
+    assert settings.name == "engram"
+    assert settings.user == "engram"
+    assert settings.password.get_secret_value() == "secret-password"
+
+
+def test_password_is_hidden_in_repr(write_config) -> None:
+    write_config()
+
+    settings = get_database_settings()
+
+    assert "secret-password" not in repr(settings)
+    assert "secret-password" not in str(settings)
+
+
+def test_settings_are_frozen(write_config) -> None:
+    write_config()
+    settings = get_database_settings()
+
+    with pytest.raises(ValidationError):
+        settings.host = "other"
+
+
+def test_settings_are_cached(write_config) -> None:
+    write_config()
+
+    assert get_database_settings() is get_database_settings()
+
+
+def test_missing_key_is_an_error(write_config) -> None:
+    write_config(
+        """
+[database]
+host = "localhost"
+port = 5432
+name = "engram"
+password = "secret-password"
+"""
+    )
+
+    with pytest.raises(ValidationError, match="user"):
+        get_database_settings()
+
+
+def test_wrong_type_is_an_error_without_the_value(write_config) -> None:
+    write_config(
+        """
+[database]
+host = "localhost"
+port = "not a number"
+name = "engram"
+user = "engram"
+password = 12345
+"""
+    )
+
+    with pytest.raises(ValidationError) as error:
+        get_database_settings()
+
+    assert "port" in str(error.value)
+    assert "not a number" not in str(error.value)
+    assert "12345" not in str(error.value)
+
+
+def test_unknown_key_is_an_error(write_config) -> None:
+    write_config(
+        """
+[database]
+host = "localhost"
+port = 5432
+name = "engram"
+user = "engram"
+password = "secret-password"
+pasword = "typo"
+"""
+    )
+
+    with pytest.raises(ValidationError, match="pasword"):
+        get_database_settings()
+
+
+def test_missing_table_is_an_error(write_config) -> None:
+    write_config('[databse]\nhost = "localhost"\n')
+
+    with pytest.raises(ValueError, match=r"The table \[database\] is missing"):
+        get_database_settings()
+
+
+def test_missing_file_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENGRAM_CONFIG", str(tmp_path / "missing.toml"))
+
+    with pytest.raises(FileNotFoundError):
+        get_database_settings()
+
+
+def test_invalid_toml_is_an_error(write_config) -> None:
+    write_config("[database\nhost = ")
+
+    with pytest.raises(tomllib.TOMLDecodeError):
+        get_database_settings()
+
+
+def test_environment_variable_selects_the_file(write_config) -> None:
+    path = write_config()
+
+    assert _config_path() == path
+
+
+def test_default_path_is_used_without_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ENGRAM_CONFIG", raising=False)
+
+    assert _config_path() == DEFAULT_CONFIG_PATH
+    assert DEFAULT_CONFIG_PATH.name == "config.toml"
+    assert DEFAULT_CONFIG_PATH.parent == Path(__file__).parents[2]
+
+
+def test_example_file_is_valid(monkeypatch: pytest.MonkeyPatch) -> None:
+    example = DEFAULT_CONFIG_PATH.with_name("config.example.toml")
+    monkeypatch.setenv("ENGRAM_CONFIG", str(example))
+
+    assert isinstance(get_database_settings(), DatabaseSettings)
