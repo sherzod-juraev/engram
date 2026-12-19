@@ -12,6 +12,11 @@ backend/
 │   │   ├── security.py         # Password hashing and access tokens
 │   │   └── startup.py          # check_startup: validates all the settings at start-up
 │   ├── features/               # One sub-package for each feature of the application
+│   │   ├── decks/              # The decks of a user
+│   │   │   ├── models.py       # The model Deck
+│   │   │   ├── router.py       # POST /decks, GET /decks and GET, PATCH, DELETE /decks/{deck_id}
+│   │   │   ├── schemas.py      # DeckCreate, DeckUpdate and DeckRead
+│   │   │   └── service.py      # create_deck, list_decks, get_deck, update_deck and delete_deck
 │   │   ├── users/              # Registration, login and the current user
 │   │   │   ├── models.py       # The model User
 │   │   │   ├── router.py       # POST /auth/register, POST /auth/login and GET /users/me
@@ -32,8 +37,9 @@ backend/
 ├── tests/                      # Test suite, mirrors engram/
 │   ├── core/                   # Tests of engram/core/
 │   ├── features/               # Tests of engram/features/
+│   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
 │   │   ├── users/              # Tests of the model, the service and the endpoints of users
-│   │   ├── conftest.py         # Fixtures: a session and a client that roll back their changes
+│   │   ├── conftest.py         # Fixtures: a session, a client and two users (alice and bob)
 │   │   └── test_aggregators.py # Every feature is registered in the two collecting modules
 │   ├── scheduler/              # Tests of engram/scheduler/
 │   ├── conftest.py             # Shared fixtures: a clean configuration cache
@@ -114,8 +120,8 @@ documentation is at `/docs`. The application to start is set in `[tool.fastapi]`
 
 To try the users feature in the interactive documentation, open `/docs`, send
 `POST /auth/register` with an email and a password, press **Authorize**, enter the email and the
-password, and send `GET /users/me`. This writes a real row into the database of `config.toml`,
-because only the tests roll their changes back.
+password, and send `GET /users/me`. The same token works for the endpoints of `/decks`. This writes
+a real row into the database of `config.toml`, because only the tests roll their changes back.
 
 ## Database migrations
 

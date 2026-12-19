@@ -7,6 +7,12 @@
   service uses the models, and the router never queries the database itself. The
   [architecture](ARCHITECTURE.md#features) describes how a feature is added.
 - A response is described by a schema, never by a model, so a secret field cannot leave the server.
+- A schema of a request sets `model_config = ConfigDict(extra="forbid")`. Pydantic ignores an
+  unknown field by default, so a typo in a `PATCH` or an `owner_id` in a body would pass in
+  silence. With `forbid`, the answer is 422. A schema of a response does not need it.
+- A name at the top of a module that no other module imports starts with an underscore:
+  `_SessionDep`, `_TITLE_CONSTRAINT`. The names without an underscore are the interface of the
+  module, so a reader sees at once what the module offers.
 - The tools check the code, so the style is not repeated here: Ruff formats it with lines of at
   most 100 characters, and mypy checks it in strict mode. Every function in `engram` has type
   annotations.
@@ -42,10 +48,16 @@ if TYPE_CHECKING:
     from datetime import datetime
 ```
 
-> [!IMPORTANT]
-> A type that FastAPI, Pydantic or SQLAlchemy reads at run time must stay a normal import. These
-> libraries evaluate the annotations of routes, schemas and models, so a type in a
-> `TYPE_CHECKING` block would fail when the code runs.
+Ruff checks this with the `TC` rules, so a misplaced import fails the lint. Some code must keep
+a normal import, because a library reads its annotations at run time. The settings in
+`pyproject.toml` handle both cases:
+
+- A subclass of `pydantic.BaseModel` or of `Base` (the schemas and the models) is read by Pydantic
+  and SQLAlchemy. Ruff knows these base classes, so it leaves their imports alone.
+- FastAPI reads the annotations of the parameters of a route and of a dependency, for example
+  `Request`, `UUID` or `Annotated[...]`. The `TC001` to `TC003` rules are off in
+  `features/*/router.py`, `core/database.py` and `core/dependencies.py`. Put the import of such
+  a type at the top of these files. The files of a service use `TYPE_CHECKING` as usual.
 
 ## Database
 
@@ -68,6 +80,8 @@ if TYPE_CHECKING:
 | Index | `ix_<table>_<column>` | `ix_decks_title` |
 
 - Every model is a subclass of `Base`.
+- A column that has a unique constraint at its start needs no index of its own. The index of the
+  constraint serves the lookups, so `decks` has no `ix_decks_owner_id`.
 
 ### Migrations
 
@@ -123,4 +137,11 @@ if TYPE_CHECKING:
 - A test of a coroutine is marked with `pytest.mark.anyio`. The HTTP tests use
   `httpx.AsyncClient`, not `TestClient`, because both must share one event loop with the
   connection of the test.
+- A test of an endpoint that is limited to an owner uses two users, the fixtures `alice` and
+  `bob`. The test shows that `bob` gets 404 for a resource of `alice`, and that the resource did
+  not change.
+- Inside one test transaction PostgreSQL `now()` does not change, so every row gets the same
+  `created_at`. A test of an order sets `created_at` by hand.
+- A test is checked by breaking the code on purpose: remove the owner filter or `extra="forbid"`
+  and the test must fail.
 - Run one test with `uv run nox -s tests -- -k <name>`.
