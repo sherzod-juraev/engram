@@ -8,14 +8,13 @@
 
 A flashcard web application that schedules reviews with spaced repetition.
 
-## Status
+> [!NOTE]
+> The project is in its early development stage. The repository contains the
+> backend skeleton: a FastAPI application with a health endpoint, the quality
+> checks that run on every pull request, and weekly dependency updates by
+> Dependabot. The application has no user-facing feature yet.
 
-The project is in its early development stage. The repository contains the
-backend skeleton: a FastAPI application with a health endpoint, the quality
-checks that run on every pull request, and weekly dependency updates by
-Dependabot. The application has no user-facing feature yet.
-
-## Running the backend
+## Quick start
 
 The backend needs [uv](https://docs.astral.sh/uv/). When Python 3.13 or newer
 is missing, uv installs it. Run the commands in the `backend/` folder:
@@ -29,27 +28,19 @@ uv run fastapi dev
 The application listens on `http://127.0.0.1:8000`. The health endpoint is
 `GET /health`, and the interactive API documentation is at `/docs`.
 
-## Checking the backend
-
-The checks are the sessions of [nox](https://nox.thea.codes/):
-
-| Session      | What it does                                         |
-| ------------ | ---------------------------------------------------- |
-| `lint`       | Checks the style and the formatting with Ruff.       |
-| `types`      | Checks the types with mypy in strict mode.           |
-| `docstrings` | Checks that every object has a docstring.            |
-| `tests`      | Runs the tests with pytest.                          |
-
-Run all the sessions, or only one of them:
+To run the quality checks, install [nox](https://nox.thea.codes/) and run it:
 
 ```bash
-cd backend
 uv sync --group nox
 uv run nox
-uv run nox -s tests
 ```
 
-GitHub Actions runs the same sessions on every pull request to `main`.
+## Development
+
+| Document | Read it when |
+|:---------|:-------------|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | making a first change: issues, branches, commits and pull requests |
+| [Development guides](development/README.md) | setting up the backend, running the checks or writing code |
 
 ## License
 
