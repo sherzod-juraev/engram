@@ -7,6 +7,7 @@ applied first (``nox -s migrations``), as the continuous integration does.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from engram.core.config import get_database_settings
 from engram.core.database import create_engine, get_session
 from engram.main import app
+from tests.helpers import PASSWORD, new_email
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -65,3 +67,40 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
             yield client
     finally:
         app.dependency_overrides.clear()
+
+
+@dataclass(frozen=True)
+class Account:
+    """A registered user and the header that authenticates its requests.
+
+    Attributes
+    ----------
+    id : str
+        The id of the user, as the text that the API gives.
+    headers : dict[str, str]
+        The header ``Authorization`` with the access token of the user.
+    """
+
+    id: str
+    headers: dict[str, str]
+
+
+async def _register_and_login(client: AsyncClient) -> Account:
+    """Register a new user through the API and log in, as a real client does."""
+    email = new_email()
+    registered = await client.post("/auth/register", json={"email": email, "password": PASSWORD})
+    logged_in = await client.post("/auth/login", data={"username": email, "password": PASSWORD})
+    token = logged_in.json()["access_token"]
+    return Account(id=registered.json()["id"], headers={"Authorization": f"Bearer {token}"})
+
+
+@pytest.fixture
+async def alice(client: AsyncClient) -> Account:
+    """Give a registered user. Together with ``bob`` it tests that users are kept apart."""
+    return await _register_and_login(client)
+
+
+@pytest.fixture
+async def bob(client: AsyncClient) -> Account:
+    """Give a second registered user, who must not reach the data of ``alice``."""
+    return await _register_and_login(client)
