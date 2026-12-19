@@ -63,7 +63,7 @@ if TYPE_CHECKING:
 |:-------|:--------|:--------|
 | Primary key | `pk_<table>` | `pk_users` |
 | Foreign key | `fk_<table>_<column>_<referred table>` | `fk_decks_owner_id_users` |
-| Unique constraint | `uq_<table>_<column>` | `uq_users_email` |
+| Unique constraint | `uq_<table>_<column 1>_<column 2>...`, with all its columns | `uq_users_email`, `uq_decks_owner_id_title` |
 | Check constraint | `ck_<table>_<name given in the model>` | `ck_decks_title_not_empty` |
 | Index | `ix_<table>_<column>` | `ix_decks_title` |
 
