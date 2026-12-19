@@ -3,6 +3,8 @@
 The name, the version and the description of the application are read from ``pyproject.toml``.
 """
 
+from __future__ import annotations
+
 import tomllib
 from pathlib import Path
 

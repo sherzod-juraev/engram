@@ -4,9 +4,14 @@ This module is pure: it imports nothing from the rest of engram, so the schedule
 and tested without the API and without the database.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass
-from datetime import datetime
 from enum import IntEnum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 # The state of a card that has never been reviewed.
 INITIAL_EASE_FACTOR = 2.5
