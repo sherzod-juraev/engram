@@ -1,35 +1,19 @@
-# Architecture
+# Backend architecture
 
-This document describes the structure of what is built now. It does not describe plans. A pull
-request that changes the structure also changes this document.
-
-## Repository layout
-
-```text
-engram/
-├── .github/
-│   ├── ISSUE_TEMPLATE/         # Issue forms: bug, feature and task
-│   ├── workflows/              # CI: backend.yml runs the nox sessions
-│   ├── dependabot.yml          # Weekly dependency updates
-│   └── pull_request_template.md
-├── backend/                    # The FastAPI application and the scheduler
-├── development/                # Guides for the maintainers
-├── CONTRIBUTING.md             # Entry point for contributors
-├── LICENSE                     # GNU Affero General Public License v3.0
-└── README.md                   # Project overview
-```
-
-The file layout of `backend/` is in the [backend setup](backend/SETUP.md#project-structure).
+This document describes the structure of the backend as it is built now. It does not describe
+plans. A pull request that changes the structure also changes this document. The layout of the
+whole repository is in the [development guides](../README.md#repository-layout).
 
 ## Backend
 
-The backend has four parts: three inside the Python package `engram`, and the Alembic folder
+The backend has five parts: four inside the Python package `engram`, and the Alembic folder
 `migrations/` next to it.
 
 | Part | Module | Responsibility |
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
 | Core | `engram/core/` | Shared infrastructure: the configuration, the database connection and the building blocks of authentication |
+| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The first feature is `users` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
@@ -46,32 +30,37 @@ else. It is the core of the project, so it is kept as a pure Python package that
 understood, tested and replaced without the web framework or the database. The package `core`
 holds only what every feature needs.
 
-The imports follow four rules, and the arrows of the diagram show the allowed direction:
+The imports follow five rules, and the arrows of the diagram show the allowed direction:
 
-- `main` imports `core` to start the application.
-- A feature imports `core` when it needs the settings or a database session.
+- `main` imports `core` to start the application and `features/api.py` to include the endpoints.
+- `features/api.py` imports the router of every feature.
+- A feature imports `core` when it needs the settings, a database session or the current user.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
-- `migrations/env.py` imports `core` and the models of every feature.
+- `migrations/env.py` imports `core` and `features/models.py`, which imports the model module of
+  every feature.
 
 ```mermaid
 flowchart LR
     main["main.py"] --> core["core"]
-    feature["a feature"] --> core
-    main -. "later" .-> feature
+    main --> api["features/api.py"]
+    api --> feature["a feature"]
+    feature --> core
     migrations["migrations/env.py"] --> core
-    migrations -. "later" .-> feature
+    migrations --> models["features/models.py"]
+    models --> feature
     scheduler["scheduler"]
 ```
 
 > [!NOTE]
-> No feature exists yet, so no test enforces the rules about features. The scheduler rule is
-> already enforced, because the scheduler may import only the standard library.
+> A test checks that every feature is registered in `features/api.py` and `features/models.py`.
+> The scheduler rule is enforced too, because the scheduler may import only the standard library.
+> No test enforces the direction of the other imports.
 
 ## Core
 
 ### Configuration
 
-[`core/config.py`](../backend/engram/core/config.py) reads a TOML file. Each table has one frozen
+[`core/config.py`](../../backend/engram/core/config.py) reads a TOML file. Each table has one frozen
 Pydantic model: `DatabaseSettings` for the table `[database]` and `AuthSettings` for the table
 `[auth]`. The password and the secret key are `SecretStr`, so their `repr` shows only asterisks.
 The secret key must have at least 32 characters, and the algorithm can only be `HS256`, so a
@@ -81,18 +70,18 @@ mistake in the file cannot turn on a weak signature.
 the table and cache the result, so every later call gets the same object. The models forbid unknown
 keys, and they report a wrong value without printing it. The file path comes from `ENGRAM_CONFIG`
 or, by default, from `backend/config.toml`. The setup steps are in the
-[backend setup](backend/SETUP.md#configuration).
+[backend setup](SETUP.md#configuration).
 
 ### Database
 
-[`core/database.py`](../backend/engram/core/database.py) defines the class `Base` and three
+[`core/database.py`](../../backend/engram/core/database.py) defines the class `Base` and three
 functions. It keeps no global state except `Base.metadata`, the registry of the tables of all
 the models.
 
 `Base` is the parent class of every model. Its `metadata` has a naming convention, so every
 primary key, foreign key, unique constraint, check and index gets a predictable name, for
 example `pk_users` and `fk_decks_owner_id_users`. The names of tables and columns are not
-generated. The [conventions](backend/CONVENTIONS.md#database) describe how they are written.
+generated. The [conventions](CONVENTIONS.md#database) describe how they are written.
 
 | Function | Result |
 |:---------|:-------|
@@ -105,7 +94,7 @@ The URL of the engine is built from its parts, so a special character in the pas
 
 ### Security
 
-[`core/security.py`](../backend/engram/core/security.py) holds the building blocks of
+[`core/security.py`](../../backend/engram/core/security.py) holds the building blocks of
 authentication. It knows no database and no user model.
 
 | Function | Result |
@@ -121,19 +110,19 @@ In the event loop it would block every other request, so both functions run it i
 of the token names, and it requires the claims `exp` and `sub`. Every kind of invalid token raises
 the same exception.
 
-[`core/dependencies.py`](../backend/engram/core/dependencies.py) defines `get_current_user_id`. It
-reads the bearer token of the request and returns the user id, or answers 401 with the header
-`WWW-Authenticate: Bearer`. The id comes from the token alone, without a query to the database.
-So a feature needs only the id, for example as the owner of a deck, and `core` needs no `User`
-model. The consequence is that a token stays valid until it expires, even if its user was deleted
-meanwhile.
+[`core/dependencies.py`](../../backend/engram/core/dependencies.py) defines
+`get_current_user_id`. It reads the bearer token of the request and returns the user id, or
+answers 401 with the header `WWW-Authenticate: Bearer`. The id comes from the token alone, without
+a query to the database. So a feature needs only the id, for example as the owner of a deck, and
+`core` needs no `User` model. The consequence is that a token stays valid until it expires, even
+if its user was deleted meanwhile.
 
 ### Start-up check
 
-[`core/startup.py`](../backend/engram/core/startup.py) defines `check_startup()`, which calls every
-settings function. A mistake in the configuration file then stops the application at start-up, not
-at the first use of a setting. A new settings function must be added to it, and a test fails if one
-is missing. The check does not connect to the database or to any other service.
+[`core/startup.py`](../../backend/engram/core/startup.py) defines `check_startup()`, which calls
+every settings function. A mistake in the configuration file then stops the application at
+start-up, not at the first use of a setting. A new settings function must be added to it, and a
+test fails if one is missing. The check does not connect to the database or to any other service.
 
 ### Lifespan
 
@@ -163,6 +152,82 @@ sequenceDiagram
 The engine is stored in the application, not in a module, so each test can start its own
 application with its own engine, and an engine never outlives its event loop.
 
+## Features
+
+A feature is a folder in `engram/features/`. It holds one part of the application, from the
+database table to the endpoint. A feature has these files:
+
+| File | Responsibility |
+|:-----|:---------------|
+| `models.py` | The SQLAlchemy models of the feature, which are subclasses of `Base` |
+| `schemas.py` | The Pydantic models of the requests and the responses |
+| `service.py` | The rules of the feature, as functions that take an `AsyncSession`; they know nothing about HTTP |
+| `router.py` | The endpoints: it validates the input, calls the service and turns its results and errors into responses |
+
+The router calls the service, and the service uses the models. The router never queries the
+database itself. A response is described by a schema, not by a model, so a field such as
+`password_hash` cannot leave the server by mistake.
+
+Two modules collect the features, so that adding a feature changes neither `main.py` nor
+`migrations/env.py`:
+
+| Module | Content | Imported by |
+|:-------|:--------|:------------|
+| `features/api.py` | `api_router`, which includes the router of every feature, imported as `<feature>_router` | `main.py` |
+| `features/models.py` | The model module of every feature, imported as `<feature>_models` | `migrations/env.py` |
+
+A feature that is missing in `features/models.py` is invisible to autogenerate, which would then
+propose to drop its table. A feature that is missing in `features/api.py` has no endpoints. Both
+mistakes are silent, so `tests/features/test_aggregators.py` fails when a feature has a
+`models.py` or a `router.py` that its module does not import.
+
+To add a feature:
+
+1. Create the folder `engram/features/<name>/` with the files above.
+2. Import its model module in `features/models.py` as `<name>_models`.
+3. Import its router in `features/api.py` as `<name>_router` and include it in `api_router`.
+4. Write the migration, as the [backend setup](SETUP.md#changing-the-schema) describes.
+
+### Users
+
+The feature `users` registers a user, logs a user in and shows the current user. The table `users`
+has these columns:
+
+| Column | Type | Rule |
+|:-------|:-----|:-----|
+| `id` | `uuid` | The primary key; Python generates it |
+| `email` | `varchar(254)` | Unique and always in lowercase; the check constraint `ck_users_email_lowercase` refuses any other value |
+| `password_hash` | `varchar(255)` | The Argon2id hash; the password itself is never stored |
+| `created_at` | `timestamptz` | The moment of registration; the database sets it |
+
+The endpoints are the contract between the backend and the frontend:
+
+| Method and path | Authentication | Request | Success | Errors |
+|:----------------|:---------------|:--------|:--------|:-------|
+| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters) | 201: `id`, `email` | 409: the email is registered; 422: invalid input |
+| `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong |
+| `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email` | 401: no token, an invalid token, or a deleted user |
+
+The decisions behind them:
+
+- **One spelling of an email.** The service strips the whitespace and converts the email to
+  lowercase, in registration and in login. Pydantic changes only the domain part of an address, so
+  the service does the rest, and the check constraint makes the database refuse any other form.
+- **No query before the insert.** `create_user` inserts the row and lets the unique constraint
+  decide. A violation becomes `EmailAlreadyRegisteredError` and the answer 409. Two parallel
+  requests with the same email cannot both succeed, which a query before the insert would not
+  guarantee.
+- **The same answer for two mistakes.** An unknown email and a wrong password both give the same
+  401, so the answer does not tell which of the two is wrong.
+- **The login is an OAuth2 form.** The field `username` holds the email, as the standard names it,
+  so the Authorize button of the interactive documentation works.
+- **One access token.** The token lives for `access_token_expire_minutes`. There is no refresh
+  token and no revocation in this version, so a token stays valid until it expires. The endpoint
+  `/users/me` still checks that the user exists.
+
+The registration answers 409 for a known email, so a client can find out whether an address is
+registered. Rate limiting and email verification are not part of this version.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/) records every change of the database schema as a
@@ -186,12 +251,12 @@ flowchart TD
 ```
 
 `env.py` sets `target_metadata` to `Base.metadata`. This is what `alembic revision --autogenerate`
-compares with the database to write a migration. The offline mode (`--sql`) is not supported. The
-commands and the steps of a schema change are in the
-[backend setup](backend/SETUP.md#database-migrations).
+compares with the database to write a migration. It imports `engram.features.models`, which
+imports the model module of every feature, so `Base.metadata` knows every table, and a new
+feature does not change `env.py`. The offline mode (`--sql`) is not supported. The commands and
+the steps of a schema change are in the [backend setup](SETUP.md#database-migrations).
 
-> [!NOTE]
-> No model and no migration exist yet. The first migration comes with the first model.
+The first migration, `create users table`, creates the table `users`.
 
 ## Scheduler
 
@@ -273,7 +338,7 @@ factor after the update, so a grade acts at once. A new card answered with `GOOD
 
 ## How the checks protect the structure
 
-The [CI](backend/SETUP.md#continuous-integration) runs these checks on every pull request.
+The [CI](SETUP.md#continuous-integration) runs these checks on every pull request.
 
 | Property | Where it is checked |
 |:---------|:--------------------|
@@ -291,6 +356,11 @@ The [CI](backend/SETUP.md#continuous-integration) runs these checks on every pul
 | Every migration applies to an empty database | `migrations` session in the `Tests` job of the CI |
 | The lifespan keeps the engine in the state, disposes it, and refuses an invalid file | `tests/test_lifespan.py` |
 | The naming convention of `Base` gives the expected names | `tests/core/test_database.py` |
+| Every feature is registered in `features/api.py` and `features/models.py`, and its endpoints are served | `tests/features/test_aggregators.py` |
+| The table `users` refuses a duplicate email and an email in uppercase | `tests/features/users/test_models.py`, with a real database |
+| Registration stores a hash, normalizes the email and refuses a duplicate; the login checks the password | `tests/features/users/test_service.py` |
+| The endpoints follow the contract: the status codes, no hash in a response, the same 401 for an unknown email and a wrong password, and 401 for a deleted user | `tests/features/users/test_router.py` |
+| The tests of the features leave no row in the database | `tests/features/conftest.py`: each test runs in a transaction that is rolled back |
 | The migration files are linted and formatted | `lint` session: Ruff on `migrations/` |
 | All the code is typed | `types` session: mypy in strict mode |
 | Every object has a docstring | `docstrings` session: interrogate at 100% |

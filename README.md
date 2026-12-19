@@ -10,25 +10,32 @@ A flashcard web application that schedules reviews with spaced repetition.
 
 > [!NOTE]
 > The project is in its early development stage. The repository contains the
-> backend: a FastAPI application with a health endpoint and the SM-2
-> scheduler, a pure Python package that decides when a card is due again. The
-> quality checks run on every pull request, and Dependabot updates the
-> dependencies every week. The application has no user-facing feature yet. See
-> [ARCHITECTURE.md](development/ARCHITECTURE.md) for the structure.
+> backend: a FastAPI application with registration, login and a health
+> endpoint, a PostgreSQL schema that Alembic manages, and the SM-2 scheduler,
+> a pure Python package that decides when a card is due again. The quality
+> checks run on every pull request, and Dependabot updates the dependencies
+> every week. The application has no flashcard feature yet. See the
+> [backend architecture](development/backend/ARCHITECTURE.md) for the
+> structure.
 
 ## Quick start
 
-The backend needs [uv](https://docs.astral.sh/uv/). When Python 3.13 or newer
-is missing, uv installs it. Run the commands in the `backend/` folder:
+The backend needs [uv](https://docs.astral.sh/uv/) and a PostgreSQL 16 server
+with an empty database. When Python 3.13 or newer is missing, uv installs it.
+Copy `config.example.toml` to `config.toml`, write the database and the secret
+key in it, and run the commands in the `backend/` folder:
 
 ```bash
 cd backend
 uv sync
+uv run alembic upgrade head
 uv run fastapi dev
 ```
 
 The application listens on `http://127.0.0.1:8000`. The health endpoint is
-`GET /health`, and the interactive API documentation is at `/docs`.
+`GET /health`, and the interactive API documentation is at `/docs`. The
+[backend setup](development/backend/SETUP.md#configuration) describes every
+setting of the file.
 
 To run the quality checks, install [nox](https://nox.thea.codes/) and run it:
 
