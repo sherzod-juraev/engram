@@ -1,0 +1,9 @@
+# Copy this file to `config.toml` and replace the values. The file `config.toml` holds secrets,
+# so git ignores it. Set the environment variable ENGRAM_CONFIG to use another path.
+
+[database]
+host = "localhost"
+port = 5432
+name = "engram"
+user = "engram"
+password = "change-me"
