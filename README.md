@@ -10,9 +10,11 @@ A flashcard web application that schedules reviews with spaced repetition.
 
 > [!NOTE]
 > The project is in its early development stage. The repository contains the
-> backend skeleton: a FastAPI application with a health endpoint, the quality
-> checks that run on every pull request, and weekly dependency updates by
-> Dependabot. The application has no user-facing feature yet.
+> backend: a FastAPI application with a health endpoint and the SM-2
+> scheduler, a pure Python package that decides when a card is due again. The
+> quality checks run on every pull request, and Dependabot updates the
+> dependencies every week. The application has no user-facing feature yet. See
+> [ARCHITECTURE.md](development/ARCHITECTURE.md) for the structure.
 
 ## Quick start
 
