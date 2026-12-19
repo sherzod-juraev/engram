@@ -36,8 +36,9 @@ backend/
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - Python 3.13 or newer. When it is missing, uv installs it.
-- [PostgreSQL](https://www.postgresql.org/download/) for running the application. The tests and
-  the nox sessions do not need it.
+- [PostgreSQL](https://www.postgresql.org/download/) 16 or newer, with an empty database for the
+  application. The `tests` and `migrations` nox sessions connect to it, so a `config.toml` that
+  describes it must exist.
 
 ## Configuration
 
@@ -199,10 +200,13 @@ and runs the commands.
 | `lint` | `ruff check` and `ruff format --check` on `engram`, `tests`, `migrations` and `noxfile.py` |
 | `types` | `mypy` in strict mode on `engram` and on `tests` |
 | `docstrings` | `interrogate` on `engram`; the docstring coverage must be 100% |
-| `tests` | `pytest` |
+| `tests` | `pytest`; some tests connect to the database of `config.toml` |
+| `migrations` | `alembic upgrade head` on the database of `config.toml`; not run by default |
 
-`nox` without arguments runs all four sessions. A session stops at its first failing command, so
-fix it and run the session again.
+`nox` without arguments runs the first four sessions. The `migrations` session changes a database,
+so it runs only when it is named, for example `uv run nox -s migrations tests`.
+
+A session stops at its first failing command, so fix it and run the session again.
 
 ```bash
 uv sync --group nox             # install nox once
@@ -224,7 +228,12 @@ The workflow [`backend.yml`](../../.github/workflows/backend.yml) runs on every 
 | Job | Sessions |
 |:----|:---------|
 | Lint, types, docstrings | `lint`, `types`, `docstrings` |
-| Tests | `tests` |
+| Tests | `migrations`, `tests` |
+
+The `Tests` job starts a PostgreSQL 16 service container with a health check, writes a test
+`config.toml` for it, and selects the file with `ENGRAM_CONFIG`. The password in that file belongs
+to the temporary database of the job and is not a secret. The job applies the migrations to the
+empty database first, so every migration is tested, and then runs the tests.
 
 A newer run on the same branch cancels an older run that is still going.
 

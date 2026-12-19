@@ -246,6 +246,8 @@ The [CI](backend/SETUP.md#continuous-integration) runs these checks on every pul
 | The SM-2 results are correct | `tests/scheduler/test_sm2.py`, with results calculated by hand |
 | The configuration is validated and its secrets stay hidden | `tests/core/test_config.py` |
 | The engine and the sessions are built correctly | `tests/core/test_database.py` |
+| The engine and a session connect to a real PostgreSQL server | `tests/core/test_database_connection.py`, with a service container in the CI |
+| Every migration applies to an empty database | `migrations` session in the `Tests` job of the CI |
 | The lifespan keeps the engine in the state, disposes it, and refuses an invalid file | `tests/test_lifespan.py` |
 | The naming convention of `Base` gives the expected names | `tests/core/test_database.py` |
 | The migration files are linted and formatted | `lint` session: Ruff on `migrations/` |
