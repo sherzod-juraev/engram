@@ -3,10 +3,18 @@ from __future__ import annotations
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Integer, MetaData, String, Table
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.schema import CreateIndex, CreateTable
 
 from engram.core.config import DatabaseSettings
-from engram.core.database import create_engine, create_sessionmaker, get_session
+from engram.core.database import (
+    NAMING_CONVENTION,
+    Base,
+    create_engine,
+    create_sessionmaker,
+    get_session,
+)
 
 
 def make_settings(password: str = "secret-password") -> DatabaseSettings:
@@ -71,3 +79,37 @@ def test_get_session_gives_a_new_session_to_each_request() -> None:
     assert second.status_code == 200
     assert len(seen) == 2
     assert seen[0] is not seen[1]
+
+
+def test_base_uses_the_naming_convention() -> None:
+    assert Base.metadata.naming_convention == NAMING_CONVENTION
+
+
+def test_naming_convention_names_the_keys_the_indexes_and_the_checks() -> None:
+    metadata = MetaData(naming_convention=Base.metadata.naming_convention)
+    users = Table(
+        "users",
+        metadata,
+        Column("id", Integer, primary_key=True),
+        Column("email", String(255), unique=True),
+    )
+    decks = Table(
+        "decks",
+        metadata,
+        Column("id", Integer, primary_key=True),
+        Column("owner_id", ForeignKey("users.id")),
+        Column("title", String(100), index=True),
+        CheckConstraint("title <> ''", name="title_not_empty"),
+    )
+    dialect = create_engine(make_settings()).dialect
+
+    users_sql = str(CreateTable(users).compile(dialect=dialect))
+    decks_sql = str(CreateTable(decks).compile(dialect=dialect))
+    index_sql = str(CreateIndex(next(iter(decks.indexes))).compile(dialect=dialect))
+
+    assert "CONSTRAINT pk_users PRIMARY KEY (id)" in users_sql
+    assert "CONSTRAINT uq_users_email UNIQUE (email)" in users_sql
+    assert "CONSTRAINT pk_decks PRIMARY KEY (id)" in decks_sql
+    assert "CONSTRAINT fk_decks_owner_id_users FOREIGN KEY(owner_id)" in decks_sql
+    assert "CONSTRAINT ck_decks_title_not_empty CHECK" in decks_sql
+    assert "CREATE INDEX ix_decks_title ON decks (title)" in index_sql

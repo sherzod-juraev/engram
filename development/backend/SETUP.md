@@ -14,6 +14,10 @@ backend/
 │   │   └── sm2.py              # schedule: the SM-2 algorithm
 │   ├── __init__.py
 │   └── main.py                 # The FastAPI application, its lifespan and the health endpoint
+├── migrations/                 # Alembic
+│   ├── versions/               # The migration files, one for each change of the schema
+│   ├── env.py                  # Connects Alembic to the settings and to the models
+│   └── script.py.mako          # The template of a new migration file
 ├── tests/                      # Test suite, mirrors engram/
 │   ├── core/                   # Tests of engram/core/
 │   ├── scheduler/              # Tests of engram/scheduler/
@@ -21,6 +25,7 @@ backend/
 │   ├── test_health.py          # Tests of the health endpoint of engram/main.py
 │   └── test_lifespan.py        # Tests of the lifespan of engram/main.py
 ├── .gitignore                  # Git ignore rules of the backend
+├── alembic.ini                 # Logging settings of Alembic; it holds no database URL
 ├── config.example.toml         # Template of the configuration file
 ├── noxfile.py                  # Nox sessions
 ├── pyproject.toml              # Project metadata, dependency groups and the settings of the tools
@@ -58,6 +63,8 @@ cp config.example.toml config.toml    # in the backend/ folder; then edit config
   problem. A wrong value is never printed, so a secret cannot leak into the message.
 - The application does not connect to the database at start-up. The first connection opens when
   the first query runs.
+- For local work, any database user who may create tables is enough. A deployment should use a
+  user that has rights on the engram database only.
 
 > [!WARNING]
 > `config.toml` holds the password of the database, so git ignores it. Never commit it. Only
@@ -78,6 +85,48 @@ on `http://127.0.0.1:8000`. The health endpoint is `GET /health`, and the intera
 documentation is at `/docs`. The application to start is set in `[tool.fastapi]` of
 `pyproject.toml`.
 
+## Database migrations
+
+[Alembic](https://alembic.sqlalchemy.org/) applies the changes of the database schema. A migration
+is a Python file in `migrations/versions/`. Its function `upgrade` makes a change, and its function
+`downgrade` undoes it. The database remembers the last applied migration in the table
+`alembic_version`. Run the commands in the `backend/` folder. The database must exist, and
+`config.toml` must point to it.
+
+| Command | What it does |
+|:--------|:-------------|
+| `uv run alembic current` | Shows the migration that the database is at |
+| `uv run alembic heads` | Shows the newest migration in the files |
+| `uv run alembic history` | Lists all the migrations in order |
+| `uv run alembic revision --autogenerate -m "add decks"` | Writes a new migration by comparing the models with the database |
+| `uv run alembic upgrade head` | Applies all the migrations that the database has not seen |
+| `uv run alembic downgrade -1` | Undoes the last applied migration |
+
+The word `head` is the newest migration of the chain, as `HEAD` is the newest commit of a branch.
+
+### Changing the schema
+
+1. Add or change a model, which is a subclass of `Base`.
+2. For a new feature, import its model module in `migrations/env.py`.
+3. Run `uv run alembic revision --autogenerate -m "<what changes>"`. The file appears in
+   `migrations/versions/`, and its name starts with the date.
+4. Read the file and correct it. Autogenerate writes a draft, not a final answer.
+5. Run `uv run alembic upgrade head`. Then run `downgrade -1` and `upgrade head` once more, to
+   check that both directions work.
+6. Commit the model and the migration in the same pull request.
+
+> [!WARNING]
+> Autogenerate cannot tell a rename from a drop followed by an add, so a renamed column would lose
+> its data. It also proposes to drop the table of a model that `env.py` does not import. Check
+> every `drop_` call before the commit, and write a rename by hand.
+
+Migration files are source code. They are committed, because every database, from a laptop to
+production, must receive the same changes in the same order, and a file cannot be generated again
+with the same result. The settings of Alembic are in `[tool.alembic]` of `pyproject.toml`. The file
+`alembic.ini` holds only the logging, and it must never hold a database URL. A new migration file is
+formatted by Ruff automatically. The rules for writing migrations are in the
+[conventions](CONVENTIONS.md#database).
+
 ## Tool settings
 
 The settings of all the tools are in `pyproject.toml`, one table for each tool. Every setting has a
@@ -90,6 +139,7 @@ comment that explains it.
 | interrogate | `[tool.interrogate]` | `docstrings` |
 | pytest | `[tool.pytest]` | `tests` |
 | FastAPI | `[tool.fastapi]` | `fastapi dev` and `fastapi run` |
+| Alembic | `[tool.alembic]`, and `alembic.ini` for the logging | the `alembic` commands |
 
 > [!WARNING]
 > Do not create `ruff.toml`, `mypy.ini` or `pytest.toml`. A separate file takes precedence over
@@ -104,6 +154,7 @@ The runtime dependencies are in `[project]`:
 | `fastapi[standard]` | The web framework, the server (uvicorn), Pydantic and the test client |
 | `sqlalchemy[asyncio]` | The ORM and the asynchronous engine; the extra adds greenlet |
 | `asyncpg` | The asynchronous PostgreSQL driver |
+| `alembic` | The database migrations, applied on every deployment with `alembic upgrade head` |
 
 The tools for development are in dependency groups, and each nox session installs only the groups
 that it needs.
@@ -145,7 +196,7 @@ and runs the commands.
 
 | Session | What it runs |
 |:--------|:-------------|
-| `lint` | `ruff check` and `ruff format --check` on `engram`, `tests` and `noxfile.py` |
+| `lint` | `ruff check` and `ruff format --check` on `engram`, `tests`, `migrations` and `noxfile.py` |
 | `types` | `mypy` in strict mode on `engram` and on `tests` |
 | `docstrings` | `interrogate` on `engram`; the docstring coverage must be 100% |
 | `tests` | `pytest` |

@@ -16,6 +16,7 @@ license = "AGPL-3.0-only"
 # client (httpx) and the other packages that FastAPI recommends for an application. SQLAlchemy
 # is the ORM, its extra `asyncio` adds greenlet, and asyncpg is the asynchronous PostgreSQL driver.
 dependencies = [
+    "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi[standard]>=0.168.1",
     "sqlalchemy[asyncio]>=2.1.10",
@@ -126,6 +127,8 @@ extend-immutable-calls = [
 [tool.ruff.lint.per-file-ignores]
 # A test function is named by what it checks, so it does not need a docstring.
 "tests/**" = ["D"]
+# Alembic writes the migration files and `env.py` is a script, so they have no docstrings.
+"migrations/**" = ["D"]
 
 # ------------------------------------------------------------------
 # mypy
@@ -175,3 +178,33 @@ filterwarnings = ["error"]
 # `engram/main.py`. Run the commands in the `backend/` folder. Change this line when the module
 # or the variable is renamed.
 entrypoint = "engram.main:app"
+
+# ------------------------------------------------------------------
+# Alembic
+# ------------------------------------------------------------------
+# Alembic applies the changes of the database schema as migration files. Run the commands in the
+# `backend/` folder, for example `uv run alembic upgrade head`. The file `alembic.ini` holds only
+# the logging settings, and the database URL comes from `config.toml` through `migrations/env.py`.
+[tool.alembic]
+# The folder with `env.py` and with the migration files in `versions/`.
+script_location = "%(here)s/migrations"
+# Add `backend/` to `sys.path`, so that `env.py` can write `import engram`.
+prepend_sys_path = ["."]
+# The name of a migration file starts with its date, so the folder is sorted by time. The doubled
+# percent signs are required by Alembic.
+file_template = "%%(year)d%%(month).2d%%(day).2d_%%(rev)s_%%(slug)s"
+
+# Alembic runs these tools on every new migration file, so that the file passes the `lint` session.
+# The format runs first, because it removes the trailing space that the template leaves in the
+# first migration.
+[[tool.alembic.post_write_hooks]]
+name = "ruff-format"
+type = "module"
+module = "ruff"
+options = "format REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff-check"
+type = "module"
+module = "ruff"
+options = "check --fix REVISION_SCRIPT_FILENAME"

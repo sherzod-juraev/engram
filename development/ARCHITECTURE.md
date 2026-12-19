@@ -23,13 +23,15 @@ The file layout of `backend/` is in the [backend setup](backend/SETUP.md#project
 
 ## Backend
 
-The backend is the Python package `engram`. It has three parts.
+The backend has four parts: three inside the Python package `engram`, and the Alembic folder
+`migrations/` next to it.
 
 | Part | Module | Responsibility |
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
 | Core | `engram/core/` | Shared infrastructure: the configuration and the database connection |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
+| Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
 The application takes its name, version and description from `pyproject.toml`, so the API and the
 project metadata cannot disagree.
@@ -44,17 +46,20 @@ else. It is the core of the project, so it is kept as a pure Python package that
 understood, tested and replaced without the web framework or the database. The package `core`
 holds only what every feature needs.
 
-The imports follow three rules, and the arrows of the diagram show the allowed direction:
+The imports follow four rules, and the arrows of the diagram show the allowed direction:
 
 - `main` imports `core` to start the application.
 - A feature imports `core` when it needs the settings or a database session.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
+- `migrations/env.py` imports `core` and the models of every feature.
 
 ```mermaid
 flowchart LR
     main["main.py"] --> core["core"]
     feature["a feature"] --> core
     main -. "later" .-> feature
+    migrations["migrations/env.py"] --> core
+    migrations -. "later" .-> feature
     scheduler["scheduler"]
 ```
 
@@ -78,8 +83,14 @@ wrong value without printing it. The file path comes from `ENGRAM_CONFIG` or, by
 
 ### Database
 
-[`core/database.py`](../backend/engram/core/database.py) has three functions and keeps no global
-state.
+[`core/database.py`](../backend/engram/core/database.py) defines the class `Base` and three
+functions. It keeps no global state except `Base.metadata`, the registry of the tables of all
+the models.
+
+`Base` is the parent class of every model. Its `metadata` has a naming convention, so every
+primary key, foreign key, unique constraint, check and index gets a predictable name, for
+example `pk_users` and `fk_decks_owner_id_users`. The names of tables and columns are not
+generated. The [conventions](backend/CONVENTIONS.md#database) describe how they are written.
 
 | Function | Result |
 |:---------|:-------|
@@ -115,6 +126,36 @@ sequenceDiagram
 
 The engine is stored in the application, not in a module, so each test can start its own
 application with its own engine, and an engine never outlives its event loop.
+
+## Migrations
+
+[Alembic](https://alembic.sqlalchemy.org/) records every change of the database schema as a
+migration file in `migrations/versions/`. A file has its own identifier, the identifier of the
+migration before it, and two functions: `upgrade` and `downgrade`. The files form a chain, and the
+table `alembic_version` in the database holds the identifier of the last applied migration. The
+files are committed, so every database receives the same changes in the same order.
+
+The settings of Alembic are in `[tool.alembic]` of `pyproject.toml`. The file `alembic.ini` holds
+only the logging, and no database URL. `migrations/env.py` reuses `core`: it builds the engine from
+`get_database_settings()`, so the connection settings are written in `config.toml` only.
+
+```mermaid
+flowchart TD
+    cmd["alembic upgrade head"] --> env["migrations/env.py"]
+    env --> settings["get_database_settings()"]
+    settings --> engine["create_engine(settings)"]
+    engine --> connect["open a connection"]
+    connect --> apply["apply the new files<br/>of versions/ in chain order"]
+    apply --> dispose["engine.dispose()"]
+```
+
+`env.py` sets `target_metadata` to `Base.metadata`. This is what `alembic revision --autogenerate`
+compares with the database to write a migration. The offline mode (`--sql`) is not supported. The
+commands and the steps of a schema change are in the
+[backend setup](backend/SETUP.md#database-migrations).
+
+> [!NOTE]
+> No model and no migration exist yet. The first migration comes with the first model.
 
 ## Scheduler
 
@@ -206,5 +247,7 @@ The [CI](backend/SETUP.md#continuous-integration) runs these checks on every pul
 | The configuration is validated and its secrets stay hidden | `tests/core/test_config.py` |
 | The engine and the sessions are built correctly | `tests/core/test_database.py` |
 | The lifespan keeps the engine in the state, disposes it, and refuses an invalid file | `tests/test_lifespan.py` |
+| The naming convention of `Base` gives the expected names | `tests/core/test_database.py` |
+| The migration files are linted and formatted | `lint` session: Ruff on `migrations/` |
 | All the code is typed | `types` session: mypy in strict mode |
 | Every object has a docstring | `docstrings` session: interrogate at 100% |

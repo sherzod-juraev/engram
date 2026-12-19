@@ -44,6 +44,44 @@ if TYPE_CHECKING:
 > libraries evaluate the annotations of routes, schemas and models, so a type in a
 > `TYPE_CHECKING` block would fail when the code runs.
 
+## Database
+
+### Names
+
+- A table has a plural name in `snake_case`: `users`, `decks`, `cards`, `review_logs`. The model
+  writes it explicitly with `__tablename__`.
+- A column has a name in `snake_case`, in the singular: `ease_factor`, `due`.
+- A foreign key column is the singular name of the table that it points to, followed by `_id`:
+  `owner_id`, `deck_id`.
+- A constraint or an index is never named by hand. `NAMING_CONVENTION` in
+  `engram/core/database.py` gives the name:
+
+| Object | Pattern | Example |
+|:-------|:--------|:--------|
+| Primary key | `pk_<table>` | `pk_users` |
+| Foreign key | `fk_<table>_<column>_<referred table>` | `fk_decks_owner_id_users` |
+| Unique constraint | `uq_<table>_<column>` | `uq_users_email` |
+| Check constraint | `ck_<table>_<name given in the model>` | `ck_decks_title_not_empty` |
+| Index | `ix_<table>_<column>` | `ix_decks_title` |
+
+- Every model is a subclass of `Base`.
+
+### Migrations
+
+- A change of a model comes with its migration in the same pull request.
+- A migration file is source code and is committed. Run `alembic revision --autogenerate` on your
+  own computer, once. Never generate a migration on a server.
+- Read the generated file before the commit. Remove what is wrong, and check every `drop_` call.
+- The model module of a feature is imported in `migrations/env.py`. Without the import,
+  autogenerate would propose to drop the table of the feature.
+- A rename of a table or a column is written by hand with `op.rename_table` or
+  `op.alter_column(..., new_column_name=...)`. Autogenerate would drop the old one and create a new
+  one, and the data would be lost.
+- Every migration has a working `downgrade`.
+- A migration that was merged is never edited. A correction is a new migration.
+- The folder `migrations/` has no docstrings, and mypy and interrogate skip it. Ruff still checks
+  and formats it.
+
 ## Docstrings
 
 - The style is [numpy](https://numpydoc.readthedocs.io/en/latest/format.html). Ruff checks it with
