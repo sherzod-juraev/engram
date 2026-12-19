@@ -11,6 +11,14 @@ backend/
 │   │   ├── dependencies.py     # get_current_user_id: the user id from the bearer token
 │   │   ├── security.py         # Password hashing and access tokens
 │   │   └── startup.py          # check_startup: validates all the settings at start-up
+│   ├── features/               # One sub-package for each feature of the application
+│   │   ├── users/              # Registration, login and the current user
+│   │   │   ├── models.py       # The model User
+│   │   │   ├── router.py       # POST /auth/register, POST /auth/login and GET /users/me
+│   │   │   ├── schemas.py      # UserCreate, UserRead and TokenRead
+│   │   │   └── service.py      # create_user, authenticate and get_user
+│   │   ├── api.py              # api_router: includes the router of every feature
+│   │   └── models.py           # Imports the model module of every feature, for Alembic
 │   ├── scheduler/              # The SM-2 scheduler: pure Python, no other dependencies
 │   │   ├── __init__.py         # Public names of the package
 │   │   ├── models.py           # Grade, CardState and new_card
@@ -23,9 +31,13 @@ backend/
 │   └── script.py.mako          # The template of a new migration file
 ├── tests/                      # Test suite, mirrors engram/
 │   ├── core/                   # Tests of engram/core/
+│   ├── features/               # Tests of engram/features/
+│   │   ├── users/              # Tests of the model, the service and the endpoints of users
+│   │   ├── conftest.py         # Fixtures: a session and a client that roll back their changes
+│   │   └── test_aggregators.py # Every feature is registered in the two collecting modules
 │   ├── scheduler/              # Tests of engram/scheduler/
 │   ├── conftest.py             # Shared fixtures: a clean configuration cache
-│   ├── helpers.py              # Builds the text of configuration files for the tests
+│   ├── helpers.py              # Builds configuration files and unique emails for the tests
 │   ├── test_health.py          # Tests of the health endpoint of engram/main.py
 │   └── test_lifespan.py        # Tests of the lifespan of engram/main.py
 ├── .gitignore                  # Git ignore rules of the backend
@@ -42,7 +54,8 @@ backend/
 - Python 3.13 or newer. When it is missing, uv installs it.
 - [PostgreSQL](https://www.postgresql.org/download/) 16 or newer, with an empty database for the
   application. The `tests` and `migrations` nox sessions connect to it, so a `config.toml` that
-  describes it must exist.
+  describes it must exist. The tests of the features need the tables, so the migrations must be
+  applied to this database first.
 
 ## Configuration
 
@@ -90,6 +103,7 @@ in the `backend/` folder:
 
 ```bash
 uv sync
+uv run alembic upgrade head    # creates the tables; run it again after each new migration
 uv run fastapi dev
 ```
 
@@ -97,6 +111,11 @@ uv run fastapi dev
 on `http://127.0.0.1:8000`. The health endpoint is `GET /health`, and the interactive API
 documentation is at `/docs`. The application to start is set in `[tool.fastapi]` of
 `pyproject.toml`.
+
+To try the users feature in the interactive documentation, open `/docs`, send
+`POST /auth/register` with an email and a password, press **Authorize**, enter the email and the
+password, and send `GET /users/me`. This writes a real row into the database of `config.toml`,
+because only the tests roll their changes back.
 
 ## Database migrations
 
@@ -111,7 +130,7 @@ is a Python file in `migrations/versions/`. Its function `upgrade` makes a chang
 | `uv run alembic current` | Shows the migration that the database is at |
 | `uv run alembic heads` | Shows the newest migration in the files |
 | `uv run alembic history` | Lists all the migrations in order |
-| `uv run alembic revision --autogenerate -m "add decks"` | Writes a new migration by comparing the models with the database |
+| `uv run alembic revision --autogenerate -m "create decks table"` | Writes a new migration by comparing the models with the database |
 | `uv run alembic upgrade head` | Applies all the migrations that the database has not seen |
 | `uv run alembic downgrade -1` | Undoes the last applied migration |
 
@@ -120,17 +139,21 @@ The word `head` is the newest migration of the chain, as `HEAD` is the newest co
 ### Changing the schema
 
 1. Add or change a model, which is a subclass of `Base`.
-2. For a new feature, import its model module in `migrations/env.py`.
-3. Run `uv run alembic revision --autogenerate -m "<what changes>"`. The file appears in
-   `migrations/versions/`, and its name starts with the date.
-4. Read the file and correct it. Autogenerate writes a draft, not a final answer.
+2. For a new feature, import its model module in `engram/features/models.py` as
+   `<feature>_models`. The file `migrations/env.py` does not change.
+3. Run `uv run alembic revision --autogenerate -m "<verb> <object>"`, for example
+   `-m "create decks table"`. The file appears in `migrations/versions/`, and its name starts with
+   the date. The [conventions](CONVENTIONS.md#migrations) describe the message.
+4. Read the file and correct it. Autogenerate writes a draft, not a final answer. Explain the
+   change in the docstring of the file.
 5. Run `uv run alembic upgrade head`. Then run `downgrade -1` and `upgrade head` once more, to
    check that both directions work.
 6. Commit the model and the migration in the same pull request.
 
 > [!WARNING]
 > Autogenerate cannot tell a rename from a drop followed by an add, so a renamed column would lose
-> its data. It also proposes to drop the table of a model that `env.py` does not import. Check
+> its data. It also proposes to drop the table of a model that `features/models.py` does not
+> import. Check
 > every `drop_` call before the commit, and write a rename by hand.
 
 Migration files are source code. They are committed, because every database, from a laptop to
@@ -214,11 +237,13 @@ and runs the commands.
 | `lint` | `ruff check` and `ruff format --check` on `engram`, `tests`, `migrations` and `noxfile.py` |
 | `types` | `mypy` in strict mode on `engram` and on `tests` |
 | `docstrings` | `interrogate` on `engram`; the docstring coverage must be 100% |
-| `tests` | `pytest`; some tests connect to the database of `config.toml` |
+| `tests` | `pytest`; many tests use the database of `config.toml`, so the migrations must be applied first |
 | `migrations` | `alembic upgrade head` on the database of `config.toml`; not run by default |
 
 `nox` without arguments runs the first four sessions. The `migrations` session changes a database,
-so it runs only when it is named, for example `uv run nox -s migrations tests`.
+so it runs only when it is named, for example `uv run nox -s migrations tests`. The tests of the
+features roll back what they write, but they need the tables, so run `migrations` after a new
+migration and before `tests`.
 
 A session stops at its first failing command, so fix it and run the session again.
 

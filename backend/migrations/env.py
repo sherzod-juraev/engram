@@ -7,14 +7,15 @@ from sqlalchemy.engine import Connection
 from engram.core.config import get_database_settings
 from engram.core.database import Base, create_engine
 
+# The models of all the features are imported in this one module, so that Base.metadata knows
+# their tables. A new feature is added there, and this file stays the same.
+from engram.features import models as feature_models  # noqa: F401
+
 config = context.config
 
 # Set up the logging from alembic.ini.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-
-# Import the model module of every feature here, so that Base.metadata knows its tables. A model
-# that is not imported is invisible to `autogenerate`, which would then propose to drop its table.
 
 # The tables that `autogenerate` compares with the database.
 target_metadata = Base.metadata

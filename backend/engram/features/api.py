@@ -1,0 +1,15 @@
+"""Collect the routers of all features in one router.
+
+``main.py`` includes only ``api_router``, so adding a feature changes this module and not
+``main.py``. The name of each import is ``<feature>_router``, and a test checks that no feature is
+missing.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from engram.features.users.router import router as users_router
+
+api_router = APIRouter()
+api_router.include_router(users_router)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 # A key of 40 characters, which is more than the minimum of 32.
 SECRET_KEY = "test-secret-key-0123456789-abcdefghijk"
 
@@ -23,3 +25,16 @@ secret_key = "{secret_key}"
 algorithm = "{algorithm}"
 access_token_expire_minutes = {minutes}
 """
+
+
+# A password that is valid for registration: from 8 to 128 characters.
+PASSWORD = "correct horse battery"
+
+
+def new_email() -> str:
+    """Build an email that no other test and no real user has.
+
+    The tests roll back their changes, but a unique address also keeps them independent of each
+    other and of the rows that a person has created by hand in the same database.
+    """
+    return f"test-{uuid4().hex}@example.com"

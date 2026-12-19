@@ -2,8 +2,11 @@
 
 ## Code
 
-- The code is organized by **feature**, not by layer. A feature keeps its models, schemas, routes
-  and services together in one folder.
+- The code is organized by **feature**, not by layer. A feature is a folder in `engram/features/`
+  that keeps its models, schemas, service and router together. The router calls the service, the
+  service uses the models, and the router never queries the database itself. The
+  [architecture](ARCHITECTURE.md#features) describes how a feature is added.
+- A response is described by a schema, never by a model, so a secret field cannot leave the server.
 - The tools check the code, so the style is not repeated here: Ruff formats it with lines of at
   most 100 characters, and mypy checks it in strict mode. Every function in `engram` has type
   annotations.
@@ -72,15 +75,22 @@ if TYPE_CHECKING:
 - A migration file is source code and is committed. Run `alembic revision --autogenerate` on your
   own computer, once. Never generate a migration on a server.
 - Read the generated file before the commit. Remove what is wrong, and check every `drop_` call.
-- The model module of a feature is imported in `migrations/env.py`. Without the import,
-  autogenerate would propose to drop the table of the feature.
+- The model module of a feature is imported in `engram/features/models.py` as `<feature>_models`.
+  The file `migrations/env.py` imports only that module and does not change. Without the import,
+  autogenerate would propose to drop the table of the feature, and a test fails when it is
+  missing.
+- The message of a revision has the form `<verb> <object>`: lowercase, in the imperative mood and
+  short, for example `create users table`, `add deck description` or `drop unused index`. It
+  becomes a part of the file name, which Alembic cuts at 40 characters, so a long message would be
+  cut in the middle of a word. The docstring of the file explains the change in full sentences.
 - A rename of a table or a column is written by hand with `op.rename_table` or
   `op.alter_column(..., new_column_name=...)`. Autogenerate would drop the old one and create a new
   one, and the data would be lost.
 - Every migration has a working `downgrade`.
 - A migration that was merged is never edited. A correction is a new migration.
-- The folder `migrations/` has no docstrings, and mypy and interrogate skip it. Ruff still checks
-  and formats it.
+- The folder `migrations/` is not required to have docstrings: mypy and interrogate skip it, and
+  Ruff ignores the `D` rules there. Ruff still checks and formats it. A revision has a docstring
+  anyway, because the reader of a migration needs to know why it exists.
 
 ## Docstrings
 
@@ -92,7 +102,8 @@ if TYPE_CHECKING:
 - A function lists its `Parameters`, `Returns` and `Raises`. A dataclass or an enum lists its
   `Attributes`.
 - A constant has a comment, not a docstring.
-- Tests have no docstrings.
+- A test needs no docstring. A short one that says what the test checks is welcome, and
+  interrogate does not check the folder `tests/`.
 
 ## Tests
 
@@ -106,4 +117,10 @@ if TYPE_CHECKING:
 - The expected result of a test comes from the specification or from a calculation by hand, never
   from the output of the code under test.
 - A test with many cases uses `pytest.mark.parametrize`, and each case has an `id`.
+- A test that needs the database uses the fixtures of `tests/features/conftest.py`: it runs in a
+  transaction that is rolled back, so it leaves no row. It builds an email with `new_email()`, so
+  it does not depend on another test or on a row that a person created by hand.
+- A test of a coroutine is marked with `pytest.mark.anyio`. The HTTP tests use
+  `httpx.AsyncClient`, not `TestClient`, because both must share one event loop with the
+  connection of the test.
 - Run one test with `uv run nox -s tests -- -k <name>`.

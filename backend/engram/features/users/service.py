@@ -1,0 +1,124 @@
+"""Create and find users.
+
+The functions work with an ``AsyncSession`` and know nothing about HTTP. The router turns their
+results and errors into responses. ``get_session`` never commits, so a function that changes data
+calls ``session.commit()`` itself.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from engram.core.security import hash_password, verify_password
+from engram.features.users.models import User
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+
+class EmailAlreadyRegisteredError(Exception):
+    """A user with the same email already exists."""
+
+
+def normalize_email(email: str) -> str:
+    """Convert an email to the form in which it is stored and compared.
+
+    Registration and login both use this function, so one address has one spelling in the
+    database. The database constraint ``ck_users_email_lowercase`` refuses any other form.
+
+    Parameters
+    ----------
+    email : str
+        The email as the client sent it.
+
+    Returns
+    -------
+    str
+        The email without surrounding whitespace and in lowercase.
+    """
+    return email.strip().lower()
+
+
+async def create_user(session: AsyncSession, email: str, password: str) -> User:
+    """Register a new user and commit.
+
+    The function does not check first whether the email exists. It inserts the row and lets the
+    unique constraint decide, so two parallel requests with the same email cannot both succeed.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the user is added and committed.
+    email : str
+        The email of the new user. It is normalized before it is stored.
+    password : str
+        The password in plain text. Only its Argon2id hash is stored.
+
+    Returns
+    -------
+    User
+        The stored user.
+
+    Raises
+    ------
+    EmailAlreadyRegisteredError
+        If a user with the same email exists. The session is rolled back and can be used again.
+    """
+    user = User(email=normalize_email(email), password_hash=await hash_password(password))
+    session.add(user)
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        # The email is already in lowercase, so only the unique constraint can fail here.
+        raise EmailAlreadyRegisteredError from error
+    return user
+
+
+async def authenticate(session: AsyncSession, email: str, password: str) -> User | None:
+    """Find the user with this email and check the password.
+
+    The result is the same for an unknown email and for a wrong password, so the caller cannot
+    tell the two cases apart.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the user is read.
+    email : str
+        The email as the client sent it. It is normalized before the search.
+    password : str
+        The password in plain text.
+
+    Returns
+    -------
+    User | None
+        The user if the password is correct, otherwise ``None``.
+    """
+    user = await session.scalar(select(User).where(User.email == normalize_email(email)))
+    if user is None or not await verify_password(password, user.password_hash):
+        return None
+    return user
+
+
+async def get_user(session: AsyncSession, user_id: UUID) -> User | None:
+    """Find a user by id.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the user is read.
+    user_id : UUID
+        The id of the user.
+
+    Returns
+    -------
+    User | None
+        The user, or ``None`` if no user has this id.
+    """
+    return await session.get(User, user_id)
