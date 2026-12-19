@@ -17,6 +17,7 @@ from fastapi import FastAPI, status
 from engram.core.config import get_database_settings
 from engram.core.database import create_engine, create_sessionmaker
 from engram.core.startup import check_startup
+from engram.features.api import api_router
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -63,6 +64,8 @@ app = FastAPI(
     description=_PYPROJECT["description"],
     lifespan=lifespan,
 )
+
+app.include_router(api_router)
 
 
 @app.get("/health", status_code=status.HTTP_200_OK)

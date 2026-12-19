@@ -11,8 +11,8 @@ from fastapi.security import OAuth2PasswordBearer
 from engram.core.config import get_auth_settings
 from engram.core.security import InvalidAccessTokenError, decode_access_token
 
-# The login endpoint arrives in the users feature. Until then, the Authorize button of the
-# interactive documentation points to a path that does not exist yet.
+# The login endpoint is in the users feature. The Authorize button of the interactive
+# documentation sends the form to it.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 

@@ -1,3 +1,5 @@
+"""Define the database model of the users feature."""
+
 from __future__ import annotations
 
 import uuid
@@ -10,15 +12,30 @@ from engram.core.database import Base
 
 
 class User(Base):
+    """A person who has registered in engram.
+
+    The email is unique and always in lowercase. The database enforces both rules, so they hold
+    even if a code path forgets to normalize the value.
+
+    Attributes
+    ----------
+    id : uuid.UUID
+        The primary key. Python generates it, so the migration does not depend on a function of
+        PostgreSQL.
+    email : str
+        The address used to log in. At most 254 characters, which is the longest valid address.
+    password_hash : str
+        The encoded Argon2id hash of the password. The password itself is never stored.
+    created_at : datetime
+        The moment of registration, with time zone. The database sets it.
+    """
+
     __tablename__ = "users"
     # The service converts an email to lowercase. This constraint makes the database refuse any
     # other value, so `A@x.com` and `a@x.com` can never be two accounts.
     __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
 
-    # Python generates the id, so the migration does not depend on a function of PostgreSQL.
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    # 254 characters is the longest email address that is valid.
     email: Mapped[str] = mapped_column(String(254), unique=True)
-    # The encoded Argon2id hash, never the password.
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
