@@ -2,7 +2,8 @@
 
 Every table of the file has one frozen Pydantic model. The file is read and validated when a
 settings function is called for the first time, and the result is cached. The application calls
-these functions when it starts, so a mistake in the file stops the application at once.
+``check_startup`` of ``engram.core.startup`` when it starts, which calls every settings function,
+so a mistake in the file stops the application at once.
 """
 
 from __future__ import annotations
@@ -11,9 +12,9 @@ import os
 import tomllib
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel, ConfigDict, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 if TYPE_CHECKING:
     from typing import Any
@@ -52,6 +53,34 @@ class DatabaseSettings(BaseModel):
     name: str
     user: str
     password: SecretStr
+
+
+class AuthSettings(BaseModel):
+    """The settings of the authentication, from the table ``[auth]``.
+
+    The model follows the same rules as ``DatabaseSettings``: it is frozen, an unknown key is an
+    error, and a wrong value is reported without the value itself.
+
+    Attributes
+    ----------
+    secret_key : SecretStr
+        The key that signs the access tokens. It must have at least 32 characters, because HS256
+        needs a key of at least 256 bits (RFC 7518, section 3.2). Anyone who knows the key can
+        create a valid token. Its ``repr`` shows only asterisks.
+    algorithm : Literal["HS256"]
+        The signing algorithm of the tokens. The type allows only one value, so a mistake in the
+        file cannot turn on a weak algorithm such as ``none``.
+    access_token_expire_minutes : int
+        How many minutes an access token stays valid. It must be greater than zero.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+    # HS256 needs a key of at least 256 bits (RFC 7518, section 3.2). A shorter key is refused.
+    secret_key: SecretStr = Field(min_length=32)
+    # Only one algorithm is allowed, so a typo in the file cannot turn on a weak one such as `none`.
+    algorithm: Literal["HS256"]
+    access_token_expire_minutes: int = Field(gt=0)
 
 
 def _config_path() -> Path:
@@ -132,3 +161,27 @@ def get_database_settings() -> DatabaseSettings:
         If a key is missing, unknown or has a wrong type.
     """
     return DatabaseSettings.model_validate(_read_table("database"))
+
+
+@cache
+def get_auth_settings() -> AuthSettings:
+    """Get the validated settings of the authentication.
+
+    The result is cached, so the file is read and validated only once. Tests that change the
+    file must call ``get_auth_settings.cache_clear()``.
+
+    Returns
+    -------
+    AuthSettings
+        The frozen settings from the table ``[auth]``.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the configuration file does not exist.
+    ValueError
+        If the table ``[auth]`` is missing.
+    pydantic.ValidationError
+        If a key is missing, unknown or invalid, for example a ``secret_key`` that is too short.
+    """
+    return AuthSettings.model_validate(_read_table("auth"))

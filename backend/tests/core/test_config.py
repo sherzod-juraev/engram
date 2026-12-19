@@ -8,10 +8,13 @@ from pydantic import ValidationError
 
 from engram.core.config import (
     DEFAULT_CONFIG_PATH,
+    AuthSettings,
     DatabaseSettings,
     _config_path,
+    get_auth_settings,
     get_database_settings,
 )
+from tests.helpers import DATABASE_TABLE, SECRET_KEY, auth_table
 
 
 def test_valid_file_gives_database_settings(write_config) -> None:
@@ -141,3 +144,79 @@ def test_example_file_is_valid(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENGRAM_CONFIG", str(example))
 
     assert isinstance(get_database_settings(), DatabaseSettings)
+
+
+def test_valid_file_gives_auth_settings(write_config) -> None:
+    write_config()
+
+    settings = get_auth_settings()
+
+    assert settings.secret_key.get_secret_value() == SECRET_KEY
+    assert settings.algorithm == "HS256"
+    assert settings.access_token_expire_minutes == 60
+
+
+def test_secret_key_is_hidden_in_repr(write_config) -> None:
+    write_config()
+
+    settings = get_auth_settings()
+
+    assert SECRET_KEY not in repr(settings)
+    assert SECRET_KEY not in str(settings)
+
+
+def test_short_secret_key_is_refused_without_showing_it(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table(secret_key="short-unique-marker"))
+
+    with pytest.raises(ValidationError, match="secret_key") as error:
+        get_auth_settings()
+
+    assert "short-unique-marker" not in str(error.value)
+
+
+@pytest.mark.parametrize("algorithm", ["none", "HS512", "RS256"])
+def test_only_one_algorithm_is_allowed(write_config, algorithm: str) -> None:
+    write_config(DATABASE_TABLE + auth_table(algorithm=algorithm))
+
+    with pytest.raises(ValidationError, match="algorithm"):
+        get_auth_settings()
+
+
+@pytest.mark.parametrize("minutes", [0, -5])
+def test_token_lifetime_must_be_positive(write_config, minutes: int) -> None:
+    write_config(DATABASE_TABLE + auth_table(minutes=minutes))
+
+    with pytest.raises(ValidationError, match="access_token_expire_minutes"):
+        get_auth_settings()
+
+
+def test_unknown_auth_key_is_an_error(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table() + "refresh_token_days = 7\n")
+
+    with pytest.raises(ValidationError, match="refresh_token_days"):
+        get_auth_settings()
+
+
+def test_missing_auth_table_is_an_error(write_config) -> None:
+    write_config(DATABASE_TABLE)
+
+    with pytest.raises(ValueError, match=r"The table \[auth\] is missing"):
+        get_auth_settings()
+
+
+def test_example_file_secret_key_must_be_replaced(monkeypatch: pytest.MonkeyPatch) -> None:
+    example = DEFAULT_CONFIG_PATH.with_name("config.example.toml")
+    monkeypatch.setenv("ENGRAM_CONFIG", str(example))
+
+    with pytest.raises(ValidationError, match="secret_key"):
+        get_auth_settings()
+
+
+def test_example_file_has_the_other_auth_values_right(monkeypatch: pytest.MonkeyPatch) -> None:
+    example = DEFAULT_CONFIG_PATH.with_name("config.example.toml")
+    table = tomllib.loads(example.read_text(encoding="utf-8"))["auth"]
+
+    # With a real key in place of the placeholder, the example is a valid table.
+    table["secret_key"] = SECRET_KEY
+
+    assert isinstance(AuthSettings.model_validate(table), AuthSettings)

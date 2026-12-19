@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from engram.main import app
+from tests.helpers import DATABASE_TABLE
 
 
 def test_lifespan_keeps_the_engine_and_the_sessionmaker_in_the_state(write_config) -> None:
@@ -32,5 +33,13 @@ def test_invalid_configuration_stops_the_application_at_start_up(write_config) -
     write_config("[database]\nhost = 1\n")
 
     with pytest.raises(ValueError, match="validation error"):  # noqa: SIM117
+        with TestClient(app):
+            pass
+
+
+def test_missing_auth_table_stops_the_application_at_start_up(write_config) -> None:
+    write_config(DATABASE_TABLE)
+
+    with pytest.raises(ValueError, match=r"The table \[auth\] is missing"):  # noqa: SIM117
         with TestClient(app):
             pass
