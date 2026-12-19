@@ -1,7 +1,8 @@
-"""Create the asynchronous database engine and give a session to each request.
+"""Create the database engine, give a session to each request and define the model base class.
 
 The engine and the session factory are created once, in the lifespan of the application, and are
-kept in ``app.state``. This module keeps no global state.
+kept in ``app.state``. Apart from the registry of the tables in ``Base.metadata``, this module
+keeps no global state.
 """
 
 from __future__ import annotations
@@ -9,8 +10,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from fastapi import Request
-from sqlalchemy import URL
+from sqlalchemy import URL, MetaData
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -18,6 +20,32 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
     from engram.core.config import DatabaseSettings
+
+# The names of the keys and the indexes. Without a convention PostgreSQL chooses the names, and a
+# later migration cannot refer to a constraint by a name that it does not know.
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+
+class Base(DeclarativeBase):
+    """The parent class of every database model.
+
+    All the models share the ``metadata`` of this class. Alembic reads the tables from it, and its
+    naming convention gives the same kind of name to the constraints and the indexes of every
+    table. A feature defines a model as a subclass, for example ``class User(Base)``.
+
+    Attributes
+    ----------
+    metadata : MetaData
+        The registry of all the tables, created with ``NAMING_CONVENTION``.
+    """
+
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 def create_engine(settings: DatabaseSettings) -> AsyncEngine:
