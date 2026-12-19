@@ -1,7 +1,5 @@
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
+# Configuration with secrets
+backend/config.toml
 
 # Editors and operating systems
 .idea/

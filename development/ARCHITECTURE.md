@@ -23,11 +23,12 @@ The file layout of `backend/` is in the [backend setup](backend/SETUP.md#project
 
 ## Backend
 
-The backend is the Python package `engram`. It has two parts that do not depend on each other.
+The backend is the Python package `engram`. It has three parts.
 
 | Part | Module | Responsibility |
 |:-----|:-------|:---------------|
-| Application | `engram/main.py` | Creates the FastAPI application and serves `GET /health`, which returns `{"status": "ok"}` |
+| Application | `engram/main.py` | Creates the FastAPI application, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
+| Core | `engram/core/` | Shared infrastructure: the configuration and the database connection |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 
 The application takes its name, version and description from `pyproject.toml`, so the API and the
@@ -38,9 +39,82 @@ project metadata cannot disagree.
 
 ### Organization by feature
 
-The backend is organized by feature, not by layer. The scheduler is the first part, and it is
-independent of everything else. It is the core of the project, so it is kept as a pure Python
-package that can be understood, tested and replaced without the web framework or the database.
+The backend is organized by feature, not by layer. The scheduler is independent of everything
+else. It is the core of the project, so it is kept as a pure Python package that can be
+understood, tested and replaced without the web framework or the database. The package `core`
+holds only what every feature needs.
+
+The imports follow three rules, and the arrows of the diagram show the allowed direction:
+
+- `main` imports `core` to start the application.
+- A feature imports `core` when it needs the settings or a database session.
+- `core` imports no feature, and the scheduler imports neither `core` nor a feature.
+
+```mermaid
+flowchart LR
+    main["main.py"] --> core["core"]
+    feature["a feature"] --> core
+    main -. "later" .-> feature
+    scheduler["scheduler"]
+```
+
+> [!NOTE]
+> No feature exists yet, so no test enforces the rules about features. The scheduler rule is
+> already enforced, because the scheduler may import only the standard library.
+
+## Core
+
+### Configuration
+
+[`core/config.py`](../backend/engram/core/config.py) reads a TOML file. Each table has one frozen
+Pydantic model; the only model now is `DatabaseSettings` for the table `[database]`. The password
+is a `SecretStr`, so its `repr` shows only asterisks.
+
+`get_database_settings()` reads the file on its first call, validates the table and caches the
+result, so every later call gets the same object. The models forbid unknown keys, and they report a
+wrong value without printing it. The file path comes from `ENGRAM_CONFIG` or, by default, from
+`backend/config.toml`. The setup steps are in the
+[backend setup](backend/SETUP.md#configuration).
+
+### Database
+
+[`core/database.py`](../backend/engram/core/database.py) has three functions and keeps no global
+state.
+
+| Function | Result |
+|:---------|:-------|
+| `create_engine(settings)` | An asynchronous SQLAlchemy engine for PostgreSQL with the `asyncpg` driver |
+| `create_sessionmaker(engine)` | The factory of sessions, with `expire_on_commit` off |
+| `get_session(request)` | A FastAPI dependency that gives one session to a request and closes it afterwards |
+
+The URL of the engine is built from its parts, so a special character in the password is escaped.
+`get_session` never commits: the code that changes data calls `await session.commit()` itself.
+
+### Lifespan
+
+The lifespan in `main.py` creates the engine and the session factory when the application starts
+and keeps them in `app.state`. `get_session` reads the factory from there. When the application
+stops, the lifespan disposes the engine and so closes its connections.
+
+```mermaid
+sequenceDiagram
+    participant App as FastAPI application
+    participant Life as lifespan
+    participant Core as core
+    participant Route as a route
+    App->>Life: start
+    Life->>Core: get_database_settings()
+    Core-->>Life: validated settings
+    Life->>Core: create_engine and create_sessionmaker
+    Life->>App: app.state.engine and app.state.sessionmaker
+    Route->>Core: Depends(get_session)
+    Core-->>Route: a new AsyncSession
+    App->>Life: stop
+    Life->>Core: engine.dispose()
+```
+
+The engine is stored in the application, not in a module, so each test can start its own
+application with its own engine, and an engine never outlives its event loop.
 
 ## Scheduler
 
@@ -129,5 +203,8 @@ The [CI](backend/SETUP.md#continuous-integration) runs these checks on every pul
 | The scheduler imports only the standard library | `tests/scheduler/test_isolation.py` |
 | A state is immutable and its `due` is timezone-aware | `tests/scheduler/test_models.py` |
 | The SM-2 results are correct | `tests/scheduler/test_sm2.py`, with results calculated by hand |
+| The configuration is validated and its secrets stay hidden | `tests/core/test_config.py` |
+| The engine and the sessions are built correctly | `tests/core/test_database.py` |
+| The lifespan keeps the engine in the state, disposes it, and refuses an invalid file | `tests/test_lifespan.py` |
 | All the code is typed | `types` session: mypy in strict mode |
 | Every object has a docstring | `docstrings` session: interrogate at 100% |
