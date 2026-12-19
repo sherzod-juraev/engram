@@ -80,3 +80,15 @@ def tests(session: nox.Session) -> None:
     """
     sync(session, "--group", "dev-test")
     session.run("pytest", *session.posargs)
+
+
+@nox.session(python=PYTHON)
+def migrations(session: nox.Session) -> None:
+    """Apply all the migrations to the database that the configuration describes.
+
+    The session is not in the default list, because it changes a database. The continuous
+    integration runs it on an empty database. Alembic is a runtime dependency, so no group is
+    needed.
+    """
+    sync(session)
+    session.run("alembic", "upgrade", "head")
