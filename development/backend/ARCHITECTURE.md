@@ -80,8 +80,9 @@ the models.
 
 `Base` is the parent class of every model. Its `metadata` has a naming convention, so every
 primary key, foreign key, unique constraint, check and index gets a predictable name, for
-example `pk_users` and `fk_decks_owner_id_users`. The names of tables and columns are not
-generated. The [conventions](CONVENTIONS.md#database) describe how they are written.
+example `pk_users` and `fk_decks_owner_id_users`. A unique constraint over several columns is
+named after all of them, for example `uq_decks_owner_id_title`. The names of tables and columns
+are not generated. The [conventions](CONVENTIONS.md#database) describe how they are written.
 
 | Function | Result |
 |:---------|:-------|

@@ -3,7 +3,16 @@ from __future__ import annotations
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Integer, MetaData, String, Table
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    UniqueConstraint,
+)
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.schema import CreateIndex, CreateTable
 
@@ -113,3 +122,19 @@ def test_naming_convention_names_the_keys_the_indexes_and_the_checks() -> None:
     assert "CONSTRAINT fk_decks_owner_id_users FOREIGN KEY(owner_id)" in decks_sql
     assert "CONSTRAINT ck_decks_title_not_empty CHECK" in decks_sql
     assert "CREATE INDEX ix_decks_title ON decks (title)" in index_sql
+
+
+def test_unique_constraint_over_several_columns_is_named_after_all_of_them() -> None:
+    metadata = MetaData(naming_convention=Base.metadata.naming_convention)
+    decks = Table(
+        "decks",
+        metadata,
+        Column("owner_id", Integer),
+        Column("title", String(100)),
+        UniqueConstraint("owner_id", "title"),
+    )
+    dialect = create_engine(make_settings()).dialect
+
+    decks_sql = str(CreateTable(decks).compile(dialect=dialect))
+
+    assert "CONSTRAINT uq_decks_owner_id_title UNIQUE (owner_id, title)" in decks_sql
