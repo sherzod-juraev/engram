@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from engram.features.decks.router import router as decks_router
 from engram.features.users.router import router as users_router
 
 api_router = APIRouter()
+api_router.include_router(decks_router)
 api_router.include_router(users_router)
