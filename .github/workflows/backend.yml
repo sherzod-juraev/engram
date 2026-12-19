@@ -47,6 +47,26 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A temporary PostgreSQL server for this job. The job waits until the health check passes. The
+    # server and its data are removed when the job ends.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: engram
+          POSTGRES_USER: engram
+          POSTGRES_PASSWORD: ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U engram -d engram"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The test configuration that a later step writes. The path is absolute, so it does not depend
+      # on the working directory of a step.
+      ENGRAM_CONFIG: ${{ github.workspace }}/backend/ci-config.toml
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -58,5 +78,16 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - name: Install nox
         run: uv sync --locked --only-group nox
-      - name: Run the tests
-        run: uv run --no-sync nox -s tests
+      # This password belongs to the temporary database above and is not a secret.
+      - name: Write the test configuration
+        run: |
+          cat > "$ENGRAM_CONFIG" <<'EOF'
+          [database]
+          host = "localhost"
+          port = 5432
+          name = "engram"
+          user = "engram"
+          password = "ci-password"
+          EOF
+      - name: Apply the migrations and run the tests
+        run: uv run --no-sync nox -s migrations tests
