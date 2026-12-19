@@ -1,14 +1,24 @@
-"""Create the FastAPI application of engram and define its health endpoint.
+"""Create the FastAPI application of engram and define its lifespan and its health endpoint.
 
 The name, the version and the description of the application are read from ``pyproject.toml``.
+The lifespan creates the database engine and the session factory when the application starts and
+closes the engine when it stops.
 """
 
 from __future__ import annotations
 
 import tomllib
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, status
+
+from engram.core.config import get_database_settings
+from engram.core.database import create_engine, create_sessionmaker
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
 # The name, the version and the description are written in pyproject.toml only. The file is read
 # once, when the module is imported, so the API and pyproject.toml cannot disagree. The file must
@@ -16,8 +26,40 @@ from fastapi import FastAPI, status
 _PYPROJECT = tomllib.loads(
     (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
 )["project"]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Prepare the application at start-up and clean up when it stops.
+
+    The configuration is validated first, so an invalid file stops the application before it
+    accepts a request. The engine and the session factory are kept in ``app.state``. The engine
+    is disposed in ``finally``, so its connections are closed even if the application fails.
+
+    Parameters
+    ----------
+    app : FastAPI
+        The application whose ``state`` receives the engine and the session factory.
+
+    Yields
+    ------
+    None
+        Control passes to the running application.
+    """
+    engine = create_engine(get_database_settings())
+    app.state.engine = engine
+    app.state.sessionmaker = create_sessionmaker(engine)
+    try:
+        yield
+    finally:
+        await engine.dispose()
+
+
 app = FastAPI(
-    title=_PYPROJECT["name"], version=_PYPROJECT["version"], description=_PYPROJECT["description"]
+    title=_PYPROJECT["name"],
+    version=_PYPROJECT["version"],
+    description=_PYPROJECT["description"],
+    lifespan=lifespan,
 )
 
 
