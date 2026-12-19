@@ -4,20 +4,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from engram.core.config import _read_config, get_database_settings
+from engram.core.config import _read_config, get_auth_settings, get_database_settings
+from tests.helpers import DATABASE_TABLE, auth_table
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-VALID_CONFIG = """
-[database]
-host = "localhost"
-port = 5432
-name = "engram"
-user = "engram"
-password = "secret-password"
-"""
+VALID_CONFIG = DATABASE_TABLE + auth_table()
 
 
 @pytest.fixture(autouse=True)
@@ -25,9 +19,11 @@ def clear_config_cache() -> Iterator[None]:
     """Forget the cached configuration before and after each test."""
     _read_config.cache_clear()
     get_database_settings.cache_clear()
+    get_auth_settings.cache_clear()
     yield
     _read_config.cache_clear()
     get_database_settings.cache_clear()
+    get_auth_settings.cache_clear()
 
 
 @pytest.fixture

@@ -16,6 +16,7 @@ from fastapi import FastAPI, status
 
 from engram.core.config import get_database_settings
 from engram.core.database import create_engine, create_sessionmaker
+from engram.core.startup import check_startup
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -46,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     None
         Control passes to the running application.
     """
+    check_startup()
     engine = create_engine(get_database_settings())
     app.state.engine = engine
     app.state.sessionmaker = create_sessionmaker(engine)
