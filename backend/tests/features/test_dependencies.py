@@ -27,6 +27,7 @@ ROOT = ["engram", "features"]
 ALLOWED: dict[str, set[str]] = {
     "cards": {"decks"},
     "reviews": {"cards"},
+    "summary": {"cards", "decks"},
 }
 
 

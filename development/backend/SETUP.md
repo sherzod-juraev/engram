@@ -28,6 +28,10 @@ backend/
 │   │   │   ├── router.py       # POST /cards/{card_id}/reviews
 │   │   │   ├── schemas.py      # ReviewCreate and GradeName
 │   │   │   └── service.py      # review_card
+│   │   ├── summary/            # The numbers of cards of the decks; read-only, it has no model
+│   │   │   ├── router.py       # GET /summary/decks
+│   │   │   ├── schemas.py      # DeckSummaryRead
+│   │   │   └── service.py      # DeckSummary and list_deck_summaries
 │   │   ├── users/              # Registration, login and the current user
 │   │   │   ├── models.py       # The model User
 │   │   │   ├── router.py       # POST /auth/register, POST /auth/login and GET /users/me
@@ -51,6 +55,7 @@ backend/
 │   │   ├── cards/              # Tests of the model, the service and the endpoints of cards
 │   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
 │   │   ├── reviews/            # Tests of the model, the schema, the service, the endpoint and the lock of reviews
+│   │   ├── summary/            # Tests of the service and the endpoint of the summaries
 │   │   ├── users/              # Tests of the model, the service and the endpoints of users
 │   │   ├── conftest.py         # Fixtures: a session, a client and two users (alice and bob)
 │   │   ├── test_aggregators.py # Every feature is registered in the two collecting modules

@@ -16,7 +16,8 @@ A flashcard web application that schedules reviews with spaced repetition.
 > quality checks run on every pull request, and Dependabot updates the
 > dependencies every week. The application has decks and cards, lists the cards
 > that are due, and grades a card, which schedules its next review and keeps the
-> history of the grades. It has no review page yet.
+> history of the grades. It counts the cards and the due cards of each deck. It has no review page
+> yet.
 > See the [backend architecture](development/backend/ARCHITECTURE.md) for the
 > structure.
 
