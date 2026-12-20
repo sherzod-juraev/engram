@@ -6,6 +6,13 @@
   that keeps its models, schemas, service and router together. The router calls the service, the
   service uses the models, and the router never queries the database itself. The
   [architecture](ARCHITECTURE.md#features) describes how a feature is added.
+- A feature imports another feature only in one direction, and only when the dictionary `ALLOWED` in
+  `tests/features/test_dependencies.py` lists it. At present `cards` may import `decks`, because a
+  card is owned through its deck. The reverse import would be a cycle that fails with a partially
+  initialized module. A new dependency is a decision: change the list and the
+  [architecture](ARCHITECTURE.md#organization-by-feature) in the same pull request. When a feature
+  needs data of the features that depend on it, such as the number of cards of a deck, a third
+  read-only module imports both, and the lower feature stays unaware of it.
 - A response is described by a schema, never by a model, so a secret field cannot leave the server.
 - A schema of a request sets `model_config = ConfigDict(extra="forbid")`. Pydantic ignores an
   unknown field by default, so a typo in a `PATCH` or an `owner_id` in a body would pass in
@@ -140,6 +147,9 @@ a normal import, because a library reads its annotations at run time. The settin
 - A test of an endpoint that is limited to an owner uses two users, the fixtures `alice` and
   `bob`. The test shows that `bob` gets 404 for a resource of `alice`, and that the resource did
   not change.
+- A default of the database is tested with plain SQL. An ORM object sends `NULL` for an attribute
+  that was not set, so it hides a default of the table. Insert a row with `text(...)` that leaves
+  the column out, and expect the NOT NULL error when the column must have no default.
 - Inside one test transaction PostgreSQL `now()` does not change, so every row gets the same
   `created_at`. A test of an order sets `created_at` by hand.
 - A test is checked by breaking the code on purpose: remove the owner filter or `extra="forbid"`
