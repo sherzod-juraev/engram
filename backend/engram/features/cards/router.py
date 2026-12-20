@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
 from engram.core.dependencies import get_current_user_id
+from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.cards.models import Card
 from engram.features.cards.schemas import CardCreate, CardRead, CardUpdate
 from engram.features.cards.service import (
@@ -31,6 +32,7 @@ router = APIRouter(tags=["cards"])
 
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 _OwnerDep = Annotated[UUID, Depends(get_current_user_id)]
+_PageDep = Annotated[PageParams, Depends(get_page_params)]
 
 _DECK_NOT_FOUND = "The deck was not found"
 _CARD_NOT_FOUND = "The card was not found"
@@ -109,9 +111,11 @@ async def create(
     return card
 
 
-@router.get("/decks/{deck_id}/cards", response_model=list[CardRead])
-async def read_all(deck_id: UUID, owner_id: _OwnerDep, session: _SessionDep) -> Sequence[Card]:
-    """List the cards of a deck of the current user, the newest first.
+@router.get("/decks/{deck_id}/cards", response_model=Page[CardRead])
+async def read_all(
+    deck_id: UUID, owner_id: _OwnerDep, session: _SessionDep, params: _PageDep
+) -> Page[CardRead]:
+    """List one page of the cards of a deck of the current user, the newest first.
 
     Parameters
     ----------
@@ -121,21 +125,25 @@ async def read_all(deck_id: UUID, owner_id: _OwnerDep, session: _SessionDep) -> 
         The id of the current user, from the token.
     session : AsyncSession
         The database session of the request.
+    params : PageParams
+        The page and its size, from the query string.
 
     Returns
     -------
-    Sequence[Card]
-        The cards, shown as ``CardRead``. The list is empty if the deck has no card.
+    Page[CardRead]
+        The cards of the page, shown as ``CardRead``, with the numbers of the whole list. The
+        items are empty after the last page, or if the deck has no card.
 
     Raises
     ------
     HTTPException
         With status 404 if the user has no deck with this id.
     """
-    cards = await list_cards(session, owner_id, deck_id)
-    if cards is None:
+    result = await list_cards(session, owner_id, deck_id, params)
+    if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_DECK_NOT_FOUND)
-    return cards
+    cards, total = result
+    return Page[CardRead].create([CardRead.model_validate(card) for card in cards], total, params)
 
 
 @router.get("/decks/{deck_id}/cards/due", response_model=list[CardRead])

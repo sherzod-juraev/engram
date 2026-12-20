@@ -105,7 +105,7 @@ async def test_create_refuses_invalid_input(client, alice, body: dict[str, objec
     response = await client.post(f"/decks/{deck_id}/cards", json=body, headers=alice.headers)
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert (await client.get(f"/decks/{deck_id}/cards", headers=alice.headers)).json() == []
+    assert (await client.get(f"/decks/{deck_id}/cards", headers=alice.headers)).json()["total"] == 0
 
 
 async def test_create_in_the_deck_of_another_user_gives_404_and_stores_nothing(
@@ -119,7 +119,7 @@ async def test_create_in_the_deck_of_another_user_gives_404_and_stores_nothing(
 
     assert foreign.status_code == unknown.status_code == status.HTTP_404_NOT_FOUND
     assert foreign.json() == unknown.json() == DECK_NOT_FOUND
-    assert (await client.get(f"/decks/{deck_id}/cards", headers=alice.headers)).json() == []
+    assert (await client.get(f"/decks/{deck_id}/cards", headers=alice.headers)).json()["total"] == 0
 
 
 async def test_list_gives_only_the_cards_of_the_deck(client, alice) -> None:
@@ -134,8 +134,101 @@ async def test_list_gives_only_the_cards_of_the_deck(client, alice) -> None:
     first_cards = (await client.get(f"/decks/{first}/cards", headers=alice.headers)).json()
     empty_cards = await client.get(f"/decks/{empty}/cards", headers=alice.headers)
 
-    assert {card["front"] for card in first_cards} == {"a1", "a2"}
-    assert (empty_cards.status_code, empty_cards.json()) == (status.HTTP_200_OK, [])
+    assert {card["front"] for card in first_cards["items"]} == {"a1", "a2"}
+    assert first_cards["total"] == 2
+    assert empty_cards.status_code == status.HTTP_200_OK
+    assert (empty_cards.json()["items"], empty_cards.json()["total"]) == ([], 0)
+
+
+async def test_list_gives_a_page_with_the_numbers_of_the_whole_list(client, alice) -> None:
+    """Three cards on pages of two: the first page is full and points to the second."""
+    deck_id = await make_deck(client, alice)
+    for front in ("one", "two", "three"):
+        await make_card(client, alice, deck_id, front)
+
+    response = await client.get(
+        f"/decks/{deck_id}/cards", params={"page_size": 2}, headers=alice.headers
+    )
+
+    body = response.json()
+    assert response.status_code == status.HTTP_200_OK
+    assert set(body) == {
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "total_pages",
+        "next_page",
+        "previous_page",
+    }
+    assert len(body["items"]) == 2
+    assert set(body["items"][0]) >= {"id", "deck_id", "front", "back", "due"}
+    assert (body["total"], body["page"], body["page_size"], body["total_pages"]) == (3, 1, 2, 2)
+    assert (body["next_page"], body["previous_page"]) == (2, None)
+
+
+async def test_walking_the_pages_gives_every_card_once(client, alice) -> None:
+    """Follow ``next_page`` until it is ``None``: no card is missing and none is repeated."""
+    deck_id = await make_deck(client, alice)
+    created = {
+        (await make_card(client, alice, deck_id, f"card {n}")).json()["id"] for n in range(5)
+    }
+
+    seen: list[str] = []
+    page: int | None = 1
+    while page is not None:
+        response = await client.get(
+            f"/decks/{deck_id}/cards", params={"page": page, "page_size": 2}, headers=alice.headers
+        )
+        body = response.json()
+        seen.extend(card["id"] for card in body["items"])
+        page = body["next_page"]
+
+    assert len(seen) == 5
+    assert set(seen) == created
+
+
+async def test_a_page_after_the_last_one_is_empty_and_not_an_error(client, alice) -> None:
+    """The answer is 200 with no items, and the numbers still describe the list."""
+    deck_id = await make_deck(client, alice)
+    await make_card(client, alice, deck_id)
+
+    response = await client.get(
+        f"/decks/{deck_id}/cards", params={"page": 5}, headers=alice.headers
+    )
+
+    body = response.json()
+    assert response.status_code == status.HTTP_200_OK
+    assert body["items"] == []
+    assert (body["total"], body["total_pages"], body["next_page"]) == (1, 1, None)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"page": 0}, {"page": "first"}, {"page_size": 0}, {"page_size": 51}],
+)
+async def test_list_refuses_a_page_outside_the_range(
+    client, alice, params: dict[str, str | int]
+) -> None:
+    """The answer is 422 for a page below 1, a page size outside 1 to 50, or a word."""
+    deck_id = await make_deck(client, alice)
+
+    response = await client.get(f"/decks/{deck_id}/cards", params=params, headers=alice.headers)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+async def test_a_wrong_deck_gives_404_before_the_page_is_looked_at(client, alice, bob) -> None:
+    """A foreign deck gives the same 404 for any valid page, so the page tells nothing."""
+    deck_id = await make_deck(client, alice)
+    await make_card(client, alice, deck_id)
+
+    response = await client.get(
+        f"/decks/{deck_id}/cards", params={"page": 1, "page_size": 1}, headers=bob.headers
+    )
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json() == DECK_NOT_FOUND
 
 
 async def test_list_in_the_deck_of_another_user_gives_the_same_404_as_an_unknown_deck(
