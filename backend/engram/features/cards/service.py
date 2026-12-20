@@ -177,6 +177,46 @@ async def get_card(session: AsyncSession, owner_id: UUID, card_id: UUID) -> Card
     return card
 
 
+async def get_card_for_update(session: AsyncSession, owner_id: UUID, card_id: UUID) -> Card | None:
+    """Find a card of a user by id and lock its row until the transaction ends.
+
+    The function is for a change that depends on the state that it reads, such as a review: the
+    new state is computed from the old one. The query ends with ``FOR UPDATE``, so a second
+    request for the same card waits until the first one commits or rolls back, and then reads the
+    state that the first one wrote. Without the lock, both requests would compute from the same
+    old state, and one result would be lost.
+
+    The lock is taken first, and the owner is checked after it. The answer for a card of another
+    user is the same as for a card that does not exist. The lock is held until the session ends.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the card is read. Its transaction holds the lock.
+    owner_id : UUID
+        The id of the user who must own the deck of the card.
+    card_id : UUID
+        The id of the card.
+
+    Returns
+    -------
+    Card | None
+        The card with the state that is in the database now, or ``None`` if no card has this id or
+        if its deck belongs to another user.
+    """
+    # populate_existing replaces the values of a card that this session has already loaded, so the
+    # card has the state that the lock protects and not an older copy.
+    card = await session.scalar(
+        select(Card)
+        .where(Card.id == card_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if card is None or await get_deck(session, owner_id, card.deck_id) is None:
+        return None
+    return card
+
+
 async def update_card(
     session: AsyncSession, card: Card, *, front: str | None = None, back: str | None = None
 ) -> Card:

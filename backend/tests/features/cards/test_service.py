@@ -6,12 +6,14 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import event, text
 
 from engram.features.cards.models import Card
 from engram.features.cards.service import (
     create_card,
     delete_card,
     get_card,
+    get_card_for_update,
     list_cards,
     list_due_cards,
     update_card,
@@ -284,3 +286,57 @@ async def test_list_due_cards_uses_the_current_time_by_default(session) -> None:
 
     assert cards is not None
     assert [card.front for card in cards] == ["ago"]
+
+
+async def test_get_card_for_update_finds_only_a_card_of_the_owner(session) -> None:
+    """The answer for a card of another user is the same as for a card that does not exist."""
+    owner_id = await make_user(session)
+    other_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id)
+    card = await add_card(session, deck_id, "cat", NOW)
+
+    assert await get_card_for_update(session, owner_id, card.id) is card
+    assert await get_card_for_update(session, other_id, card.id) is None
+    assert await get_card_for_update(session, owner_id, uuid.uuid4()) is None
+
+
+async def test_get_card_for_update_locks_the_row(session, connection) -> None:
+    """The query ends with ``FOR UPDATE``, which is what makes a second request wait.
+
+    The statements of the connection are recorded, because the lock itself cannot be seen from
+    one transaction. The test of the two connections in ``test_concurrency`` shows the waiting.
+    """
+    owner_id = await make_user(session)
+    card = await add_card(session, await make_deck(session, owner_id), "cat", NOW)
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany) -> None:
+        statements.append(statement)
+
+    event.listen(connection.sync_connection, "before_cursor_execute", record)
+    try:
+        await get_card_for_update(session, owner_id, card.id)
+    finally:
+        event.remove(connection.sync_connection, "before_cursor_execute", record)
+
+    assert any(statement.rstrip().endswith("FOR UPDATE") for statement in statements)
+
+
+async def test_get_card_for_update_gives_the_state_that_is_in_the_database(session) -> None:
+    """A card that the session loaded earlier gets the values that the database has now.
+
+    Another request may have changed the card while this one waited for the lock. Without
+    ``populate_existing`` the session would keep its older copy and the review would start from
+    a state that is no longer true. The test changes the row with plain SQL to play that request.
+    """
+    owner_id = await make_user(session)
+    card = await add_card(session, await make_deck(session, owner_id), "cat", NOW)
+    assert card.interval_days == 0
+    await session.execute(
+        text("UPDATE cards SET interval_days = 9 WHERE id = :id"), {"id": card.id}
+    )
+
+    locked = await get_card_for_update(session, owner_id, card.id)
+
+    assert locked is card
+    assert card.interval_days == 9

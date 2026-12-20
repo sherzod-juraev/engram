@@ -8,7 +8,8 @@
   [architecture](ARCHITECTURE.md#features) describes how a feature is added.
 - A feature imports another feature only in one direction, and only when the dictionary `ALLOWED` in
   `tests/features/test_dependencies.py` lists it. At present `cards` may import `decks`, because a
-  card is owned through its deck. The reverse import would be a cycle that fails with a partially
+  card is owned through its deck, and `reviews` may import `cards`, because a review is owned through
+  its card. The reverse import would be a cycle that fails with a partially
   initialized module. A new dependency is a decision: change the list and the
   [architecture](ARCHITECTURE.md#organization-by-feature) in the same pull request. When a feature
   needs data of the features that depend on it, such as the number of cards of a deck, a third
@@ -70,7 +71,7 @@ a normal import, because a library reads its annotations at run time. The settin
 
 ### Names
 
-- A table has a plural name in `snake_case`: `users`, `decks`, `cards`, `review_logs`. The model
+- A table has a plural name in `snake_case`: `users`, `decks`, `cards`, `reviews`. The model
   writes it explicitly with `__tablename__`.
 - A column has a name in `snake_case`, in the singular: `ease_factor`, `due`.
 - A foreign key column is the singular name of the table that it points to, followed by `_id`:
