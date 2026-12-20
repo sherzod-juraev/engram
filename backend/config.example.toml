@@ -15,3 +15,10 @@ password = "change-me"
 secret_key = "change-me"
 algorithm = "HS256"
 access_token_expire_minutes = 60
+
+[cors]
+# The origins of the browser pages that may call the API, for example the Vite server of the
+# frontend. An origin is a scheme, a host and an optional port in lowercase, with no path and no
+# trailing slash. An empty list allows no origin, which is right when the frontend and the API
+# share one origin.
+allowed_origins = ["http://localhost:5173"]

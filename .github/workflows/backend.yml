@@ -93,6 +93,9 @@ jobs:
           secret_key = "ci-secret-key-ci-secret-key-ci-secret-key"
           algorithm = "HS256"
           access_token_expire_minutes = 60
+
+          [cors]
+          allowed_origins = []
           EOF
-      - name: Apply the migrations and run the tests
+      - name: Appl  y the migrations and run the tests
         run: uv run --no-sync nox -s migrations tests

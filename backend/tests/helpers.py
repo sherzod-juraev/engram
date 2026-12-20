@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from uuid import uuid4
 
 # A key of 40 characters, which is more than the minimum of 32.
@@ -24,6 +25,14 @@ def auth_table(*, secret_key: str = SECRET_KEY, algorithm: str = "HS256", minute
 secret_key = "{secret_key}"
 algorithm = "{algorithm}"
 access_token_expire_minutes = {minutes}
+"""
+
+
+def cors_table(origins: tuple[str, ...] = ("http://localhost:5173",)) -> str:
+    """Build the table ``[cors]``, with one valid origin unless a test gives other origins."""
+    return f"""
+[cors]
+allowed_origins = {json.dumps(list(origins))}
 """
 
 
