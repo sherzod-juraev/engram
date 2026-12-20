@@ -17,6 +17,11 @@
   read-only module imports both, and the lower feature stays unaware of it. The module
   `summary` is such a module.
 - A response is described by a schema, never by a model, so a secret field cannot leave the server.
+- A list endpoint returns a `Page` of `engram.core.pagination`, never a bare list, and reads `page`
+  and `page_size` with `get_page_params`. The service takes a `PageParams`, applies `limit` and
+  `offset`, and returns the items with the total from a separate `count` query. The order of a list
+  ends with a unique key (`created_at` from the newest, then `id`), because rows with the same time
+  could otherwise change places between two pages. The router builds the page with `Page.create`.
 - Where FastAPI re-exports a name of Starlette, such as `CORSMiddleware` or `run_in_threadpool`, the
   code imports it from `fastapi`. Starlette is a dependency of FastAPI and `pyproject.toml` does
   not declare it, so a direct import could break without warning when FastAPI changes it.

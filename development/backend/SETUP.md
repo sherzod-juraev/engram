@@ -10,6 +10,7 @@ backend/
 │   │   ├── cors.py             # The CORS middleware: the origins come from the configuration
 │   │   ├── database.py         # Engine, session factory and the get_session dependency
 │   │   ├── dependencies.py     # get_current_user_id: the user id from the bearer token
+│   │   ├── pagination.py       # Page parameters, the Page schema and the numbers of a page
 │   │   ├── security.py         # Password hashing and access tokens
 │   │   └── startup.py          # check_startup: validates all the settings at start-up
 │   ├── features/               # One sub-package for each feature of the application
