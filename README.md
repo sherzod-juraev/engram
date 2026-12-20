@@ -10,11 +10,11 @@ A flashcard web application that schedules reviews with spaced repetition.
 
 > [!NOTE]
 > The project is in its early development stage. The repository contains the
-> backend: a FastAPI application with registration, login, decks and a health
+> backend: a FastAPI application with registration, login, decks, cards and a health
 > endpoint, a PostgreSQL schema that Alembic manages, and the SM-2 scheduler,
 > a pure Python package that decides when a card is due again. The quality
 > checks run on every pull request, and Dependabot updates the dependencies
-> every week. The application has decks but no cards and no review page yet.
+> every week. The application has decks and cards but no review page yet.
 > See the [backend architecture](development/backend/ARCHITECTURE.md) for the
 > structure.
 

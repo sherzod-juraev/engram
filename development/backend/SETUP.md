@@ -12,6 +12,11 @@ backend/
 │   │   ├── security.py         # Password hashing and access tokens
 │   │   └── startup.py          # check_startup: validates all the settings at start-up
 │   ├── features/               # One sub-package for each feature of the application
+│   │   ├── cards/              # The cards of a deck
+│   │   │   ├── models.py       # The model Card
+│   │   │   ├── router.py       # POST, GET /decks/{deck_id}/cards and GET, PATCH, DELETE /cards/{card_id}
+│   │   │   ├── schemas.py      # CardCreate, CardUpdate and CardRead
+│   │   │   └── service.py      # create_card, list_cards, get_card, update_card and delete_card
 │   │   ├── decks/              # The decks of a user
 │   │   │   ├── models.py       # The model Deck
 │   │   │   ├── router.py       # POST /decks, GET /decks and GET, PATCH, DELETE /decks/{deck_id}
@@ -37,10 +42,12 @@ backend/
 ├── tests/                      # Test suite, mirrors engram/
 │   ├── core/                   # Tests of engram/core/
 │   ├── features/               # Tests of engram/features/
+│   │   ├── cards/              # Tests of the model, the service and the endpoints of cards
 │   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
 │   │   ├── users/              # Tests of the model, the service and the endpoints of users
 │   │   ├── conftest.py         # Fixtures: a session, a client and two users (alice and bob)
-│   │   └── test_aggregators.py # Every feature is registered in the two collecting modules
+│   │   ├── test_aggregators.py # Every feature is registered in the two collecting modules
+│   │   └── test_dependencies.py # The features import each other only in the allowed direction
 │   ├── scheduler/              # Tests of engram/scheduler/
 │   ├── conftest.py             # Shared fixtures: a clean configuration cache
 │   ├── helpers.py              # Builds configuration files and unique emails for the tests
@@ -120,7 +127,7 @@ documentation is at `/docs`. The application to start is set in `[tool.fastapi]`
 
 To try the users feature in the interactive documentation, open `/docs`, send
 `POST /auth/register` with an email and a password, press **Authorize**, enter the email and the
-password, and send `GET /users/me`. The same token works for the endpoints of `/decks`. This writes
+password, and send `GET /users/me`. The same token works for the endpoints of `/decks` and `/cards`. This writes
 a real row into the database of `config.toml`, because only the tests roll their changes back.
 
 ## Database migrations
