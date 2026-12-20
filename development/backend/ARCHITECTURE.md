@@ -12,7 +12,7 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 | Part | Module | Responsibility |
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, adds the CORS middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
-| Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication and the CORS middleware |
+| Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication, the CORS middleware and the pagination of lists |
 | Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews` and `summary` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
@@ -164,6 +164,54 @@ request. The middleware answers it with 200 for an allowed origin, method and he
 > The browser enforces CORS, not the server. The middleware does not protect the API from `curl`
 > or from another server, and it does not replace the authentication.
 
+### Pagination
+
+A list endpoint does not send a whole list. It sends one page, so a deck with thousands of cards
+does not travel in one answer. [`core/pagination.py`](../../backend/engram/core/pagination.py)
+holds the three parts that every list endpoint uses, and it imports no feature.
+
+| Part | Job |
+|:-----|:----|
+| `PageParams` | The page and its size. `limit` is the page size, and `offset` is `(page - 1) * page_size`, the number of rows of the earlier pages |
+| `get_page_params` | A dependency that reads `page` and `page_size` from the query string. A page below 1, a size outside 1 to 50, or a word gives 422 |
+| `Page[T]` | The answer: the items of the page and the numbers below. `T` is the schema of an item, as in `Page[DeckRead]` |
+
+| Field | Meaning |
+|:------|:--------|
+| `items` | The items of this page; empty after the last page |
+| `total` | The number of all the items of the list, over all the pages |
+| `page`, `page_size` | The page and the size that the server used |
+| `total_pages` | The number of pages; 0 for an empty list |
+| `next_page` | The number of the next page, or `null` on the last page |
+| `previous_page` | The number of the previous page, or `null` on the first page |
+
+The decisions behind it:
+
+- **The defaults are page 1 and 20 items, and the largest page has 50.** The text of a card can have
+  2000 characters on each side, so the maximum keeps one answer small.
+- **The database cuts the page.** The service applies `LIMIT` and `OFFSET`, and `total` comes from a
+  separate `count` query with the same filter. A window function in the same query would give no
+  total for an empty page. A list therefore needs the same number of queries for a page of one item
+  and for a page of fifty.
+- **The order is stable.** Every list orders by `created_at` from the newest and then by `id`. The
+  second key matters: two rows with the same time could otherwise change places between two
+  requests, and an item would appear on two pages or on none.
+- **A page after the last one is not an error.** The answer is 200 with no items and `next_page`
+  `null`, because a deck can be deleted while a page is open. The client reads `total_pages` and
+  goes back. `previous_page` is only `page - 1`, so it can point to a page that does not exist too.
+- **The pages are numbered, not chained by a cursor.** When an item is added at the start of the
+  list while a client reads, the next page can repeat one item. A client that scrolls without end
+  drops an item that it already has, by `id`. A cursor would avoid the repetition, but it costs an
+  encoded position in every answer, and the sizes of these lists do not need it.
+- **The service returns the items and the total, and the router builds the page.** The service
+  knows nothing about HTTP and schemas, so the router turns the items into schemas and calls
+  `Page.create`.
+- **The list of the due cards is not paged.** A graded card leaves that list, so the next request
+  returns the next cards, and an offset would skip some. It keeps `limit` only.
+
+The lists that use it are `GET /decks`, `GET /decks/{deck_id}/cards` and `GET /summary/decks`.
+The answer of each changed from a list to the object `Page`.
+
 ### Start-up check
 
 [`core/startup.py`](../../backend/engram/core/startup.py) defines `check_startup()`, which calls
@@ -300,7 +348,7 @@ The endpoints need the header `Authorization: Bearer <token>`. A deck is describ
 | Method and path | Request | Success | Errors |
 |:----------------|:--------|:--------|:-------|
 | `POST /decks` | JSON: `title` (1 to 100 characters), `description` (optional, at most 1000) | 201: the deck | 401; 409: the title is taken; 422: invalid input |
-| `GET /decks` | none | 200: a list of the decks of the user, newest first, without pagination | 401 |
+| `GET /decks` | query: `page`, `page_size` (optional, see [Pagination](#pagination)) | 200: a page of the decks of the user, newest first | 401; 422: `page` or `page_size` |
 | `GET /decks/{deck_id}` | none | 200: the deck | 401; 404 |
 | `PATCH /decks/{deck_id}` | JSON: `title`, `description`, both optional | 200: the deck | 401; 404; 409: the title is taken; 422: invalid input |
 | `DELETE /decks/{deck_id}` | none | 204: no body | 401; 404 |
@@ -362,7 +410,7 @@ The endpoints need the header `Authorization: Bearer <token>`. A card is describ
 | Method and path | Request | Success | Errors |
 |:----------------|:--------|:--------|:-------|
 | `POST /decks/{deck_id}/cards` | JSON: `front` and `back` (1 to 2000 characters each) | 201: the card | 401; 404: the deck; 422: invalid input |
-| `GET /decks/{deck_id}/cards` | none | 200: a list of the cards of the deck, newest first, without pagination | 401; 404: the deck |
+| `GET /decks/{deck_id}/cards` | query: `page`, `page_size` (optional) | 200: a page of the cards of the deck, newest first | 401; 404: the deck; 422: `page` or `page_size` |
 | `GET /decks/{deck_id}/cards/due` | query: `limit` (optional, 1 to 20, default 10) | 200: a list of the cards of the deck that are due, the oldest due date first | 401; 404: the deck; 422: `limit` |
 | `GET /cards/{card_id}` | none | 200: the card | 401; 404 |
 | `PATCH /cards/{card_id}` | JSON: `front`, `back`, both optional | 200: the card | 401; 404; 422: invalid input |
@@ -389,8 +437,9 @@ The decisions behind them:
 - **A `PATCH` changes the text and never the state.** A missing or `null` field does not change.
   Reviewing a card is a different action, and the feature [`reviews`](#reviews) has its own endpoint
   for it.
-- **A list is `None` or a list.** `list_cards` returns `None` when the deck is not the user's
-  (404), and an empty list when the deck is the user's and has no cards (200).
+- **A page is `None` or a page.** `list_cards` returns `None` when the deck is not the user's
+  (404, whatever the page), and a page with no items and the total 0 when the deck is the user's
+  and has no cards (200).
 - **The text is stripped.** A front or a back of spaces only is refused with 422.
 - **A deleted user cannot create a card.** The service looks up the deck of the user first, and the
   decks of a deleted user are gone, so the token of a deleted user gets 404 and not a database
@@ -491,7 +540,7 @@ The endpoint needs the header `Authorization: Bearer <token>`.
 
 | Method and path | Request | Success | Errors |
 |:----------------|:--------|:--------|:-------|
-| `GET /summary/decks` | none | 200: a list of the decks of the user, newest first, without pagination | 401 |
+| `GET /summary/decks` | query: `page`, `page_size` (optional) | 200: a page of the decks of the user, newest first | 401; 422: `page` or `page_size` |
 
 Each item has the fields of a deck and two numbers:
 
@@ -503,18 +552,20 @@ Each item has the fields of a deck and two numbers:
 
 The decisions behind it:
 
-- **One query for the whole list.** The decks are joined to their cards with a left join and
+- **One query for the whole page.** The decks are joined to their cards with a left join and
   grouped by deck. A left join keeps a deck without cards, which an inner join would drop from the
   list. `count(cards.id)` skips the empty side of the join, while `count(*)` would give one for a
   deck without cards. A query for each deck would send one query more for every deck, so a test
-  checks that the number of queries does not depend on the number of decks.
+  checks that the number of queries, which is two (the page and the total), does not depend on
+  the number of decks or on the page size.
 - **A card is due when `due <= now`**, the rule of the list of the due cards, with the boundary
   included. The server clock gives `now`, and the client cannot send it.
 - **The path starts with `/summary`.** A path such as `/decks/summary` would meet
   `/decks/{deck_id}`, which reads the word as the id of a deck and answers 422.
-- **The order and the owner are those of `GET /decks`.** The same decks come in the same order, and
-  the decks and the cards of other users are never listed or counted. A user without decks gets an
-  empty list.
+- **The order and the owner are those of `GET /decks`.** The same page has the same decks in the
+  same order, and the same `total`, which comes from `count_decks` of the feature `decks` and
+  counts decks, not the rows of the join, so a deck with many cards counts once. The decks and the
+  cards of other users are never listed or counted. A user without decks gets a page with no items.
 - **The service returns a plain dataclass, `DeckSummary`.** The service knows nothing about HTTP
   and schemas. The schema `DeckSummaryRead` extends `DeckRead` and reads the dataclass by
   attribute.
@@ -676,6 +727,8 @@ The [CI](SETUP.md#continuous-integration) runs these checks on every pull reques
 | The features depend on each other only in the allowed direction, with no cycle | `tests/features/test_dependencies.py` |
 | The summary counts the cards and the due cards of each deck in one query, keeps a deck without cards, counts the boundary as due, and never counts the data of another user | `tests/features/summary/test_service.py`, `tests/features/summary/test_router.py`, with a real database |
 | The endpoint of the summary follows the contract: the fields, the order of `GET /decks`, the changes after a review, a delete and a new card, 401, and a moment that the client cannot choose | `tests/features/summary/test_router.py`, with two users |
+| A list is cut into pages: the limit and the offset are right, the numbers of a page are worked out, a value outside the range gives 422, a page after the last one is empty, and walking all the pages gives every item once, in one order even for equal times | `tests/core/test_pagination.py`, and the `test_service.py` and `test_router.py` of `decks`, `cards` and `summary` |
+| The list of the summaries and the list of the decks give the same decks and the same total on the same page | `tests/features/summary/test_service.py`, `tests/features/summary/test_router.py` |
 | The tests of the features leave no row in the database | `tests/features/conftest.py`: each test runs in a transaction that is rolled back; only `test_concurrency.py` commits, because it needs two connections, and it deletes its user at the end |
 | The migration files are linted and formatted | `lint` session: Ruff on `migrations/` |
 | All the code is typed | `types` session: mypy in strict mode |

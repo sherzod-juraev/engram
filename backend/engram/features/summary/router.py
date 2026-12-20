@@ -7,7 +7,6 @@ word such as ``summary`` as the id of a deck.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
 
@@ -16,22 +15,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
 from engram.core.dependencies import get_current_user_id
+from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.summary.schemas import DeckSummaryRead
-from engram.features.summary.service import DeckSummary, list_deck_summaries
+from engram.features.summary.service import list_deck_summaries
 
 router = APIRouter(prefix="/summary", tags=["summary"])
 
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 _OwnerDep = Annotated[UUID, Depends(get_current_user_id)]
+_PageDep = Annotated[PageParams, Depends(get_page_params)]
 
 
-@router.get("/decks", response_model=list[DeckSummaryRead])
-async def read_decks(owner_id: _OwnerDep, session: _SessionDep) -> Sequence[DeckSummary]:
-    """List the decks of the current user with the number of their cards, the newest first.
+@router.get("/decks", response_model=Page[DeckSummaryRead])
+async def read_decks(
+    owner_id: _OwnerDep, session: _SessionDep, params: _PageDep
+) -> Page[DeckSummaryRead]:
+    """List one page of the decks of the current user with the number of their cards.
 
-    The list has the same decks in the same order as ``GET /decks``. Each deck also has
-    ``card_count``, the number of its cards, and ``due_count``, the number of its cards that are
-    due now. The server clock decides which cards are due, and the client cannot send it.
+    The decks are the newest first. The page has the same decks in the same order as the same
+    page of ``GET /decks``, with the same ``total``. Each deck also has ``card_count``, the number
+    of its cards, and ``due_count``, the number of its cards that are due now. The server clock
+    decides which cards are due, and the client cannot send it.
 
     Parameters
     ----------
@@ -39,10 +43,15 @@ async def read_decks(owner_id: _OwnerDep, session: _SessionDep) -> Sequence[Deck
         The id of the current user, from the token.
     session : AsyncSession
         The database session of the request.
+    params : PageParams
+        The page and its size, from the query string.
 
     Returns
     -------
-    Sequence[DeckSummary]
-        The decks, shown as ``DeckSummaryRead``. The list is empty if the user has no deck.
+    Page[DeckSummaryRead]
+        The decks of the page, shown as ``DeckSummaryRead``, with the numbers of the whole list.
+        The items are empty after the last page, or if the user has no deck.
     """
-    return await list_deck_summaries(session, owner_id)
+    summaries, total = await list_deck_summaries(session, owner_id, params)
+    items = [DeckSummaryRead.model_validate(summary) for summary in summaries]
+    return Page[DeckSummaryRead].create(items, total, params)

@@ -46,7 +46,7 @@ async def test_create_refuses_a_second_title_of_the_same_user(client, alice) -> 
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert response.json() == {"detail": TITLE_TAKEN}
-    assert len((await client.get("/decks", headers=alice.headers)).json()) == 1
+    assert (await client.get("/decks", headers=alice.headers)).json()["total"] == 1
 
 
 async def test_create_allows_the_same_title_for_two_users(client, alice, bob) -> None:
@@ -93,7 +93,7 @@ async def test_the_owner_comes_from_the_token_and_not_from_the_body(client, alic
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert (await client.get("/decks", headers=bob.headers)).json() == []
+    assert (await client.get("/decks", headers=bob.headers)).json()["items"] == []
 
 
 async def test_list_gives_only_the_decks_of_the_user(client, alice, bob) -> None:
@@ -102,11 +102,79 @@ async def test_list_gives_only_the_decks_of_the_user(client, alice, bob) -> None
     await create(client, alice, "A2")
     await create(client, bob, "B1")
 
-    alice_titles = {d["title"] for d in (await client.get("/decks", headers=alice.headers)).json()}
-    bob_titles = {d["title"] for d in (await client.get("/decks", headers=bob.headers)).json()}
+    alice_page = (await client.get("/decks", headers=alice.headers)).json()
+    bob_page = (await client.get("/decks", headers=bob.headers)).json()
 
-    assert alice_titles == {"A1", "A2"}
-    assert bob_titles == {"B1"}
+    assert {d["title"] for d in alice_page["items"]} == {"A1", "A2"}
+    assert {d["title"] for d in bob_page["items"]} == {"B1"}
+    assert (alice_page["total"], bob_page["total"]) == (2, 1)
+
+
+async def test_list_gives_a_page_with_the_numbers_of_the_whole_list(client, alice) -> None:
+    """Three decks on pages of two: the first page is full and points to the second."""
+    for title in ("one", "two", "three"):
+        await create(client, alice, title)
+
+    response = await client.get("/decks", params={"page_size": 2}, headers=alice.headers)
+
+    body = response.json()
+    assert response.status_code == status.HTTP_200_OK
+    assert set(body) == {
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "total_pages",
+        "next_page",
+        "previous_page",
+    }
+    assert len(body["items"]) == 2
+    assert set(body["items"][0]) == {"id", "title", "description", "created_at"}
+    assert (body["total"], body["page"], body["page_size"], body["total_pages"]) == (3, 1, 2, 2)
+    assert (body["next_page"], body["previous_page"]) == (2, None)
+
+
+async def test_walking_the_pages_gives_every_deck_once(client, alice) -> None:
+    """Follow ``next_page`` until it is ``None``: no deck is missing and none is repeated."""
+    created = {(await create(client, alice, f"deck {n}")).json()["id"] for n in range(5)}
+
+    seen: list[str] = []
+    page: int | None = 1
+    while page is not None:
+        response = await client.get(
+            "/decks", params={"page": page, "page_size": 2}, headers=alice.headers
+        )
+        body = response.json()
+        seen.extend(deck["id"] for deck in body["items"])
+        page = body["next_page"]
+
+    assert len(seen) == 5
+    assert set(seen) == created
+
+
+async def test_a_page_after_the_last_one_is_empty_and_not_an_error(client, alice) -> None:
+    """The answer is 200 with no items, and the numbers still describe the list."""
+    await create(client, alice)
+
+    response = await client.get("/decks", params={"page": 5}, headers=alice.headers)
+
+    body = response.json()
+    assert response.status_code == status.HTTP_200_OK
+    assert body["items"] == []
+    assert (body["total"], body["total_pages"], body["next_page"]) == (1, 1, None)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"page": 0}, {"page": "first"}, {"page_size": 0}, {"page_size": 51}],
+)
+async def test_list_refuses_a_page_outside_the_range(
+    client, alice, params: dict[str, str | int]
+) -> None:
+    """The answer is 422 for a page below 1, a page size outside 1 to 50, or a word."""
+    response = await client.get("/decks", params=params, headers=alice.headers)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 async def test_read_gives_the_deck_to_its_owner(client, alice) -> None:

@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from engram.features.cards.models import Card
 from engram.features.decks.service import get_deck
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from engram.core.pagination import PageParams
 
 
 async def create_card(
@@ -77,8 +79,13 @@ async def create_card(
     return card
 
 
-async def list_cards(session: AsyncSession, owner_id: UUID, deck_id: UUID) -> Sequence[Card] | None:
-    """List the cards of a deck of a user, the newest first.
+async def list_cards(
+    session: AsyncSession, owner_id: UUID, deck_id: UUID, params: PageParams
+) -> tuple[Sequence[Card], int] | None:
+    """List one page of the cards of a deck of a user, the newest first.
+
+    The order is ``created_at`` from the newest, and then ``id``, so two cards with the same time
+    cannot change places between two requests.
 
     Parameters
     ----------
@@ -88,21 +95,30 @@ async def list_cards(session: AsyncSession, owner_id: UUID, deck_id: UUID) -> Se
         The id of the user who must own the deck.
     deck_id : UUID
         The id of the deck.
+    params : PageParams
+        The page that is asked for.
 
     Returns
     -------
-    Sequence[Card] | None
-        The cards of the deck, from the newest to the oldest. The list is empty if the deck has no
-        card. The result is ``None`` if the user has no deck with this id, which is not the same
-        as an empty deck.
+    tuple[Sequence[Card], int] | None
+        The cards of the page, from the newest to the oldest, and the number of all the cards of
+        the deck. The cards are empty after the last page, or if the deck has no card. The result
+        is ``None`` if the user has no deck with this id, which is not the same as an empty deck.
     """
     deck = await get_deck(session, owner_id, deck_id)
     if deck is None:
         return None
     result = await session.scalars(
-        select(Card).where(Card.deck_id == deck.id).order_by(Card.created_at.desc(), Card.id)
+        select(Card)
+        .where(Card.deck_id == deck.id)
+        .order_by(Card.created_at.desc(), Card.id)
+        .limit(params.limit)
+        .offset(params.offset)
     )
-    return result.all()
+    total = await session.execute(
+        select(func.count()).select_from(Card).where(Card.deck_id == deck.id)
+    )
+    return result.all(), total.scalar_one()
 
 
 async def list_due_cards(
