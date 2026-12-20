@@ -1,5 +1,6 @@
 # Configuration with secrets
-backend/config.toml
+backend/config*.toml
+!backend/config.example.toml
 
 # Editors and operating systems
 .idea/
