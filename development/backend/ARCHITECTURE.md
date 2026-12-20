@@ -87,8 +87,9 @@ the models.
 
 `Base` is the parent class of every model. Its `metadata` has a naming convention, so every
 primary key, foreign key, unique constraint, check and index gets a predictable name, for
-example `pk_users` and `fk_decks_owner_id_users`. A unique constraint over several columns is
-named after all of them, for example `uq_decks_owner_id_title`. The names of tables and columns
+example `pk_users` and `fk_decks_owner_id_users`. A unique constraint or an index over several
+columns is named after all of them, for example `uq_decks_owner_id_title`. Without that, two
+indexes that start with the same column would get the same name. The names of tables and columns
 are not generated. The [conventions](CONVENTIONS.md#database) describe how they are written.
 
 | Function | Result |
@@ -300,7 +301,7 @@ card, deck, user. The table `cards` has no `owner_id`. The table `cards` has the
 | Column | Type | Rule |
 |:-------|:-----|:-----|
 | `id` | `uuid` | The primary key; Python generates it |
-| `deck_id` | `uuid` | The foreign key to `decks.id`; deleting the deck deletes its cards (`ON DELETE CASCADE`); the index `ix_cards_deck_id` serves the list of a deck |
+| `deck_id` | `uuid` | The foreign key to `decks.id`; deleting the deck deletes its cards (`ON DELETE CASCADE`); the index `ix_cards_deck_id_due` over `deck_id` and `due` serves the list of a deck and the due cards |
 | `front` | `varchar(2000)` | Not empty; the check constraint `ck_cards_front_not_empty` refuses an empty value |
 | `back` | `varchar(2000)` | Not empty; the check constraint `ck_cards_back_not_empty` refuses an empty value |
 | `ease_factor` | `double precision` | At least 1.3, the minimum of SM-2; the check constraint `ck_cards_ease_factor_minimum` refuses a lower value |
@@ -321,6 +322,7 @@ The endpoints need the header `Authorization: Bearer <token>`. A card is describ
 |:----------------|:--------|:--------|:-------|
 | `POST /decks/{deck_id}/cards` | JSON: `front` and `back` (1 to 2000 characters each) | 201: the card | 401; 404: the deck; 422: invalid input |
 | `GET /decks/{deck_id}/cards` | none | 200: a list of the cards of the deck, newest first, without pagination | 401; 404: the deck |
+| `GET /decks/{deck_id}/cards/due` | query: `limit` (optional, 1 to 20, default 10) | 200: a list of the cards of the deck that are due, the oldest due date first | 401; 404: the deck; 422: `limit` |
 | `GET /cards/{card_id}` | none | 200: the card | 401; 404 |
 | `PATCH /cards/{card_id}` | JSON: `front`, `back`, both optional | 200: the card | 401; 404; 422: invalid input |
 | `DELETE /cards/{card_id}` | none | 204: no body | 401; 404 |
@@ -351,10 +353,24 @@ The decisions behind them:
 - **A deleted user cannot create a card.** The service looks up the deck of the user first, and the
   decks of a deleted user are gone, so the token of a deleted user gets 404 and not a database
   error.
-- **No index on `due` yet.** The query for the due cards does not exist. The issue that adds it
-  decides which index it needs. The counts of a deck (`card_count`, `due_count`) are also not
-  part of the deck yet. A later read-only module will provide them, so that `decks` does not
-  import `cards`.
+- **A card is due when its `due` is not after now.** `list_due_cards` compares `due` with the
+  current moment, so a card due exactly now is included. The moment is a parameter of the
+  service, and the default is the clock of the server. The endpoint does not take it from the
+  client, because a client that sets it could read the cards that are not due yet.
+- **The most overdue card comes first.** The order is `due`, the oldest first, and `id` when two
+  dates are equal. A card that has waited the longest is the most likely to be forgotten. The
+  order is by the due date and not by the creation date, and the two differ after a review.
+- **The limit replaces the offset.** `limit` is from 1 to 20, and the default is 10. A graded card
+  gets a due date in the future and leaves the list, so the next request returns the next cards.
+  An offset would skip the cards that moved up. A deck without due cards gives 200 and an empty
+  list, and a deck that is not the user's gives 404, as the list of cards does.
+- **One index serves the due cards and the cards of a deck.** The index `ix_cards_deck_id_due`
+  starts with `deck_id`, so it also finds the cards of a deck for the list and for the delete of a
+  deck. It replaced `ix_cards_deck_id`, which would only have been a second copy of its beginning.
+  The naming convention names an index after all of its columns, so the two names differ.
+- **The counts are not in the deck yet.** The counts of a deck (`card_count`, `due_count`) are not
+  part of the deck. A later read-only module will provide them, so that `decks` does not import
+  `cards`.
 
 ## Migrations
 
@@ -386,7 +402,9 @@ the steps of a schema change are in the [backend setup](SETUP.md#database-migrat
 
 The first migration, `create users table`, creates the table `users`. The second, `create decks
 table`, creates the table `decks`, which needs `users`. The third, `create cards table`,
-creates the table `cards` and the index on `deck_id`, and it needs `decks`.
+creates the table `cards` and the index on `deck_id`, and it needs `decks`. The fourth, `add due
+index to cards`, replaces that index by one over `deck_id` and `due`, for the query of the due
+cards.
 
 ## Scheduler
 
@@ -493,6 +511,9 @@ The [CI](SETUP.md#continuous-integration) runs these checks on every pull reques
 | The tables `decks` and `cards` refuse what their constraints forbid, and a delete cascades from the user to the cards | `tests/features/decks/test_models.py`, `tests/features/cards/test_models.py`, with a real database |
 | The scheduling columns of `cards` have no default in the database | `tests/features/cards/test_models.py`: a row is inserted with plain SQL, because an ORM object would send NULL and hide a default |
 | The cards of a deck are created, listed, read, changed and deleted by the owner only; the client cannot send the state | `tests/features/cards/test_service.py`, `tests/features/cards/test_router.py`, with two users |
+| The due cards are the cards with a due date not after now, the most overdue first, cut by the limit, from one deck only; the client cannot send the moment | `tests/features/cards/test_service.py`, `tests/features/cards/test_router.py`, with two users |
+| The table `cards` has the index over `deck_id` and `due` and no other one, and the planner uses it for both queries by deck | `tests/features/cards/test_models.py`, with a real database |
+| An index over several columns is named after all of them | `tests/core/test_database.py` |
 | The features depend on each other only in the allowed direction, with no cycle | `tests/features/test_dependencies.py` |
 | The tests of the features leave no row in the database | `tests/features/conftest.py`: each test runs in a transaction that is rolled back |
 | The migration files are linted and formatted | `lint` session: Ruff on `migrations/` |

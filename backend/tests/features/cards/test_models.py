@@ -188,3 +188,42 @@ async def test_deleting_a_user_deletes_the_decks_and_the_cards(session) -> None:
     await session.execute(delete(User).where(User.id == owner_id))
 
     assert await session.scalar(select(Card.id).where(Card.deck_id == deck_id)) is None
+
+
+async def test_the_table_has_the_index_over_deck_id_and_due_and_no_other_one(session) -> None:
+    """The index serves the query for the due cards, and the old index on ``deck_id`` is gone.
+
+    The new index starts with ``deck_id``, so the old one is redundant. Only the index of the
+    primary key and the new index must remain.
+    """
+    result = await session.execute(
+        text("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'cards'")
+    )
+    indexes = {row[0]: row[1] for row in result.all()}
+
+    assert set(indexes) == {"pk_cards", "ix_cards_deck_id_due"}
+    assert indexes["ix_cards_deck_id_due"].endswith("USING btree (deck_id, due)")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "SELECT * FROM cards WHERE deck_id = :deck_id AND due <= :now ORDER BY due, id LIMIT 10",
+        "SELECT * FROM cards WHERE deck_id = :deck_id",
+    ],
+    ids=["due cards", "cards of a deck"],
+)
+async def test_the_queries_by_deck_use_the_index(session, query: str) -> None:
+    """The planner reaches the cards of a deck through the index, for both queries.
+
+    A table with a few rows is read in full, whatever the indexes are, so the test forbids a
+    sequential scan for the transaction. The planner then uses an index only if one can serve
+    the query. ``SET LOCAL`` ends with the transaction of the test.
+    """
+    deck = await make_deck(session)
+    await session.execute(text("SET LOCAL enable_seqscan = off"))
+
+    result = await session.execute(text(f"EXPLAIN {query}"), {"deck_id": deck.id, "now": NOW})
+    plan = "\n".join(row[0] for row in result.all())
+
+    assert "ix_cards_deck_id_due" in plan

@@ -11,8 +11,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import status
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 
+from engram.features.cards.models import Card
 from engram.features.users.models import User
 
 pytestmark = pytest.mark.anyio
@@ -298,3 +299,140 @@ async def test_the_token_of_a_deleted_user_cannot_create_a_card(client, session,
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
     assert response.json() == DECK_NOT_FOUND
+
+
+async def set_due(session, card_id: str, due: datetime) -> None:
+    """Set the due date of a card by hand, as a review will do later."""
+    await session.execute(update(Card).where(Card.id == uuid.UUID(card_id)).values(due=due))
+
+
+async def due_fronts(client, account, deck_id: str, query: str = "") -> list[str]:
+    """Return the fronts of the cards that the due endpoint gives."""
+    response = await client.get(f"/decks/{deck_id}/cards/due{query}", headers=account.headers)
+    assert response.status_code == status.HTTP_200_OK
+    return [card["front"] for card in response.json()]
+
+
+async def test_due_gives_a_new_card_because_it_is_due_at_once(client, alice) -> None:
+    """The answer is 200 with the card in the shape of ``CardRead``."""
+    deck_id = await make_deck(client, alice)
+    await make_card(client, alice, deck_id, "cat", "mushuk")
+
+    response = await client.get(f"/decks/{deck_id}/cards/due", headers=alice.headers)
+
+    assert response.status_code == status.HTTP_200_OK
+    cards = response.json()
+    assert [card["front"] for card in cards] == ["cat"]
+    assert set(cards[0]) == {
+        "id",
+        "deck_id",
+        "front",
+        "back",
+        "created_at",
+        "due",
+        "ease_factor",
+        "interval_days",
+        "repetitions",
+    }
+
+
+async def test_due_gives_only_the_due_cards_the_most_overdue_first(client, session, alice) -> None:
+    """A card due in the future is left out, and the others come with the oldest due date first."""
+    deck_id = await make_deck(client, alice)
+    now = datetime.now(UTC)
+    for front, days in (("one", -1), ("ten", -10), ("tomorrow", 1), ("three", -3)):
+        card_id = (await make_card(client, alice, deck_id, front)).json()["id"]
+        await set_due(session, card_id, now + timedelta(days=days))
+
+    assert await due_fronts(client, alice, deck_id) == ["ten", "three", "one"]
+
+
+async def test_due_has_only_the_cards_of_the_deck(client, session, alice) -> None:
+    """An older due card in another deck of the same user does not appear."""
+    deck_id = await make_deck(client, alice, "English")
+    other_id = await make_deck(client, alice, "German")
+    await make_card(client, alice, deck_id, "english")
+    other = (await make_card(client, alice, other_id, "german")).json()["id"]
+    await set_due(session, other, datetime.now(UTC) - timedelta(days=30))
+
+    assert await due_fronts(client, alice, deck_id) == ["english"]
+
+
+async def test_due_gives_ten_cards_by_default_and_the_most_overdue_ones(
+    client, session, alice
+) -> None:
+    """Without a limit the answer has ten cards, and they are the ten that waited the longest."""
+    deck_id = await make_deck(client, alice)
+    now = datetime.now(UTC)
+    for number in range(12):
+        card_id = (await make_card(client, alice, deck_id, f"card {number}")).json()["id"]
+        await set_due(session, card_id, now - timedelta(days=number + 1))
+
+    fronts = await due_fronts(client, alice, deck_id)
+
+    assert fronts == [f"card {number}" for number in range(11, 1, -1)]
+
+
+@pytest.mark.parametrize(("limit", "size"), [(1, 1), (3, 3), (20, 12)], ids=["one", "three", "max"])
+async def test_due_limit_sets_the_number_of_cards(client, alice, limit: int, size: int) -> None:
+    """The limit cuts the list, and the maximum of 20 is accepted."""
+    deck_id = await make_deck(client, alice)
+    for number in range(12):
+        await make_card(client, alice, deck_id, f"card {number}")
+
+    assert len(await due_fronts(client, alice, deck_id, f"?limit={limit}")) == size
+
+
+@pytest.mark.parametrize(
+    "limit", ["0", "-1", "21", "abc", ""], ids=["zero", "negative", "over", "text", "empty"]
+)
+async def test_due_refuses_a_limit_out_of_range(client, alice, limit: str) -> None:
+    """A limit below 1, above 20 or not a number gives 422, and nothing is cut silently."""
+    deck_id = await make_deck(client, alice)
+
+    response = await client.get(f"/decks/{deck_id}/cards/due?limit={limit}", headers=alice.headers)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+async def test_due_ignores_a_moment_that_the_client_sends(client, session, alice) -> None:
+    """The server clock decides, so a client cannot see the cards that are not due yet."""
+    deck_id = await make_deck(client, alice)
+    card_id = (await make_card(client, alice, deck_id, "later")).json()["id"]
+    await set_due(session, card_id, datetime.now(UTC) + timedelta(days=5))
+    future = (datetime.now(UTC) + timedelta(days=30)).isoformat().replace("+", "%2B")
+
+    assert await due_fronts(client, alice, deck_id, f"?now={future}") == []
+
+
+async def test_due_is_an_empty_list_for_a_deck_without_due_cards(client, alice) -> None:
+    """A deck of the user with no due card gives 200 and an empty list, not 404."""
+    deck_id = await make_deck(client, alice)
+
+    response = await client.get(f"/decks/{deck_id}/cards/due", headers=alice.headers)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+
+
+async def test_due_of_a_foreign_deck_is_the_same_404_as_an_unknown_deck(client, alice, bob) -> None:
+    """Bob cannot read the due cards of the deck of Alice, and cannot tell that it exists."""
+    deck_id = await make_deck(client, alice)
+    await make_card(client, alice, deck_id)
+
+    foreign = await client.get(f"/decks/{deck_id}/cards/due", headers=bob.headers)
+    unknown = await client.get(f"/decks/{uuid.uuid4()}/cards/due", headers=bob.headers)
+
+    assert foreign.status_code == unknown.status_code == status.HTTP_404_NOT_FOUND
+    assert foreign.json() == unknown.json() == DECK_NOT_FOUND
+
+
+async def test_due_needs_a_token_and_a_valid_deck_id(client, alice) -> None:
+    """No token gives 401, and an id that is not a UUID gives 422."""
+    deck_id = await make_deck(client, alice)
+
+    assert (
+        await client.get(f"/decks/{deck_id}/cards/due")
+    ).status_code == status.HTTP_401_UNAUTHORIZED
+    bad_id = await client.get("/decks/not-a-uuid/cards/due", headers=alice.headers)
+    assert bad_id.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

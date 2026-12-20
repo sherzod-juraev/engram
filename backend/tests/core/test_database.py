@@ -7,6 +7,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     String,
@@ -138,3 +139,26 @@ def test_unique_constraint_over_several_columns_is_named_after_all_of_them() -> 
     decks_sql = str(CreateTable(decks).compile(dialect=dialect))
 
     assert "CONSTRAINT uq_decks_owner_id_title UNIQUE (owner_id, title)" in decks_sql
+
+
+def test_index_over_several_columns_is_named_after_all_of_them() -> None:
+    metadata = MetaData(naming_convention=Base.metadata.naming_convention)
+    cards = Table(
+        "cards",
+        metadata,
+        Column("deck_id", Integer, index=True),
+        Column("due", Integer),
+        Column("front", String(100)),
+        Index(None, "deck_id", "due"),
+        Index(None, "front"),
+    )
+    dialect = create_engine(make_settings()).dialect
+
+    names = {index.name for index in cards.indexes}
+    index_sql = {
+        str(CreateIndex(index).compile(dialect=dialect)).strip() for index in cards.indexes
+    }
+
+    # An index over one column keeps its name, so the two indexes that start with `deck_id` differ.
+    assert names == {"ix_cards_deck_id", "ix_cards_deck_id_due", "ix_cards_front"}
+    assert "CREATE INDEX ix_cards_deck_id_due ON cards (deck_id, due)" in index_sql

@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, String, func
+from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from engram.core.database import Base
@@ -56,20 +56,21 @@ class Card(Base):
         CheckConstraint(f"ease_factor >= {MIN_EASE_FACTOR}", name="ease_factor_minimum"),
         CheckConstraint("interval_days >= 0", name="interval_days_not_negative"),
         CheckConstraint("repetitions >= 0", name="repetitions_not_negative"),
+        # The query for the due cards of a deck filters by `deck_id` and `due` and sorts by `due`,
+        # so one index over both columns serves it. The convention names it after both columns,
+        # `ix_cards_deck_id_due`. It also serves the list of the cards of a deck and the delete
+        # of a deck, which look for the cards by `deck_id` alone, because `deck_id` is its first
+        # column. That is why `deck_id` needs no index of its own.
+        Index(None, "deck_id", "due"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    # The cards of a deck are deleted with the deck. The index serves the list of the cards of
-    # one deck and the delete of a deck, which looks for its cards.
-    deck_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("decks.id", ondelete="CASCADE"), index=True
-    )
+    # The cards of a deck are deleted with the deck.
+    deck_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("decks.id", ondelete="CASCADE"))
     front: Mapped[str] = mapped_column(String(2000))
     back: Mapped[str] = mapped_column(String(2000))
     ease_factor: Mapped[float] = mapped_column(Float)
     interval_days: Mapped[int]
     repetitions: Mapped[int]
-    # There is no index on `due` yet. The query for the due cards does not exist, and the issue
-    # that adds it also decides which index fits that query.
     due: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

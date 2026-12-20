@@ -13,6 +13,7 @@ from engram.features.cards.service import (
     delete_card,
     get_card,
     list_cards,
+    list_due_cards,
     update_card,
 )
 from engram.features.decks.service import create_deck, get_deck
@@ -161,3 +162,125 @@ async def test_delete_card_removes_the_card_and_keeps_the_deck(session) -> None:
 
     assert await get_card(session, owner_id, card_id) is None
     assert await get_deck(session, owner_id, deck_id) is not None
+
+
+async def add_due_card(
+    session, deck_id: uuid.UUID, front: str, due: datetime, card_id: uuid.UUID | None = None
+) -> Card:
+    """Insert a card with the given due date, and with the given id when the order depends on it."""
+    card = Card(
+        id=card_id or uuid.uuid4(),
+        deck_id=deck_id,
+        front=front,
+        back="back",
+        ease_factor=2.5,
+        interval_days=0,
+        repetitions=0,
+        due=due,
+    )
+    session.add(card)
+    await session.flush()
+    return card
+
+
+async def test_list_due_cards_has_the_cards_that_are_due_at_the_moment_or_before_it(
+    session,
+) -> None:
+    """The boundary is included: a card due at ``now`` is due, and one a moment later is not."""
+    owner_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id)
+    await add_due_card(session, deck_id, "past", NOW - timedelta(days=3))
+    await add_due_card(session, deck_id, "exact", NOW)
+    await add_due_card(session, deck_id, "later", NOW + timedelta(microseconds=1))
+    await add_due_card(session, deck_id, "tomorrow", NOW + timedelta(days=1))
+
+    cards = await list_due_cards(session, owner_id, deck_id, limit=10, now=NOW)
+
+    assert cards is not None
+    assert {card.front for card in cards} == {"past", "exact"}
+
+
+async def test_list_due_cards_gives_the_most_overdue_first(session) -> None:
+    """The order is the due date, the oldest first, and not the order of creation."""
+    owner_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id)
+    await add_due_card(session, deck_id, "one day", NOW - timedelta(days=1))
+    await add_due_card(session, deck_id, "ten days", NOW - timedelta(days=10))
+    await add_due_card(session, deck_id, "three days", NOW - timedelta(days=3))
+
+    cards = await list_due_cards(session, owner_id, deck_id, limit=10, now=NOW)
+
+    assert cards is not None
+    assert [card.front for card in cards] == ["ten days", "three days", "one day"]
+
+
+async def test_list_due_cards_orders_equal_due_dates_by_id(session) -> None:
+    """Two cards with the same due date are ordered by id, whatever the order of insertion."""
+    owner_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id)
+    low = uuid.UUID(int=1)
+    high = uuid.UUID(int=2)
+    await add_due_card(session, deck_id, "high", NOW, card_id=high)
+    await add_due_card(session, deck_id, "low", NOW, card_id=low)
+
+    cards = await list_due_cards(session, owner_id, deck_id, limit=10, now=NOW)
+
+    assert cards is not None
+    assert [card.id for card in cards] == [low, high]
+
+
+async def test_list_due_cards_keeps_the_most_overdue_cards_when_the_limit_cuts_the_list(
+    session,
+) -> None:
+    """With a limit of two, the two cards that waited the longest are the ones that remain."""
+    owner_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id)
+    for days in (1, 5, 3, 9, 7):
+        await add_due_card(session, deck_id, f"{days} days", NOW - timedelta(days=days))
+
+    cards = await list_due_cards(session, owner_id, deck_id, limit=2, now=NOW)
+
+    assert cards is not None
+    assert [card.front for card in cards] == ["9 days", "7 days"]
+
+
+async def test_list_due_cards_has_only_the_cards_of_the_deck(session) -> None:
+    """A due card of another deck, even of the same user and even older, does not appear."""
+    owner_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id, "English")
+    other_id = await make_deck(session, owner_id, "German")
+    await add_due_card(session, deck_id, "english", NOW - timedelta(days=1))
+    await add_due_card(session, other_id, "german", NOW - timedelta(days=30))
+
+    cards = await list_due_cards(session, owner_id, deck_id, limit=10, now=NOW)
+
+    assert cards is not None
+    assert [card.front for card in cards] == ["english"]
+
+
+async def test_list_due_cards_is_none_for_a_foreign_or_unknown_deck_and_empty_for_no_card(
+    session,
+) -> None:
+    """``None`` means that the deck is not the user's. An empty list means that no card is due."""
+    owner_id = await make_user(session)
+    other_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id)
+    await add_due_card(session, deck_id, "future", NOW + timedelta(days=1))
+
+    assert await list_due_cards(session, other_id, deck_id, limit=10, now=NOW) is None
+    assert await list_due_cards(session, owner_id, uuid.uuid4(), limit=10, now=NOW) is None
+    assert await list_due_cards(session, owner_id, deck_id, limit=10, now=NOW) == []
+
+
+async def test_list_due_cards_uses_the_current_time_by_default(session) -> None:
+    """Without ``now`` the clock decides: a card due a minute ago is due, one in a minute is not."""
+    owner_id = await make_user(session)
+    deck_id = await make_deck(session, owner_id)
+    current = datetime.now(UTC)
+    await add_due_card(session, deck_id, "ago", current - timedelta(minutes=1))
+    await add_due_card(session, deck_id, "ahead", current + timedelta(minutes=1))
+
+    cards = await list_due_cards(session, owner_id, deck_id, limit=10)
+
+    assert cards is not None
+    assert [card.front for card in cards] == ["ago"]

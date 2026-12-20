@@ -84,7 +84,7 @@ a normal import, because a library reads its annotations at run time. The settin
 | Foreign key | `fk_<table>_<column>_<referred table>` | `fk_decks_owner_id_users` |
 | Unique constraint | `uq_<table>_<column 1>_<column 2>...`, with all its columns | `uq_users_email`, `uq_decks_owner_id_title` |
 | Check constraint | `ck_<table>_<name given in the model>` | `ck_decks_title_not_empty` |
-| Index | `ix_<table>_<column>` | `ix_decks_title` |
+| Index | `ix_<table>_<column 1>_<column 2>...`, with all its columns | `ix_decks_title` |
 
 - Every model is a subclass of `Base`.
 - A column that has a unique constraint at its start needs no index of its own. The index of the

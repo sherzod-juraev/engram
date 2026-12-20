@@ -105,6 +105,52 @@ async def list_cards(session: AsyncSession, owner_id: UUID, deck_id: UUID) -> Se
     return result.all()
 
 
+async def list_due_cards(
+    session: AsyncSession,
+    owner_id: UUID,
+    deck_id: UUID,
+    *,
+    limit: int,
+    now: datetime | None = None,
+) -> Sequence[Card] | None:
+    """List the cards of a deck of a user that are due for a review, the most overdue first.
+
+    A card is due when its due date is not after ``now``. The cards are ordered by the due date,
+    so a card that has waited the longest comes first, and by the id, so the order is the same
+    when two cards have the same due date. The query uses the index on ``deck_id`` and ``due``.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the cards are read.
+    owner_id : UUID
+        The id of the user who must own the deck.
+    deck_id : UUID
+        The id of the deck.
+    limit : int
+        The largest number of cards to return. The caller checks the range.
+    now : datetime, optional
+        The moment that decides which cards are due, which must be timezone-aware. The default is
+        the current time. A test passes a fixed moment, so it does not depend on the clock.
+
+    Returns
+    -------
+    Sequence[Card] | None
+        At most ``limit`` due cards of the deck. The list is empty if no card is due. The result
+        is ``None`` if the user has no deck with this id, which is not the same as an empty list.
+    """
+    deck = await get_deck(session, owner_id, deck_id)
+    if deck is None:
+        return None
+    result = await session.scalars(
+        select(Card)
+        .where(Card.deck_id == deck.id, Card.due <= (now or datetime.now(UTC)))
+        .order_by(Card.due, Card.id)
+        .limit(limit)
+    )
+    return result.all()
+
+
 async def get_card(session: AsyncSession, owner_id: UUID, card_id: UUID) -> Card | None:
     """Find a card of a user by id.
 
