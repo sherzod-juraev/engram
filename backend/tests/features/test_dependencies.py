@@ -26,6 +26,7 @@ ROOT = ["engram", "features"]
 # The features that each feature may import. A feature that is not listed imports no other one.
 ALLOWED: dict[str, set[str]] = {
     "cards": {"decks"},
+    "reviews": {"cards"},
 }
 
 

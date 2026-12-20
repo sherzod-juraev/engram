@@ -1,0 +1,92 @@
+"""Review the cards of a user.
+
+The functions work with an ``AsyncSession`` and know nothing about HTTP. A review asks the
+scheduler for the new state of a card, changes the card and writes the review in one transaction.
+The owner of a card is found by ``engram.features.cards.service``, so the rule for who owns a card
+stays in the cards feature. ``get_session`` never commits, so the function calls
+``session.commit()`` itself.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from engram.features.cards.service import get_card_for_update
+from engram.features.reviews.models import Review
+from engram.scheduler import CardState, schedule
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from engram.features.cards.models import Card
+    from engram.scheduler import Grade
+
+
+async def review_card(
+    session: AsyncSession,
+    owner_id: UUID,
+    card_id: UUID,
+    grade: Grade,
+    *,
+    now: datetime | None = None,
+) -> Card | None:
+    """Grade a card of a user: change its state and write the review.
+
+    The card is locked first, so two reviews of the same card run one after the other, and the
+    second one starts from the state that the first one wrote. The history of a card is then one
+    chain: the state after a review is the state before the next one. The scheduler computes the
+    new state from the old one, the card gets the new state, and the review stores both states.
+    The change of the card and the new review are committed together, so one cannot exist
+    without the other. A review is allowed before the due date.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the card is changed and the review is written.
+    owner_id : UUID
+        The id of the user who must own the deck of the card.
+    card_id : UUID
+        The id of the card.
+    grade : Grade
+        The answer of the user.
+    now : datetime, optional
+        The moment of the review, which must be timezone-aware. The scheduler and the review get
+        the same moment. The default is the current time. A test passes a fixed moment, so it does
+        not depend on the clock.
+
+    Returns
+    -------
+    Card | None
+        The card with its new state, or ``None`` if no card has this id or if its deck belongs to
+        another user. In that case nothing is written.
+    """
+    card = await get_card_for_update(session, owner_id, card_id)
+    if card is None:
+        return None
+    moment = now or datetime.now(UTC)
+    before = CardState(card.ease_factor, card.interval_days, card.repetitions, card.due)
+    after = schedule(before, grade, moment)
+    card.ease_factor = after.ease_factor
+    card.interval_days = after.interval_days
+    card.repetitions = after.repetitions
+    card.due = after.due
+    session.add(
+        Review(
+            card_id=card.id,
+            grade=grade.name.lower(),
+            reviewed_at=moment,
+            ease_factor_before=before.ease_factor,
+            ease_factor_after=after.ease_factor,
+            interval_days_before=before.interval_days,
+            interval_days_after=after.interval_days,
+            repetitions_before=before.repetitions,
+            repetitions_after=after.repetitions,
+            due_before=before.due,
+            due_after=after.due,
+        )
+    )
+    await session.commit()
+    return card

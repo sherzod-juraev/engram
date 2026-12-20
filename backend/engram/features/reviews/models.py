@@ -13,8 +13,8 @@ from engram.scheduler import Grade
 from engram.scheduler.sm2 import MIN_EASE_FACTOR
 
 # The grades as the database stores them: the names of the members of `Grade` in lowercase. The
-# check constraint and the schema of the request read the same enum, so a new grade of the
-# scheduler has one place to be added.
+# schema of the request lists the same four names, and a test checks that the two lists agree, so
+# a new grade of the scheduler cannot be added in one place only.
 _GRADE_VALUES = ", ".join(f"'{grade.name.lower()}'" for grade in Grade)
 
 
