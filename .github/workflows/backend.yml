@@ -97,5 +97,5 @@ jobs:
           [cors]
           allowed_origins = []
           EOF
-      - name: Appl  y the migrations and run the tests
+      - name: Apply the migrations and run the tests
         run: uv run --no-sync nox -s migrations tests
