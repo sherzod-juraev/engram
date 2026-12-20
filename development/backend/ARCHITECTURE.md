@@ -13,7 +13,7 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, adds the CORS middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
 | Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication and the CORS middleware |
-| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards` and `reviews` |
+| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews` and `summary` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
@@ -37,8 +37,8 @@ The imports follow six rules, and the arrows of the diagram show the allowed dir
 - `features/api.py` imports the router of every feature.
 - A feature imports `core` when it needs the settings, a database session or the current user.
 - A feature imports another feature only when the list `ALLOWED` of `tests/features/test_dependencies.py`
-  allows it, and the dependency goes in one direction. At present there are two: `cards` to `decks` and
-  `reviews` to `cards`.
+  allows it, and the dependency goes in one direction. At present there are four: `cards` to `decks`, `reviews` to `cards`, and `summary` to `cards`
+  and `decks`.
   A feature may also import the scheduler.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
 - `migrations/env.py` imports `core` and `features/models.py`, which imports the model module of
@@ -53,6 +53,8 @@ flowchart LR
     feature --> scheduler
     cards["cards"] --> decks["decks"]
     reviews["reviews"] --> cards
+    summary["summary"] --> cards
+    summary --> decks
     migrations["migrations/env.py"] --> core
     migrations --> models["features/models.py"]
     models --> feature
@@ -225,6 +227,9 @@ A feature that is missing in `features/models.py` is invisible to autogenerate, 
 propose to drop its table. A feature that is missing in `features/api.py` has no endpoints. Both
 mistakes are silent, so `tests/features/test_aggregators.py` fails when a feature has a
 `models.py` or a `router.py` that its module does not import.
+
+A feature that only reads, such as `summary`, owns no table and has no `models.py`, so it appears
+only in `features/api.py`.
 
 To add a feature:
 
@@ -473,6 +478,49 @@ The decisions behind it:
 - **The history has no endpoint yet.** The table is written and indexed for reading, but no
   endpoint reads it.
 
+### Summary
+
+The feature `summary` gives the pages that show many decks at once the numbers that no single
+feature owns. The number of cards of a deck is about `cards`, but the deck belongs to `decks`, and
+`decks` cannot import `cards`, because `cards` already imports `decks`. So `summary` is a
+read-only feature that imports both, and neither of them knows it. It owns no table and has no
+`models.py`, so it appears only in `features/api.py`. The numbers are counted at each request and
+never stored, so a review, a new card or a delete cannot leave them stale.
+
+The endpoint needs the header `Authorization: Bearer <token>`.
+
+| Method and path | Request | Success | Errors |
+|:----------------|:--------|:--------|:-------|
+| `GET /summary/decks` | none | 200: a list of the decks of the user, newest first, without pagination | 401 |
+
+Each item has the fields of a deck and two numbers:
+
+| Field | Type | Meaning |
+|:------|:-----|:--------|
+| `id`, `title`, `description`, `created_at` | | The same as in `DeckRead` of the feature `decks` |
+| `card_count` | integer | The number of cards in the deck; zero for a deck without cards |
+| `due_count` | integer | The number of cards that are due now; never greater than `card_count` |
+
+The decisions behind it:
+
+- **One query for the whole list.** The decks are joined to their cards with a left join and
+  grouped by deck. A left join keeps a deck without cards, which an inner join would drop from the
+  list. `count(cards.id)` skips the empty side of the join, while `count(*)` would give one for a
+  deck without cards. A query for each deck would send one query more for every deck, so a test
+  checks that the number of queries does not depend on the number of decks.
+- **A card is due when `due <= now`**, the rule of the list of the due cards, with the boundary
+  included. The server clock gives `now`, and the client cannot send it.
+- **The path starts with `/summary`.** A path such as `/decks/summary` would meet
+  `/decks/{deck_id}`, which reads the word as the id of a deck and answers 422.
+- **The order and the owner are those of `GET /decks`.** The same decks come in the same order, and
+  the decks and the cards of other users are never listed or counted. A user without decks gets an
+  empty list.
+- **The service returns a plain dataclass, `DeckSummary`.** The service knows nothing about HTTP
+  and schemas. The schema `DeckSummaryRead` extends `DeckRead` and reads the dataclass by
+  attribute.
+- **The dependency goes from `summary` to `cards` and `decks` and never back.** The list `ALLOWED`
+  of `tests/features/test_dependencies.py` names both.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/) records every change of the database schema as a
@@ -626,6 +674,8 @@ The [CI](SETUP.md#continuous-integration) runs these checks on every pull reques
 | A second review of the same card waits for the lock and starts from the state that the first one wrote | `tests/features/reviews/test_concurrency.py`, with two real connections |
 | An index over several columns is named after all of them | `tests/core/test_database.py` |
 | The features depend on each other only in the allowed direction, with no cycle | `tests/features/test_dependencies.py` |
+| The summary counts the cards and the due cards of each deck in one query, keeps a deck without cards, counts the boundary as due, and never counts the data of another user | `tests/features/summary/test_service.py`, `tests/features/summary/test_router.py`, with a real database |
+| The endpoint of the summary follows the contract: the fields, the order of `GET /decks`, the changes after a review, a delete and a new card, 401, and a moment that the client cannot choose | `tests/features/summary/test_router.py`, with two users |
 | The tests of the features leave no row in the database | `tests/features/conftest.py`: each test runs in a transaction that is rolled back; only `test_concurrency.py` commits, because it needs two connections, and it deletes its user at the end |
 | The migration files are linted and formatted | `lint` session: Ruff on `migrations/` |
 | All the code is typed | `types` session: mypy in strict mode |

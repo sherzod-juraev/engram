@@ -9,11 +9,13 @@
 - A feature imports another feature only in one direction, and only when the dictionary `ALLOWED` in
   `tests/features/test_dependencies.py` lists it. At present `cards` may import `decks`, because a
   card is owned through its deck, and `reviews` may import `cards`, because a review is owned through
-  its card. The reverse import would be a cycle that fails with a partially
+  its card, and `summary` may import `cards` and `decks`, because it only reads their tables to
+  count. The reverse import would be a cycle that fails with a partially
   initialized module. A new dependency is a decision: change the list and the
   [architecture](ARCHITECTURE.md#organization-by-feature) in the same pull request. When a feature
   needs data of the features that depend on it, such as the number of cards of a deck, a third
-  read-only module imports both, and the lower feature stays unaware of it.
+  read-only module imports both, and the lower feature stays unaware of it. The module
+  `summary` is such a module.
 - A response is described by a schema, never by a model, so a secret field cannot leave the server.
 - Where FastAPI re-exports a name of Starlette, such as `CORSMiddleware` or `run_in_threadpool`, the
   code imports it from `fastapi`. Starlette is a dependency of FastAPI and `pyproject.toml` does
