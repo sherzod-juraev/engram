@@ -15,6 +15,9 @@
   needs data of the features that depend on it, such as the number of cards of a deck, a third
   read-only module imports both, and the lower feature stays unaware of it.
 - A response is described by a schema, never by a model, so a secret field cannot leave the server.
+- Where FastAPI re-exports a name of Starlette, such as `CORSMiddleware` or `run_in_threadpool`, the
+  code imports it from `fastapi`. Starlette is a dependency of FastAPI and `pyproject.toml` does
+  not declare it, so a direct import could break without warning when FastAPI changes it.
 - A schema of a request sets `model_config = ConfigDict(extra="forbid")`. Pydantic ignores an
   unknown field by default, so a typo in a `PATCH` or an `owner_id` in a body would pass in
   silence. With `forbid`, the answer is 422. A schema of a response does not need it.

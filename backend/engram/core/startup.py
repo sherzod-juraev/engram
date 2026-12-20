@@ -7,7 +7,7 @@ connect to any other service.
 
 from __future__ import annotations
 
-from engram.core.config import get_auth_settings, get_database_settings
+from engram.core.config import get_auth_settings, get_cors_settings, get_database_settings
 
 
 def check_startup() -> None:
@@ -27,3 +27,4 @@ def check_startup() -> None:
     """
     get_database_settings()
     get_auth_settings()
+    get_cors_settings()

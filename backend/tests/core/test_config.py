@@ -9,12 +9,14 @@ from pydantic import ValidationError
 from engram.core.config import (
     DEFAULT_CONFIG_PATH,
     AuthSettings,
+    CorsSettings,
     DatabaseSettings,
     _config_path,
     get_auth_settings,
+    get_cors_settings,
     get_database_settings,
 )
-from tests.helpers import DATABASE_TABLE, SECRET_KEY, auth_table
+from tests.helpers import DATABASE_TABLE, SECRET_KEY, auth_table, cors_table
 
 
 def test_valid_file_gives_database_settings(write_config) -> None:
@@ -220,3 +222,116 @@ def test_example_file_has_the_other_auth_values_right(monkeypatch: pytest.Monkey
     table["secret_key"] = SECRET_KEY
 
     assert isinstance(AuthSettings.model_validate(table), AuthSettings)
+
+
+def test_valid_file_gives_cors_settings(write_config) -> None:
+    write_config(
+        DATABASE_TABLE
+        + auth_table()
+        + cors_table(("http://localhost:5173", "https://app.engram.com"))
+    )
+
+    settings = get_cors_settings()
+
+    assert settings.allowed_origins == ("http://localhost:5173", "https://app.engram.com")
+
+
+def test_an_empty_list_of_origins_is_a_valid_decision(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table() + cors_table(()))
+
+    assert get_cors_settings().allowed_origins == ()
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost",
+        "http://localhost:5173",
+        "https://app.engram.com",
+        "http://127.0.0.1:3000",
+        "http://[::1]:5173",
+    ],
+)
+def test_an_origin_in_the_form_of_a_browser_is_accepted(write_config, origin: str) -> None:
+    write_config(DATABASE_TABLE + auth_table() + cors_table((origin,)))
+
+    assert get_cors_settings().allowed_origins == (origin,)
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "*",
+        "",
+        "localhost:5173",
+        "http://",
+        "ftp://localhost",
+        "http://localhost:5173/",
+        "http://localhost:5173/app",
+        "http://localhost:5173?x=1",
+        "http://localhost:5173#top",
+        "http://user@localhost:5173",
+        "HTTP://localhost:5173",
+        "http://LOCALHOST:5173",
+        "http://localhost:99999",
+        "http://localhost:port",
+    ],
+)
+def test_an_origin_that_a_browser_never_sends_is_refused(write_config, origin: str) -> None:
+    write_config(DATABASE_TABLE + auth_table() + cors_table((origin,)))
+
+    with pytest.raises(ValidationError, match="allowed_origins"):
+        get_cors_settings()
+
+
+def test_one_bad_origin_in_the_list_is_enough_to_refuse_it(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table() + cors_table(("http://localhost:5173", "*")))
+
+    with pytest.raises(ValidationError, match="allowed_origins"):
+        get_cors_settings()
+
+
+def test_the_origins_must_be_a_list_and_not_one_text(write_config) -> None:
+    write_config(
+        DATABASE_TABLE + auth_table() + '[cors]\nallowed_origins = "http://localhost:5173"\n'
+    )
+
+    with pytest.raises(ValidationError, match="allowed_origins"):
+        get_cors_settings()
+
+
+def test_the_cors_settings_cannot_be_changed(write_config) -> None:
+    write_config()
+
+    with pytest.raises(ValidationError, match="frozen"):
+        get_cors_settings().allowed_origins = ()
+
+
+def test_unknown_cors_key_is_an_error(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table() + cors_table() + "allow_credentials = true\n")
+
+    with pytest.raises(ValidationError, match="allow_credentials"):
+        get_cors_settings()
+
+
+def test_missing_cors_key_is_an_error(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table() + "[cors]\n")
+
+    with pytest.raises(ValidationError, match="allowed_origins"):
+        get_cors_settings()
+
+
+def test_missing_cors_table_is_an_error(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table())
+
+    with pytest.raises(ValueError, match=r"The table \[cors\] is missing"):
+        get_cors_settings()
+
+
+def test_example_file_has_a_valid_cors_table() -> None:
+    example = DEFAULT_CONFIG_PATH.with_name("config.example.toml")
+    table = tomllib.loads(example.read_text(encoding="utf-8"))["cors"]
+
+    settings = CorsSettings.model_validate(table)
+
+    assert settings.allowed_origins == ("http://localhost:5173",)

@@ -13,8 +13,9 @@ import tomllib
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 if TYPE_CHECKING:
     from typing import Any
@@ -81,6 +82,70 @@ class AuthSettings(BaseModel):
     # Only one algorithm is allowed, so a typo in the file cannot turn on a weak one such as `none`.
     algorithm: Literal["HS256"]
     access_token_expire_minutes: int = Field(gt=0)
+
+
+class CorsSettings(BaseModel):
+    """The settings of CORS, from the table ``[cors]``.
+
+    A browser lets a page read the answer of the API only when the API names the origin of the
+    page. The model follows the same rules as ``DatabaseSettings``: it is frozen, and an unknown
+    key is an error. The table and its key are required, so the operator decides on purpose. An
+    empty list is a valid decision: no other origin may read the answers, which is right when the
+    frontend and the API share one origin.
+
+    Attributes
+    ----------
+    allowed_origins : tuple[str, ...]
+        The origins of the pages that may call the API, for example ``http://localhost:5173``. An
+        origin is a scheme (``http`` or ``https``), a host and an optional port, in lowercase,
+        with no path and no trailing slash, because the browser sends the origin in that form and
+        compares it as a text. ``*`` is refused, so no page of any site can be allowed by a mistake.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+    allowed_origins: tuple[str, ...]
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def validate_allowed_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
+        """Refuse an origin that the browser could never send.
+
+        Parameters
+        ----------
+        origins : tuple[str, ...]
+            The origins from the file.
+
+        Returns
+        -------
+        tuple[str, ...]
+            The same origins, when each of them has the form of an origin.
+
+        Raises
+        ------
+        ValueError
+            If an origin is not ``http://host`` or ``https://host`` with an optional port, in
+            lowercase, with no path, query, fragment or user name.
+        """
+        for origin in origins:
+            parts = urlsplit(origin)
+            # Building the origin again from its parts drops a path, a query and a fragment, so
+            # the result equals the text only when the text was an origin.
+            rebuilt = f"{parts.scheme}://{parts.netloc}"
+            if (
+                parts.scheme not in {"http", "https"}
+                or not parts.hostname
+                or parts.username is not None
+                or origin != rebuilt
+                or origin != origin.lower()
+            ):
+                raise ValueError(
+                    f"The origin {origin!r} must have the form http://host or https://host, "
+                    "with an optional port, in lowercase, with no path and no trailing slash"
+                )
+            # Reading the port raises ValueError for a text that is not a port or is out of range.
+            _ = parts.port
+        return origins
 
 
 def _config_path() -> Path:
@@ -185,3 +250,27 @@ def get_auth_settings() -> AuthSettings:
         If a key is missing, unknown or invalid, for example a ``secret_key`` that is too short.
     """
     return AuthSettings.model_validate(_read_table("auth"))
+
+
+@cache
+def get_cors_settings() -> CorsSettings:
+    """Get the validated settings of CORS.
+
+    The result is cached, so the file is read and validated only once. Tests that change the
+    file must call ``get_cors_settings.cache_clear()``.
+
+    Returns
+    -------
+    CorsSettings
+        The frozen settings from the table ``[cors]``.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the configuration file does not exist.
+    ValueError
+        If the table ``[cors]`` is missing.
+    pydantic.ValidationError
+        If the key is missing, unknown or invalid, for example an origin with a trailing slash.
+    """
+    return CorsSettings.model_validate(_read_table("cors"))

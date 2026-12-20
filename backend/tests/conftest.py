@@ -4,14 +4,19 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from engram.core.config import _read_config, get_auth_settings, get_database_settings
-from tests.helpers import DATABASE_TABLE, auth_table
+from engram.core.config import (
+    _read_config,
+    get_auth_settings,
+    get_cors_settings,
+    get_database_settings,
+)
+from tests.helpers import DATABASE_TABLE, auth_table, cors_table
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-VALID_CONFIG = DATABASE_TABLE + auth_table()
+VALID_CONFIG = DATABASE_TABLE + auth_table() + cors_table()
 
 
 @pytest.fixture(autouse=True)
@@ -20,10 +25,12 @@ def clear_config_cache() -> Iterator[None]:
     _read_config.cache_clear()
     get_database_settings.cache_clear()
     get_auth_settings.cache_clear()
+    get_cors_settings.cache_clear()
     yield
     _read_config.cache_clear()
     get_database_settings.cache_clear()
     get_auth_settings.cache_clear()
+    get_cors_settings.cache_clear()
 
 
 @pytest.fixture

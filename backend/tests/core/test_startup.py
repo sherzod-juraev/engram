@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from engram.core import config, startup
 from engram.core.startup import check_startup
-from tests.helpers import DATABASE_TABLE, auth_table
+from tests.helpers import DATABASE_TABLE, auth_table, cors_table
 
 
 def test_valid_file_passes(write_config) -> None:
@@ -35,6 +35,26 @@ def test_missing_database_table_stops_the_start_up(write_config) -> None:
 
     with pytest.raises(ValueError, match=r"The table \[database\] is missing"):
         check_startup()
+
+
+def test_missing_cors_table_stops_the_start_up(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table())
+
+    with pytest.raises(ValueError, match=r"The table \[cors\] is missing"):
+        check_startup()
+
+
+def test_an_invalid_origin_stops_the_start_up(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table() + cors_table(("http://localhost:5173/",)))
+
+    with pytest.raises(ValidationError, match="allowed_origins"):
+        check_startup()
+
+
+def test_an_empty_list_of_origins_passes(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table() + cors_table(()))
+
+    check_startup()
 
 
 def test_short_secret_key_stops_the_start_up(write_config) -> None:

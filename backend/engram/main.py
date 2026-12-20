@@ -1,8 +1,9 @@
 """Create the FastAPI application of engram and define its lifespan and its health endpoint.
 
 The name, the version and the description of the application are read from ``pyproject.toml``.
-The lifespan creates the database engine and the session factory when the application starts and
-closes the engine when it stops.
+The CORS middleware lets the browser pages of the configured origins call the API. The lifespan
+creates the database engine and the session factory when the application starts and closes the
+engine when it stops.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI, status
 
 from engram.core.config import get_database_settings
+from engram.core.cors import ALLOWED_HEADERS, ALLOWED_METHODS, ConfiguredOriginsCORSMiddleware
 from engram.core.database import create_engine, create_sessionmaker
 from engram.core.startup import check_startup
 from engram.features.api import api_router
@@ -63,6 +65,12 @@ app = FastAPI(
     version=_PYPROJECT["version"],
     description=_PYPROJECT["description"],
     lifespan=lifespan,
+)
+
+app.add_middleware(
+    ConfiguredOriginsCORSMiddleware,
+    allow_methods=ALLOWED_METHODS,
+    allow_headers=ALLOWED_HEADERS,
 )
 
 app.include_router(api_router)
