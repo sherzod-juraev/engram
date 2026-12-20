@@ -11,8 +11,8 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 
 | Part | Module | Responsibility |
 |:-----|:-------|:---------------|
-| Application | `engram/main.py` | Creates the FastAPI application, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
-| Core | `engram/core/` | Shared infrastructure: the configuration, the database connection and the building blocks of authentication |
+| Application | `engram/main.py` | Creates the FastAPI application, adds the CORS middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
+| Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication and the CORS middleware |
 | Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards` and `reviews` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
@@ -70,12 +70,14 @@ flowchart LR
 ### Configuration
 
 [`core/config.py`](../../backend/engram/core/config.py) reads a TOML file. Each table has one frozen
-Pydantic model: `DatabaseSettings` for the table `[database]` and `AuthSettings` for the table
-`[auth]`. The password and the secret key are `SecretStr`, so their `repr` shows only asterisks.
+Pydantic model: `DatabaseSettings` for the table `[database]`, `AuthSettings` for the table
+`[auth]` and `CorsSettings` for the table `[cors]`. The password and the secret key are `SecretStr`, so their `repr` shows only asterisks.
 The secret key must have at least 32 characters, and the algorithm can only be `HS256`, so a
-mistake in the file cannot turn on a weak signature.
+mistake in the file cannot turn on a weak signature. Each origin of `allowed_origins` must have the
+form that a browser sends in the `Origin` header: `http` or `https`, a host, an optional port, in
+lowercase, with no path and no trailing slash. The wildcard is refused, and an empty list is valid.
 
-`get_database_settings()` and `get_auth_settings()` read the file on their first call, validate
+`get_database_settings()`, `get_auth_settings()` and `get_cors_settings()` read the file on their first call, validate
 the table and cache the result, so every later call gets the same object. The models forbid unknown
 keys, and they report a wrong value without printing it. The file path comes from `ENGRAM_CONFIG`
 or, by default, from `backend/config.toml`. The setup steps are in the
@@ -127,6 +129,38 @@ answers 401 with the header `WWW-Authenticate: Bearer`. The id comes from the to
 a query to the database. So a feature needs only the id, for example as the owner of a deck, and
 `core` needs no `User` model. The consequence is that a token stays valid until it expires, even
 if its user was deleted meanwhile.
+
+### CORS
+
+A browser lets a page read the response of another origin only if the response permits it. During
+local work the frontend runs on `http://localhost:5173` and the API on another port, so the browser
+treats them as two origins. [`core/cors.py`](../../backend/engram/core/cors.py) holds the
+middleware that gives the permission.
+
+`ConfiguredOriginsCORSMiddleware` is a subclass of the `CORSMiddleware` of FastAPI. It overrides
+one method, `is_allowed_origin`, which answers `True` when the origin is in `allowed_origins` of
+the table `[cors]`. The comparison is exact, so another scheme, host or port is another origin.
+The settings are read when a request with an `Origin` header arrives, not when the application is
+created, so importing `engram.main` does not need the configuration file, and the cache means that
+the file is read once. A request without that header, such as one from `curl` or from a test,
+never reaches the settings.
+
+| Rule | Value | Why |
+|:-----|:------|:----|
+| Origins | The list in the configuration | They belong to the environment |
+| Methods | `GET`, `POST`, `PATCH`, `DELETE` (`ALLOWED_METHODS`) | The endpoints use these methods |
+| Headers | `Authorization`, `Content-Type` (`ALLOWED_HEADERS`) | The bearer token and the JSON bodies |
+| Credentials | Not allowed | The API uses a bearer token and no cookie |
+
+The methods and the headers are constants of the module, because they change together with the
+endpoints, in one pull request. A test fails when an endpoint uses a method that is not listed.
+Before a request with the `Authorization` header or a JSON body, the browser sends a preflight
+request. The middleware answers it with 200 for an allowed origin, method and headers, and with
+400 otherwise, so the browser does not send the real request.
+
+> [!NOTE]
+> The browser enforces CORS, not the server. The middleware does not protect the API from `curl`
+> or from another server, and it does not replace the authentication.
 
 ### Start-up check
 
@@ -563,6 +597,8 @@ The [CI](SETUP.md#continuous-integration) runs these checks on every pull reques
 | The SM-2 results are correct | `tests/scheduler/test_sm2.py`, with results calculated by hand |
 | The configuration is validated and its secrets stay hidden | `tests/core/test_config.py` |
 | The secret key is long enough and only one algorithm is allowed | `tests/core/test_config.py` |
+| An origin has the form that a browser sends, the wildcard is refused, and the table `[cors]` is required | `tests/core/test_config.py`, `tests/core/test_startup.py` |
+| Only the listed origins, methods and headers get CORS headers, credentials are not allowed, and every method of the API is allowed | `tests/core/test_cors.py` |
 | Passwords are hashed and verified in a thread pool | `tests/core/test_security.py` |
 | A token is accepted only with the right signature, algorithm, expiry and claims | `tests/core/test_security.py` |
 | A request without a valid token gets 401 | `tests/core/test_dependencies.py` |

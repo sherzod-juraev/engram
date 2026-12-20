@@ -7,6 +7,7 @@ backend/
 ├── engram/                     # Source code
 │   ├── core/                   # Shared infrastructure: configuration, database, authentication
 │   │   ├── config.py           # Settings models and the reader of the TOML file
+│   │   ├── cors.py             # The CORS middleware: the origins come from the configuration
 │   │   ├── database.py         # Engine, session factory and the get_session dependency
 │   │   ├── dependencies.py     # get_current_user_id: the user id from the bearer token
 │   │   ├── security.py         # Password hashing and access tokens
@@ -104,6 +105,7 @@ cp config.example.toml config.toml    # in the backend/ folder; then edit config
 | `[auth]` | `secret_key` | text | Key that signs the access tokens; at least 32 characters |
 | | `algorithm` | text | Signing algorithm of the tokens; only `HS256` is allowed |
 | | `access_token_expire_minutes` | integer | Minutes that an access token stays valid; greater than zero |
+| `[cors]` | `allowed_origins` | list of text | Origins of the browser pages that may call the API, for example `["http://localhost:5173"]`; an empty list allows none |
 
 - The path of the file comes from the environment variable `ENGRAM_CONFIG`. Without it, the file
   `backend/config.toml` is read.
@@ -111,6 +113,13 @@ cp config.example.toml config.toml    # in the backend/ folder; then edit config
   loads every table. A missing file, a missing table, a missing key, an unknown key or an invalid
   value stops the application with a message that names the problem. A wrong value is never
   printed, so a secret cannot leak into the message.
+- Every table is required, including `[cors]`, so a deployment that forgot it stops at start-up
+  and not in silence. An origin has the form `http://host` or `https://host` with an optional
+  port, in lowercase, with no path and no trailing slash, because that is the form that a browser
+  sends in its `Origin` header. The wildcard `*` is refused. An empty list is valid and means
+  that no other origin may call the API, which is right when the frontend and the API share one
+  origin. During local work with the frontend of Vite, the list is `["http://localhost:5173"]`.
+  A deployment lists the origin of its own frontend.
 - Create the secret key with
   `python -c "import secrets; print(secrets.token_urlsafe(48))"`. The value in
   `config.example.toml` is too short on purpose, so the application does not start until it is
@@ -298,7 +307,8 @@ The workflow [`backend.yml`](../../.github/workflows/backend.yml) runs on every 
 | Tests | `migrations`, `tests` |
 
 The `Tests` job starts a PostgreSQL 16 service container with a health check, writes a test
-`config.toml` for it, and selects the file with `ENGRAM_CONFIG`. The password in that file belongs
+`config.toml` for it, with an empty list of CORS origins, and selects the file with
+`ENGRAM_CONFIG`. The password in that file belongs
 to the temporary database of the job and is not a secret. The job applies the migrations to the
 empty database first, so every migration is tested, and then runs the tests.
 
