@@ -8,4 +8,5 @@ missing.
 
 from engram.features.cards import models as cards_models  # noqa: F401
 from engram.features.decks import models as decks_models  # noqa: F401
+from engram.features.reviews import models as reviews_models  # noqa: F401
 from engram.features.users import models as users_models  # noqa: F401
