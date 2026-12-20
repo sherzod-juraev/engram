@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
@@ -23,6 +23,7 @@ from engram.features.cards.service import (
     delete_card,
     get_card,
     list_cards,
+    list_due_cards,
     update_card,
 )
 
@@ -33,6 +34,12 @@ _OwnerDep = Annotated[UUID, Depends(get_current_user_id)]
 
 _DECK_NOT_FOUND = "The deck was not found"
 _CARD_NOT_FOUND = "The card was not found"
+
+# The size of one batch of due cards. A client that sends no limit gets the default, and the
+# maximum keeps one request small. A card that is graded is no longer due, so the next request
+# returns the next batch, and the endpoint needs no offset.
+_DUE_DEFAULT_LIMIT = 10
+_DUE_MAX_LIMIT = 20
 
 
 async def _get_owned_card(card_id: UUID, owner_id: _OwnerDep, session: _SessionDep) -> Card:
@@ -126,6 +133,45 @@ async def read_all(deck_id: UUID, owner_id: _OwnerDep, session: _SessionDep) -> 
         With status 404 if the user has no deck with this id.
     """
     cards = await list_cards(session, owner_id, deck_id)
+    if cards is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_DECK_NOT_FOUND)
+    return cards
+
+
+@router.get("/decks/{deck_id}/cards/due", response_model=list[CardRead])
+async def read_due(
+    deck_id: UUID,
+    owner_id: _OwnerDep,
+    session: _SessionDep,
+    limit: Annotated[int, Query(ge=1, le=_DUE_MAX_LIMIT)] = _DUE_DEFAULT_LIMIT,
+) -> Sequence[Card]:
+    """List the cards of a deck that are due for a review, the most overdue first.
+
+    The server clock decides which cards are due, and the client cannot send it.
+
+    Parameters
+    ----------
+    deck_id : UUID
+        The id of the deck, from the path.
+    owner_id : UUID
+        The id of the current user, from the token.
+    session : AsyncSession
+        The database session of the request.
+    limit : int
+        The largest number of cards to return, from 1 to 20. The default is 10.
+
+    Returns
+    -------
+    Sequence[Card]
+        The due cards, shown as ``CardRead``, the oldest due date first. The list is empty if no
+        card is due.
+
+    Raises
+    ------
+    HTTPException
+        With status 404 if the user has no deck with this id.
+    """
+    cards = await list_due_cards(session, owner_id, deck_id, limit=limit)
     if cards is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_DECK_NOT_FOUND)
     return cards
