@@ -6,7 +6,6 @@ The router never reads an owner from the body of a request.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
 
@@ -15,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
 from engram.core.dependencies import get_current_user_id
+from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.decks.models import Deck
 from engram.features.decks.schemas import DeckCreate, DeckRead, DeckUpdate
 from engram.features.decks.service import (
@@ -30,6 +30,7 @@ router = APIRouter(prefix="/decks", tags=["decks"])
 
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 _OwnerDep = Annotated[UUID, Depends(get_current_user_id)]
+_PageDep = Annotated[PageParams, Depends(get_page_params)]
 
 _TITLE_TAKEN = "A deck with this title already exists"
 
@@ -97,9 +98,9 @@ async def create(data: DeckCreate, owner_id: _OwnerDep, session: _SessionDep) ->
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_TITLE_TAKEN) from error
 
 
-@router.get("", response_model=list[DeckRead])
-async def read_all(owner_id: _OwnerDep, session: _SessionDep) -> Sequence[Deck]:
-    """List the decks of the current user, the newest first.
+@router.get("", response_model=Page[DeckRead])
+async def read_all(owner_id: _OwnerDep, session: _SessionDep, params: _PageDep) -> Page[DeckRead]:
+    """List one page of the decks of the current user, the newest first.
 
     Parameters
     ----------
@@ -107,13 +108,17 @@ async def read_all(owner_id: _OwnerDep, session: _SessionDep) -> Sequence[Deck]:
         The id of the current user, from the token.
     session : AsyncSession
         The database session of the request.
+    params : PageParams
+        The page and its size, from the query string.
 
     Returns
     -------
-    Sequence[Deck]
-        The decks, shown as ``DeckRead``. The list is empty if the user has no deck.
+    Page[DeckRead]
+        The decks of the page, shown as ``DeckRead``, with the numbers of the whole list. The
+        items are empty after the last page, or if the user has no deck.
     """
-    return await list_decks(session, owner_id)
+    decks, total = await list_decks(session, owner_id, params)
+    return Page[DeckRead].create([DeckRead.model_validate(deck) for deck in decks], total, params)
 
 
 @router.get("/{deck_id}", response_model=DeckRead)

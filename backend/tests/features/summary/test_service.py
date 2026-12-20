@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy import event
 
+from engram.core.pagination import PageParams
 from engram.features.cards.models import Card
 from engram.features.decks.models import Deck
+from engram.features.decks.service import list_decks
 from engram.features.summary.service import list_deck_summaries
 from engram.features.users.models import User
 from tests.helpers import new_email
@@ -17,9 +19,22 @@ from tests.helpers import new_email
 if TYPE_CHECKING:
     import uuid
 
+    from engram.features.summary.service import DeckSummary
+
 pytestmark = pytest.mark.anyio
 
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+# One page that is large enough for every deck of a test.
+ALL = PageParams(page=1, page_size=50)
+
+
+async def list_summaries(
+    session, owner_id: uuid.UUID, params: PageParams = ALL
+) -> list[DeckSummary]:
+    """List the summaries of a page at the fixed moment ``NOW``, without the total."""
+    items, _ = await list_deck_summaries(session, owner_id, params, now=NOW)
+    return list(items)
 
 
 async def make_user(session) -> uuid.UUID:
@@ -69,7 +84,7 @@ async def test_counts_the_cards_and_the_due_cards_of_each_deck(session) -> None:
     await add_cards(session, english, NOW - timedelta(days=2), NOW, NOW + timedelta(days=3))
     await add_cards(session, biology, NOW - timedelta(hours=1))
 
-    summaries = await list_deck_summaries(session, owner_id, now=NOW)
+    summaries = await list_summaries(session, owner_id)
 
     counts = {s.title: (s.card_count, s.due_count) for s in summaries}
     assert counts == {"English": (3, 2), "Biology": (1, 1)}
@@ -80,7 +95,7 @@ async def test_a_deck_without_cards_is_listed_with_zeros(session) -> None:
     owner_id = await make_user(session)
     await make_deck(session, owner_id, "Empty")
 
-    summaries = await list_deck_summaries(session, owner_id, now=NOW)
+    summaries = await list_summaries(session, owner_id)
 
     assert [(s.title, s.card_count, s.due_count) for s in summaries] == [("Empty", 0, 0)]
 
@@ -91,7 +106,7 @@ async def test_a_card_due_exactly_now_is_due_and_a_later_one_is_not(session) -> 
     deck_id = await make_deck(session, owner_id, "English")
     await add_cards(session, deck_id, NOW, NOW + timedelta(microseconds=1))
 
-    (summary,) = await list_deck_summaries(session, owner_id, now=NOW)
+    (summary,) = await list_summaries(session, owner_id)
 
     assert (summary.card_count, summary.due_count) == (2, 1)
 
@@ -104,7 +119,7 @@ async def test_the_current_time_is_the_default_moment(session) -> None:
         session, deck_id, datetime.now(UTC) - timedelta(days=1), NOW + timedelta(days=9999)
     )
 
-    (summary,) = await list_deck_summaries(session, owner_id)
+    (summary,), _ = await list_deck_summaries(session, owner_id, ALL)
 
     assert (summary.card_count, summary.due_count) == (2, 1)
 
@@ -116,7 +131,7 @@ async def test_the_fields_of_the_deck_are_returned(session) -> None:
     session.add(deck)
     await session.flush()
 
-    (summary,) = await list_deck_summaries(session, owner_id, now=NOW)
+    (summary,) = await list_summaries(session, owner_id)
 
     assert summary.id == deck.id
     assert (summary.title, summary.description, summary.created_at) == ("English", "Words", NOW)
@@ -129,7 +144,7 @@ async def test_the_decks_are_ordered_from_the_newest_to_the_oldest(session) -> N
     await make_deck(session, owner_id, "new", NOW)
     await make_deck(session, owner_id, "middle", NOW - timedelta(days=1))
 
-    summaries = await list_deck_summaries(session, owner_id, now=NOW)
+    summaries = await list_summaries(session, owner_id)
 
     assert [s.title for s in summaries] == ["new", "middle", "old"]
 
@@ -143,8 +158,8 @@ async def test_the_decks_and_the_cards_of_another_user_are_not_counted(session) 
     await add_cards(session, alice_deck, NOW)
     await add_cards(session, bob_deck, NOW, NOW, NOW)
 
-    alice_summaries = await list_deck_summaries(session, alice, now=NOW)
-    bob_summaries = await list_deck_summaries(session, bob, now=NOW)
+    alice_summaries = await list_summaries(session, alice)
+    bob_summaries = await list_summaries(session, bob)
 
     assert [(s.id, s.card_count, s.due_count) for s in alice_summaries] == [(alice_deck, 1, 1)]
     assert [(s.id, s.card_count, s.due_count) for s in bob_summaries] == [(bob_deck, 3, 3)]
@@ -154,13 +169,16 @@ async def test_a_user_without_decks_gets_an_empty_list(session) -> None:
     """No deck is not an error."""
     owner_id = await make_user(session)
 
-    assert await list_deck_summaries(session, owner_id, now=NOW) == []
+    assert await list_summaries(session, owner_id) == []
 
 
 async def test_the_number_of_queries_does_not_depend_on_the_number_of_decks(
     session, connection
 ) -> None:
-    """One query for three decks and one query for one deck: there is no query for each deck."""
+    """Two queries for three decks and two queries for one deck: the page and the total.
+
+    There is no query for each deck.
+    """
     owner_id = await make_user(session)
     first = await make_deck(session, owner_id, "one")
     await add_cards(session, first, NOW)
@@ -171,15 +189,81 @@ async def test_the_number_of_queries_does_not_depend_on_the_number_of_decks(
 
     event.listen(connection.sync_connection, "before_cursor_execute", record)
     try:
-        await list_deck_summaries(session, owner_id, now=NOW)
+        await list_summaries(session, owner_id)
         queries_for_one_deck = len(statements)
         for title in ("two", "three"):
             deck_id = await make_deck(session, owner_id, title)
             await add_cards(session, deck_id, NOW)
         statements.clear()
-        await list_deck_summaries(session, owner_id, now=NOW)
+        await list_summaries(session, owner_id)
     finally:
         event.remove(connection.sync_connection, "before_cursor_execute", record)
 
-    assert queries_for_one_deck == 1
-    assert len(statements) == 1
+    assert queries_for_one_deck == 2
+    assert len(statements) == 2
+
+
+async def test_a_page_holds_the_decks_that_it_is_asked_for_and_the_total_counts_decks(
+    session,
+) -> None:
+    """The total is the number of decks, not the number of rows of the join with the cards."""
+    owner_id = await make_user(session)
+    for day in range(1, 4):
+        deck_id = await make_deck(session, owner_id, f"deck {day}", NOW - timedelta(days=4 - day))
+        await add_cards(session, deck_id, NOW, NOW, NOW, NOW)
+
+    first, total = await list_deck_summaries(
+        session, owner_id, PageParams(page=1, page_size=2), now=NOW
+    )
+    second, _ = await list_deck_summaries(
+        session, owner_id, PageParams(page=2, page_size=2), now=NOW
+    )
+    beyond, beyond_total = await list_deck_summaries(
+        session, owner_id, PageParams(page=3, page_size=2), now=NOW
+    )
+
+    assert [s.title for s in first] == ["deck 3", "deck 2"]
+    assert [s.title for s in second] == ["deck 1"]
+    assert total == 3
+    assert [s.card_count for s in first] == [4, 4]
+    assert (beyond, beyond_total) == ([], 3)
+
+
+async def test_a_page_has_the_same_decks_and_total_as_the_page_of_the_list_of_decks(
+    session,
+) -> None:
+    """The two lists agree: the same decks on the same page and the same total."""
+    owner_id = await make_user(session)
+    for number in range(5):
+        deck_id = await make_deck(session, owner_id, f"deck {number}")
+        await add_cards(session, deck_id, *([NOW] * number))
+    params = PageParams(page=2, page_size=2)
+
+    decks, decks_total = await list_decks(session, owner_id, params)
+    page, page_total = await list_deck_summaries(session, owner_id, params, now=NOW)
+
+    assert [s.id for s in page] == [d.id for d in decks]
+    assert page_total == decks_total == 5
+
+
+async def test_the_number_of_queries_does_not_depend_on_the_page_size(session, connection) -> None:
+    """A page of one deck and a page of fifty decks both need the page query and the total."""
+    owner_id = await make_user(session)
+    for number in range(3):
+        deck_id = await make_deck(session, owner_id, f"deck {number}")
+        await add_cards(session, deck_id, NOW)
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany) -> None:
+        statements.append(statement)
+
+    event.listen(connection.sync_connection, "before_cursor_execute", record)
+    try:
+        await list_summaries(session, owner_id, PageParams(page=1, page_size=1))
+        queries_for_a_small_page = len(statements)
+        statements.clear()
+        await list_summaries(session, owner_id, PageParams(page=1, page_size=50))
+    finally:
+        event.remove(connection.sync_connection, "before_cursor_execute", record)
+
+    assert queries_for_a_small_page == len(statements) == 2

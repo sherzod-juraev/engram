@@ -14,12 +14,15 @@ from sqlalchemy import func, select
 
 from engram.features.cards.models import Card
 from engram.features.decks.models import Deck
+from engram.features.decks.service import count_decks
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from engram.core.pagination import PageParams
 
 
 @dataclass(frozen=True)
@@ -54,8 +57,8 @@ class DeckSummary:
 
 
 async def list_deck_summaries(
-    session: AsyncSession, owner_id: UUID, *, now: datetime | None = None
-) -> Sequence[DeckSummary]:
+    session: AsyncSession, owner_id: UUID, params: PageParams, *, now: datetime | None = None
+) -> tuple[Sequence[DeckSummary], int]:
     """List the decks of a user with the number of their cards and of their due cards.
 
     One query gives the whole list, however many decks there are. The decks are joined to their
@@ -71,15 +74,19 @@ async def list_deck_summaries(
         The session in which the decks and the cards are read.
     owner_id : UUID
         The id of the user who owns the decks.
+    params : PageParams
+        The page that is asked for.
     now : datetime, optional
         The moment that decides which cards are due, which must be timezone-aware. The default is
         the current time. A test passes a fixed moment, so it does not depend on the clock.
 
     Returns
     -------
-    Sequence[DeckSummary]
-        The decks of the user, from the newest to the oldest. The list is empty if the user has
-        no deck.
+    tuple[Sequence[DeckSummary], int]
+        The decks of the page, from the newest to the oldest, and the number of all the decks of
+        the user, which is the same number as in ``list_decks``. The decks are empty after the
+        last page, or if the user has no deck. The total counts the decks and not the rows of the
+        join.
     """
     moment = now or datetime.now(UTC)
     rows = await session.execute(
@@ -96,8 +103,10 @@ async def list_deck_summaries(
         .where(Deck.owner_id == owner_id)
         .group_by(Deck.id)
         .order_by(Deck.created_at.desc(), Deck.id)
+        .limit(params.limit)
+        .offset(params.offset)
     )
-    return [
+    summaries = [
         DeckSummary(
             id=row.id,
             title=row.title,
@@ -108,3 +117,4 @@ async def list_deck_summaries(
         )
         for row in rows
     ]
+    return summaries, await count_decks(session, owner_id)

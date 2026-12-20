@@ -34,11 +34,11 @@ async def make_cards(client, account, deck_id: str, count: int) -> list[str]:
     return ids
 
 
-async def read_summary(client, account) -> list[dict[str, object]]:
-    """Read the summary of the decks of an account."""
-    response = await client.get(URL, headers=account.headers)
+async def read_summary(client, account, **params: int) -> list[dict[str, object]]:
+    """Read the summaries of the decks of an account, from one page."""
+    response = await client.get(URL, params=params, headers=account.headers)
     assert response.status_code == status.HTTP_200_OK
-    summaries: list[dict[str, object]] = response.json()
+    summaries: list[dict[str, object]] = response.json()["items"]
     return summaries
 
 
@@ -93,11 +93,53 @@ async def test_the_decks_are_listed_as_in_the_list_of_the_decks(client, alice) -
     for title in ("one", "two", "three"):
         await make_deck(client, alice, title)
 
-    decks = (await client.get("/decks", headers=alice.headers)).json()
+    decks = (await client.get("/decks", headers=alice.headers)).json()["items"]
     summaries = await read_summary(client, alice)
 
     assert [s["id"] for s in summaries] == [d["id"] for d in decks]
     assert len(summaries) == 3
+
+
+async def test_a_page_has_the_same_decks_and_numbers_as_the_page_of_the_list_of_decks(
+    client, alice
+) -> None:
+    """The second page of two has the same decks, the same total and the same neighbours."""
+    for number in range(5):
+        await make_deck(client, alice, f"deck {number}")
+    params = {"page": 2, "page_size": 2}
+
+    decks = (await client.get("/decks", params=params, headers=alice.headers)).json()
+    summaries = (await client.get(URL, params=params, headers=alice.headers)).json()
+
+    assert [s["id"] for s in summaries["items"]] == [d["id"] for d in decks["items"]]
+    for key in ("total", "page", "page_size", "total_pages", "next_page", "previous_page"):
+        assert summaries[key] == decks[key]
+    assert summaries["total"] == 5
+
+
+async def test_the_total_counts_the_decks_and_not_their_cards(client, alice) -> None:
+    """Two decks with many cards are two decks."""
+    for title in ("one", "two"):
+        deck_id = await make_deck(client, alice, title)
+        await make_cards(client, alice, deck_id, 3)
+
+    body = (await client.get(URL, headers=alice.headers)).json()
+
+    assert body["total"] == 2
+    assert len(body["items"]) == 2
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"page": 0}, {"page": "first"}, {"page_size": 0}, {"page_size": 51}],
+)
+async def test_a_page_outside_the_range_is_answered_with_422(
+    client, alice, params: dict[str, str | int]
+) -> None:
+    """The answer is 422 for a page below 1, a page size outside 1 to 50, or a word."""
+    response = await client.get(URL, params=params, headers=alice.headers)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 async def test_a_user_sees_only_own_decks_and_cards(client, alice, bob) -> None:
@@ -116,7 +158,10 @@ async def test_a_user_sees_only_own_decks_and_cards(client, alice, bob) -> None:
 
 async def test_a_user_without_decks_gets_an_empty_list(client, alice) -> None:
     """No deck is not an error."""
-    assert await read_summary(client, alice) == []
+    body = (await client.get(URL, headers=alice.headers)).json()
+
+    assert body["items"] == []
+    assert (body["total"], body["total_pages"], body["next_page"]) == (0, 0, None)
 
 
 async def test_a_request_without_a_valid_token_gets_401(client) -> None:
@@ -135,4 +180,4 @@ async def test_the_client_cannot_choose_the_moment(client, alice) -> None:
 
     response = await client.get(URL, params={"now": "2000-01-01T00:00:00Z"}, headers=alice.headers)
 
-    assert response.json()[0]["due_count"] == 1
+    assert response.json()["items"][0]["due_count"] == 1
