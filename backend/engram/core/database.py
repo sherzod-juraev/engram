@@ -22,11 +22,12 @@ if TYPE_CHECKING:
     from engram.core.config import DatabaseSettings
 
 # The names of the keys and the indexes. Without a convention PostgreSQL chooses the names, and a
-# later migration cannot refer to a constraint by a name that it does not know. The pattern `uq`
-# uses `column_0_N_name`, which joins the names of all the columns, so a constraint over two
-# columns is not named after the first one only. For one column the name is the same as before.
+# later migration cannot refer to a constraint by a name that it does not know. The patterns `uq`
+# and `ix` use `column_0_N_name`, which joins the names of all the columns, so a constraint or an
+# index over two columns is not named after the first one only. Two indexes that start with the
+# same column would get the same name otherwise. For one column the name is the same as before.
 NAMING_CONVENTION = {
-    "ix": "ix_%(column_0_label)s",
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
     "uq": "uq_%(table_name)s_%(column_0_N_name)s",
     "ck": "ck_%(table_name)s_%(constraint_name)s",
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
