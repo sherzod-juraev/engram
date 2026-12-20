@@ -64,11 +64,20 @@ backend/
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/).
-- Python 3.13 or newer. When it is missing, uv installs it.
+- Python 3.13 or newer. When it is missing, uv installs it. The file `backend/.python-version`
+  names the version that uv uses, which is 3.13. Without it, uv takes the newest Python that it
+  finds, so a computer with a newer Python would run the code on a different version than the
+  [CI](#continuous-integration) does. With the file, `uv sync` and `uv run` create the
+  environment with 3.13 and replace an environment that was created with another version.
 - [PostgreSQL](https://www.postgresql.org/download/) 16 or newer, with an empty database for the
   application. The `tests` and `migrations` nox sessions connect to it, so a `config.toml` that
   describes it must exist. The tests of the features need the tables, so the migrations must be
   applied to this database first.
+
+> [!NOTE]
+> The version 3.13 is written in five places: `requires-python`, the Ruff setting
+> `target-version` and the mypy setting `python_version` in `pyproject.toml`, `python-version` in
+> the workflow `backend.yml`, and `.python-version`. Change them together.
 
 ## Configuration
 
