@@ -13,7 +13,7 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
 | Core | `engram/core/` | Shared infrastructure: the configuration, the database connection and the building blocks of authentication |
-| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks` and `cards` |
+| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards` and `reviews` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
@@ -21,8 +21,8 @@ The application takes its name, version and description from `pyproject.toml`, s
 project metadata cannot disagree.
 
 > [!NOTE]
-> The scheduler is connected only in part. The feature `cards` calls `new_card` to give a new card its
-> first state. No route calls `schedule` yet, so a card is never graded.
+> The feature `cards` calls `new_card` to give a new card its first state. The feature `reviews` calls
+> `schedule` when a user grades a card, so the scheduler is connected at both ends.
 
 ### Organization by feature
 
@@ -37,7 +37,8 @@ The imports follow six rules, and the arrows of the diagram show the allowed dir
 - `features/api.py` imports the router of every feature.
 - A feature imports `core` when it needs the settings, a database session or the current user.
 - A feature imports another feature only when the list `ALLOWED` of `tests/features/test_dependencies.py`
-  allows it, and the dependency goes in one direction. At present the only one is `cards` to `decks`.
+  allows it, and the dependency goes in one direction. At present there are two: `cards` to `decks` and
+  `reviews` to `cards`.
   A feature may also import the scheduler.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
 - `migrations/env.py` imports `core` and `features/models.py`, which imports the model module of
@@ -51,6 +52,7 @@ flowchart LR
     feature --> core
     feature --> scheduler
     cards["cards"] --> decks["decks"]
+    reviews["reviews"] --> cards
     migrations["migrations/env.py"] --> core
     migrations --> models["features/models.py"]
     models --> feature
@@ -346,7 +348,8 @@ The decisions behind them:
   body give 422. The service builds the first state with `new_card`, and `due` is the moment of
   creation, so a new card is due at once.
 - **A `PATCH` changes the text and never the state.** A missing or `null` field does not change.
-  Reviewing a card is a different action, and it will have its own endpoint.
+  Reviewing a card is a different action, and the feature [`reviews`](#reviews) has its own endpoint
+  for it.
 - **A list is `None` or a list.** `list_cards` returns `None` when the deck is not the user's
   (404), and an empty list when the deck is the user's and has no cards (200).
 - **The text is stripped.** A front or a back of spaces only is refused with 422.
@@ -368,9 +371,73 @@ The decisions behind them:
   starts with `deck_id`, so it also finds the cards of a deck for the list and for the delete of a
   deck. It replaced `ix_cards_deck_id`, which would only have been a second copy of its beginning.
   The naming convention names an index after all of its columns, so the two names differ.
+- **One function reads a card for a change that depends on its state.** `get_card_for_update` reads
+  the card with `FOR UPDATE`, so a second request for the same card waits until the first one
+  commits or rolls back. Only then does it check the owner, with the same rule as `get_card`. The
+  function is in `cards`, so the feature `reviews` imports `cards` and not `decks`. The query
+  replaces the values of a card that the session has loaded before (`populate_existing`), so the
+  caller sees the state that the lock protects.
 - **The counts are not in the deck yet.** The counts of a deck (`card_count`, `due_count`) are not
   part of the deck. A later read-only module will provide them, so that `decks` does not import
   `cards`.
+
+### Reviews
+
+The feature `reviews` lets a user grade a card and keeps the history of the grades. A review changes
+the scheduling state of the card and writes one row to the table `reviews`. A review is owned
+through its card: review, card, deck, user. The table `reviews` has no `owner_id`. It has these
+columns:
+
+| Column | Type | Rule |
+|:-------|:-----|:-----|
+| `id` | `uuid` | The primary key; Python generates it |
+| `card_id` | `uuid` | The foreign key to `cards.id`; deleting the card deletes its reviews (`ON DELETE CASCADE`), and so does the delete of its deck or of its user; the index `ix_reviews_card_id_reviewed_at` over `card_id` and `reviewed_at` serves the history of a card in the order of time |
+| `grade` | `varchar(5)` | `again`, `hard`, `good` or `easy`; the check constraint `ck_reviews_grade_valid` refuses any other text |
+| `reviewed_at` | `timestamptz` | The moment of the review; the application gives it |
+| `ease_factor_before`, `ease_factor_after` | `double precision` | The ease factor of the card before and after the review; at least 1.3; the check constraints `ck_reviews_ease_factor_before_minimum` and `ck_reviews_ease_factor_after_minimum` |
+| `interval_days_before`, `interval_days_after` | `integer` | The interval before and after; not negative; the check constraints `ck_reviews_interval_days_before_not_negative` and `ck_reviews_interval_days_after_not_negative` |
+| `repetitions_before`, `repetitions_after` | `integer` | The repetitions before and after; not negative; the check constraints `ck_reviews_repetitions_before_not_negative` and `ck_reviews_repetitions_after_not_negative` |
+| `due_before`, `due_after` | `timestamptz` | The due date of the card before and after the review |
+
+The ten columns after `card_id` have no default in the database. The application takes them from
+the card and from the scheduler, so a default would be a second copy of that decision.
+
+The endpoint needs the header `Authorization: Bearer <token>`.
+
+| Method and path | Request | Success | Errors |
+|:----------------|:--------|:--------|:-------|
+| `POST /cards/{card_id}/reviews` | JSON: `grade`, one of `again`, `hard`, `good` and `easy` | 201: the card with its new state, in the same form as in the feature `cards` | 401; 404: the card; 422: invalid input |
+
+The decisions behind it:
+
+- **The client sends only the grade.** The schema `ReviewCreate` refuses every other field, so `due`,
+  `ease_factor`, `interval_days`, `repetitions`, `card_id` and a moment in a body give 422. The
+  server clock gives the moment, and the scheduler computes the new state from the state of the
+  card.
+- **A review is one transaction.** `review_card` locks the card, asks the scheduler for the new
+  state, changes the card, adds the review and commits once. If the insert of the review fails,
+  the change of the card is not saved either, so the card and its history cannot disagree.
+- **The card is locked first, so the history is a chain.** Two requests that grade the same card
+  at the same time would both read the same old state, and both would compute from it. One result
+  would be lost, and the two reviews would show the same state before. With the lock, the second
+  request waits and reads the state that the first one wrote, so the state after one review is the
+  state before the next one. The lock is held until the commit. The review makes no call to
+  another service, so the wait is short.
+- **The state before and after is stored with the review.** The history stays true if the
+  scheduler changes later, and the reason for a due date can be shown without a new calculation.
+- **A card can be reviewed before it is due.** There is no 409. The review stores the old due date
+  in `due_before`, so an early review is visible in the history.
+- **One 404 for two cases.** A card of another user and a card that does not exist give the same
+  answer, `The card was not found`, and nothing is written.
+- **The dependency goes from `reviews` to `cards`.** The service calls `get_card_for_update`, so
+  the rule of ownership stays in `cards` and in `decks`. The list `ALLOWED` of
+  `tests/features/test_dependencies.py` names the dependency.
+- **A grade has two forms.** The request and the table use the lowercase names, and the scheduler
+  uses the members of `Grade`, whose values are the SM-2 qualities. `ReviewCreate.to_grade`
+  converts one to the other. The schema lists the four names itself, and a test checks that they
+  are the names of `Grade`, so a new grade of the scheduler cannot be forgotten in one place.
+- **The history has no endpoint yet.** The table is written and indexed for reading, but no
+  endpoint reads it.
 
 ## Migrations
 
@@ -404,7 +471,8 @@ The first migration, `create users table`, creates the table `users`. The second
 table`, creates the table `decks`, which needs `users`. The third, `create cards table`,
 creates the table `cards` and the index on `deck_id`, and it needs `decks`. The fourth, `add due
 index to cards`, replaces that index by one over `deck_id` and `due`, for the query of the due
-cards.
+cards. The fifth, `create reviews table`, creates the table `reviews` and its index, and it needs
+`cards`.
 
 ## Scheduler
 
@@ -513,9 +581,16 @@ The [CI](SETUP.md#continuous-integration) runs these checks on every pull reques
 | The cards of a deck are created, listed, read, changed and deleted by the owner only; the client cannot send the state | `tests/features/cards/test_service.py`, `tests/features/cards/test_router.py`, with two users |
 | The due cards are the cards with a due date not after now, the most overdue first, cut by the limit, from one deck only; the client cannot send the moment | `tests/features/cards/test_service.py`, `tests/features/cards/test_router.py`, with two users |
 | The table `cards` has the index over `deck_id` and `due` and no other one, and the planner uses it for both queries by deck | `tests/features/cards/test_models.py`, with a real database |
+| The table `reviews` refuses what its constraints forbid, has no default on its state columns, has the index over `card_id` and `reviewed_at` that the planner uses, and a delete cascades from the card, the deck and the user | `tests/features/reviews/test_models.py`, with a real database |
+| The request body accepts only the four grade names, and they are the names of the scheduler `Grade` | `tests/features/reviews/test_schemas.py` |
+| A review gives the SM-2 result that was calculated by hand for each grade, stores the state before and after, and the reviews of a card form one chain | `tests/features/reviews/test_service.py` |
+| A review changes the card and writes the review together or not at all | `tests/features/reviews/test_service.py`: the insert is made to fail, and the card must keep its old state |
+| A card is reviewed by its owner only, an invalid grade or an extra field gives 422, and a request without a token gives 401 | `tests/features/reviews/test_router.py`, with two users |
+| A card is read with `FOR UPDATE` and with the state that the database has | `tests/features/cards/test_service.py` |
+| A second review of the same card waits for the lock and starts from the state that the first one wrote | `tests/features/reviews/test_concurrency.py`, with two real connections |
 | An index over several columns is named after all of them | `tests/core/test_database.py` |
 | The features depend on each other only in the allowed direction, with no cycle | `tests/features/test_dependencies.py` |
-| The tests of the features leave no row in the database | `tests/features/conftest.py`: each test runs in a transaction that is rolled back |
+| The tests of the features leave no row in the database | `tests/features/conftest.py`: each test runs in a transaction that is rolled back; only `test_concurrency.py` commits, because it needs two connections, and it deletes its user at the end |
 | The migration files are linted and formatted | `lint` session: Ruff on `migrations/` |
 | All the code is typed | `types` session: mypy in strict mode |
 | Every object has a docstring | `docstrings` session: interrogate at 100% |

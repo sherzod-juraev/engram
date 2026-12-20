@@ -14,14 +14,19 @@ backend/
 │   ├── features/               # One sub-package for each feature of the application
 │   │   ├── cards/              # The cards of a deck
 │   │   │   ├── models.py       # The model Card
-│   │   │   ├── router.py       # POST, GET /decks/{deck_id}/cards and GET, PATCH, DELETE /cards/{card_id}
+│   │   │   ├── router.py       # POST, GET /decks/{deck_id}/cards, GET /decks/{deck_id}/cards/due and GET, PATCH, DELETE /cards/{card_id}
 │   │   │   ├── schemas.py      # CardCreate, CardUpdate and CardRead
-│   │   │   └── service.py      # create_card, list_cards, get_card, update_card and delete_card
+│   │   │   └── service.py      # create_card, list_cards, list_due_cards, get_card, get_card_for_update, update_card and delete_card
 │   │   ├── decks/              # The decks of a user
 │   │   │   ├── models.py       # The model Deck
 │   │   │   ├── router.py       # POST /decks, GET /decks and GET, PATCH, DELETE /decks/{deck_id}
 │   │   │   ├── schemas.py      # DeckCreate, DeckUpdate and DeckRead
 │   │   │   └── service.py      # create_deck, list_decks, get_deck, update_deck and delete_deck
+│   │   ├── reviews/            # The reviews of the cards: the grade of the user and its history
+│   │   │   ├── models.py       # The model Review
+│   │   │   ├── router.py       # POST /cards/{card_id}/reviews
+│   │   │   ├── schemas.py      # ReviewCreate and GradeName
+│   │   │   └── service.py      # review_card
 │   │   ├── users/              # Registration, login and the current user
 │   │   │   ├── models.py       # The model User
 │   │   │   ├── router.py       # POST /auth/register, POST /auth/login and GET /users/me
@@ -44,6 +49,7 @@ backend/
 │   ├── features/               # Tests of engram/features/
 │   │   ├── cards/              # Tests of the model, the service and the endpoints of cards
 │   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
+│   │   ├── reviews/            # Tests of the model, the schema, the service, the endpoint and the lock of reviews
 │   │   ├── users/              # Tests of the model, the service and the endpoints of users
 │   │   ├── conftest.py         # Fixtures: a session, a client and two users (alice and bob)
 │   │   ├── test_aggregators.py # Every feature is registered in the two collecting modules
