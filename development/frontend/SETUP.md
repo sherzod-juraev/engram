@@ -13,9 +13,21 @@ frontend/
 │   │   ├── routes.test.tsx     # Tests of the routes
 │   │   └── routes.tsx          # The list of pages
 │   ├── features/               # One folder for each feature
-│   │   └── auth/               # Login and register
-│   │       ├── LoginPage.tsx   # The login page (empty for now)
-│   │       └── RegisterPage.tsx # The register page (empty for now)
+│   │   ├── auth/               # Login and register
+│   │   │   ├── api.ts          # register and login
+│   │   │   ├── AuthForm.test.tsx # Tests of AuthForm
+│   │   │   ├── AuthForm.tsx    # The form of both pages
+│   │   │   ├── formErrors.test.ts # Tests of describeError
+│   │   │   ├── formErrors.ts   # Where a failed answer is shown
+│   │   │   ├── LoginPage.test.tsx # Tests of the login page
+│   │   │   ├── LoginPage.tsx   # The login page
+│   │   │   ├── RegisterPage.test.tsx # Tests of the register page
+│   │   │   ├── RegisterPage.tsx # The register page
+│   │   │   ├── tokenStorage.test.ts # Tests of the token storage
+│   │   │   ├── tokenStorage.ts # The access token in localStorage
+│   │   │   └── types.ts        # The types of the answers and of the form
+│   │   └── decks/              # The decks
+│   │       └── DecksPage.tsx   # The page of the decks (empty for now)
 │   ├── shared/                 # Code that several features use
 │   │   ├── api/                # The client for the backend
 │   │   │   ├── client.test.ts  # Tests of the client
@@ -25,6 +37,7 @@ frontend/
 │   │   │   ├── queryClient.test.ts # Tests of the retry rule
 │   │   │   └── queryClient.ts  # The query client and its retry rule
 │   │   └── testing/
+│   │       ├── mockApi.ts      # Replaces fetch and sets the API address in a test
 │   │       └── renderWithProviders.tsx # Renders routes inside the providers for a test
 │   ├── main.tsx                # The entry point: loads Bootstrap and renders App
 │   └── test-setup.ts           # Runs before every test file: matchers and clean-up

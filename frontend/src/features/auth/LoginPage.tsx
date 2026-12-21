@@ -1,3 +1,50 @@
+import { useMutation } from '@tanstack/react-query';
+import { Alert } from 'react-bootstrap';
+import { Link, useLocation, useNavigate } from 'react-router';
+
+import { login } from './api';
+import { AuthForm } from './AuthForm';
+import { describeError } from './formErrors';
+import { saveToken } from './tokenStorage';
+
+/** The state that the register page gives to this page. React Router types it as any. */
+function cameFromRegistration(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'registered' in state &&
+    state.registered === true
+  );
+}
+
 export function LoginPage() {
-  return <h1>Log in</h1>;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const mutation = useMutation({
+    mutationFn: login,
+    onSuccess: (token) => {
+      saveToken(token.access_token);
+      void navigate('/decks');
+    },
+  });
+
+  return (
+    <>
+      <h1>Log in</h1>
+      {cameFromRegistration(location.state) && (
+        <Alert variant="success">Your account is created. Log in to continue.</Alert>
+      )}
+      <AuthForm
+        mode="login"
+        isPending={mutation.isPending}
+        messages={describeError(mutation.error)}
+        onSubmit={(email, password) => {
+          mutation.mutate({ email, password });
+        }}
+      />
+      <p className="mt-3">
+        No account yet? <Link to="/register">Register</Link>
+      </p>
+    </>
+  );
 }

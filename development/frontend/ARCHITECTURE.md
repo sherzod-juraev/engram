@@ -31,9 +31,9 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` holds one folder, `auth/`, with the login page and the register page; the other
-features are added together with their first code. `shared/` holds the
-[API client](#talking-to-the-api) and the helper for tests.
+`features/` holds `auth/` (the register page and the login page) and `decks/` (an empty page for
+now); the other features are added together with their first code. `shared/` holds the
+[API client](#talking-to-the-api) and the helpers for tests.
 
 The import rules are the same as in the backend:
 
@@ -104,6 +104,29 @@ and the cache. It sends no request itself; its query function calls `apiRequest`
 400 to 499 is not repeated, because the same request fails again. Any other failure, such as a
 network failure or a server error, is repeated up to two times. No screen uses a query yet.
 
+## Authentication
+
+The folder `src/features/auth/` holds the register page, the login page and what they need.
+
+| File | Holds |
+|:-----|:------|
+| `types.ts` | `UserRead` and `TokenRead`, the answers of the backend, and `Credentials`, what the form sends. They follow the backend contract and are not checked at run time. |
+| `api.ts` | `register` and `login`. Login sends a form whose email field is named `username`, because the endpoint follows OAuth2. |
+| `AuthForm.tsx` | The form of both pages. Its two inputs are controlled: the text on the screen comes from state, and every key press changes the state. The page that uses the form sends the request. |
+| `formErrors.ts` | `describeError` decides where a failed answer is shown. A 422 answer goes under the fields that it names (the field `username` of the login endpoint is the email field), a 409 answer goes under the email field, and everything else goes into an alert above the form. |
+| `RegisterPage.tsx`, `LoginPage.tsx` | Send the request with `useMutation` and show the messages. |
+| `tokenStorage.ts` | Saves, reads and deletes the access token in `localStorage` under the key `engram.token`. |
+
+The path of a new user: the register page sends the account to the backend and opens `/login` with
+a message that the account is created. The login page sends the email and the password, saves the
+token and opens `/decks`. While a request runs, the button of the form is disabled.
+
+A script that runs in the page can read `localStorage`. The application shows only plain text,
+which React escapes, so the risk is accepted for the first version. A cookie that the page cannot
+read is a later option.
+
+The pages are not protected yet: `/decks` opens without a token, and there is no logout.
+
 ## Styling
 
 [Bootstrap](https://getbootstrap.com/) 5 gives the styles, the responsive grid and the form
@@ -137,11 +160,13 @@ moving a component then moves its test too.
 A test looks at the page as a user does: it finds an element by its role and its name, for
 example the heading `engram`, and does not depend on class names. The file `src/test-setup.ts`
 runs before every test file. It loads the matchers of jest-dom, such as `toBeInTheDocument`, and
-cleans the rendered page after each test.
+cleans the rendered page and the local storage after each test.
 
 A test of a route or of a page renders it with `renderWithProviders` from `src/shared/testing/`.
 The helper gives the test a router that keeps its address in memory and a new query client, so the
-cache of one test never reaches another.
+cache of one test never reaches another. A test of a page that calls the backend uses `mockApi`
+from the same folder. It replaces `fetch`, sets the address of the API and restores everything
+after the test, so no test sends a real request.
 
 ## Dependencies
 
