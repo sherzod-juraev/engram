@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { jsonResponse, mockApi } from '../../shared/testing/mockApi';
 import { renderWithProviders } from '../../shared/testing/renderWithProviders';
+import { AuthProvider } from './AuthProvider';
 import { LoginPage } from './LoginPage';
 import { RegisterPage } from './RegisterPage';
 
@@ -23,7 +24,7 @@ describe('RegisterPage', () => {
   }
 
   it('shows the fields and the button', () => {
-    renderWithProviders(routes, '/register');
+    renderWithProviders(routes, '/register', AuthProvider);
 
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
@@ -32,7 +33,7 @@ describe('RegisterPage', () => {
 
   it('sends the typed values and then shows the login page with a message', async () => {
     fetchMock.mockResolvedValue(jsonResponse(201, { id: '1', email: 'a@b.com' }));
-    const { router } = renderWithProviders(routes, '/register');
+    const { router } = renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 
@@ -47,7 +48,7 @@ describe('RegisterPage', () => {
 
   it('disables the button while the request runs', async () => {
     fetchMock.mockReturnValue(new Promise(() => undefined));
-    renderWithProviders(routes, '/register');
+    renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 
@@ -57,7 +58,7 @@ describe('RegisterPage', () => {
 
   it('shows a 409 answer under the email field', async () => {
     fetchMock.mockResolvedValue(jsonResponse(409, { detail: 'The email is already registered' }));
-    renderWithProviders(routes, '/register');
+    renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 
@@ -74,7 +75,7 @@ describe('RegisterPage', () => {
         ],
       }),
     );
-    renderWithProviders(routes, '/register');
+    renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 
@@ -85,7 +86,7 @@ describe('RegisterPage', () => {
 
   it('shows an alert when the server cannot be reached', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    renderWithProviders(routes, '/register');
+    renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 

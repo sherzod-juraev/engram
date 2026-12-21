@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi, type Mock } from 'vitest';
 
 /** Build the answer that a replaced fetch returns. */
 export function jsonResponse(status: number, body?: unknown): Response {
@@ -26,4 +26,14 @@ export function mockApi() {
   });
 
   return fetchMock;
+}
+
+/**
+ * Make every call of the mock return a new answer with this status and body.
+ *
+ * mockResolvedValue would give one Response object to every call, and the body of a Response can
+ * be read only once. A page that sends two requests would fail on the second.
+ */
+export function respondWith(fetchMock: Mock<typeof fetch>, status: number, body?: unknown): void {
+  fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(status, body)));
 }

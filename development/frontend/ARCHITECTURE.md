@@ -1,9 +1,9 @@
 # Frontend architecture
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
-the browser loads one HTML page, and React draws everything else. Today the application has an
-empty login page and an empty register page. The client for the backend exists, but no screen
-uses it yet.
+the browser loads one HTML page, and React draws everything else. Today the application has a
+register page, a login page and an empty page of the decks that only a logged-in user can open.
+The pages call the backend to register, to log in and to check who the user is.
 
 ## How the application starts
 
@@ -84,16 +84,19 @@ page is not loaded again.
 
 | Path | Page |
 |:-----|:-----|
-| `/` | Redirects to `/login`, until the protected pages exist |
+| `/` | Redirects to `/decks` with a token, and to `/login` without one (`HomeRedirect`) |
 | `/login` | `LoginPage` in `features/auth/` |
 | `/register` | `RegisterPage` in `features/auth/` |
+| `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
 
-All pages are children of `AppLayout`. It draws the Bootstrap `Container` and puts the page of the
-current address in its `Outlet`.
+All pages are children of `AppLayout`. It draws the bar at the top (`AppNavbar`: the name of the
+application and, for a logged-in user, the email and the button "Log out"), then the Bootstrap
+`Container` with the page of the current address in its `Outlet`.
 
 `App` creates the router with `createBrowserRouter` and the query client once, when the module is
-loaded, and gives them to `RouterProvider` and `QueryClientProvider`. If `App` created them while
+loaded, and gives them to `RouterProvider` and `QueryClientProvider`. `AuthProvider` sits between
+the two, so that every page can read the login. If `App` created them while
 it renders, every render would start with a new router and an empty cache.
 
 ## Server data
@@ -102,7 +105,8 @@ it renders, every render would start with a new router and an empty cache.
 and the cache. It sends no request itself; its query function calls `apiRequest`. The function
 `createQueryClient` in `src/shared/api/queryClient.ts` sets one rule. An answer with a status from
 400 to 499 is not repeated, because the same request fails again. Any other failure, such as a
-network failure or a server error, is repeated up to two times. No screen uses a query yet.
+network failure or a server error, is repeated up to two times. The only query so far is the
+current user (`useCurrentUser`).
 
 ## Authentication
 
@@ -115,17 +119,42 @@ The folder `src/features/auth/` holds the register page, the login page and what
 | `AuthForm.tsx` | The form of both pages. Its two inputs are controlled: the text on the screen comes from state, and every key press changes the state. The page that uses the form sends the request. |
 | `formErrors.ts` | `describeError` decides where a failed answer is shown. A 422 answer goes under the fields that it names (the field `username` of the login endpoint is the email field), a 409 answer goes under the email field, and everything else goes into an alert above the form. |
 | `RegisterPage.tsx`, `LoginPage.tsx` | Send the request with `useMutation` and show the messages. |
-| `tokenStorage.ts` | Saves, reads and deletes the access token in `localStorage` under the key `engram.token`. |
+| `tokenStorage.ts` | Saves, reads and deletes the access token in `localStorage` under the key `engram.token`. Only `AuthProvider` uses it. |
+| `AuthContext.ts`, `AuthProvider.tsx` | The token for the whole application. `useAuth()` gives `token`, `login` and `logout`. |
+| `useCurrentUser.ts` | Asks `GET /users/me` with `useQuery`. Without a token the query does not run. |
+| `RequireAuth.tsx` | A route wrapper that shows its pages only to a user whom the backend knows. |
 
 The path of a new user: the register page sends the account to the backend and opens `/login` with
-a message that the account is created. The login page sends the email and the password, saves the
-token and opens `/decks`. While a request runs, the button of the form is disabled.
+a message that the account is created. The login page sends the email and the password, gives the
+token to `AuthProvider` and opens `/decks`. While a request runs, the button of the form is
+disabled.
+
+The token lives in state, because React redraws the screen only when state changes, and
+`localStorage` keeps a copy so that a reload does not log the user out. `AuthProvider` reads the
+copy once, when the application starts.
+
+`RequireAuth` guards the pages inside it:
+
+- Without a token it redirects to `/login`, and no request is sent.
+- With a token it asks the backend who the user is. While the answer is awaited it shows a
+  spinner.
+- A 401 answer means that the backend refuses the token, because it expired or is wrong. The token
+  is deleted and the user goes to the login page.
+- Any other failure, such as a lost network or a server error, keeps the token and shows a
+  message. The user is still logged in, and a lost connection must not log anyone out.
+
+`AppNavbar` and `RequireAuth` both call `useCurrentUser`. The two calls use the same query key, so
+the backend receives one request.
+
+A logout deletes the token from the storage and from state, and clears the whole cache of
+queries, so the next user never sees what was loaded for the previous one.
 
 A script that runs in the page can read `localStorage`. The application shows only plain text,
 which React escapes, so the risk is accepted for the first version. A cookie that the page cannot
 read is a later option.
 
-The pages are not protected yet: `/decks` opens without a token, and there is no logout.
+Only the check of the current user logs the user out on a 401 answer. The other queries that need a
+token are added with the decks list, and the same rule is applied to them then.
 
 ## Styling
 
@@ -164,9 +193,13 @@ cleans the rendered page and the local storage after each test.
 
 A test of a route or of a page renders it with `renderWithProviders` from `src/shared/testing/`.
 The helper gives the test a router that keeps its address in memory and a new query client, so the
-cache of one test never reaches another. A test of a page that calls the backend uses `mockApi`
-from the same folder. It replaces `fetch`, sets the address of the API and restores everything
-after the test, so no test sends a real request.
+cache of one test never reaches another. It takes one more provider as its third argument, for
+example `AuthProvider`: shared code never imports a feature, so the test brings the provider
+itself.
+
+A test of a page that calls the backend uses `mockApi` from the same folder. It replaces `fetch`,
+sets the address of the API and restores everything after the test, so no test sends a real
+request. Its function `respondWith` gives every call a new answer.
 
 ## Dependencies
 

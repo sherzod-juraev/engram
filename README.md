@@ -20,7 +20,7 @@ A flashcard web application that schedules reviews with spaced repetition.
 > history of the grades. It counts the cards and the due cards of each deck, and its long lists come in pages. It has no
 > review page yet.
 > The repository also contains the start of the frontend: a React and TypeScript
-> application with Bootstrap, routing and a client for the API. It has empty login and register pages and does not call the backend yet.
+> application with Bootstrap and routing. It has register and login pages that call the backend, and an empty page of the decks for a logged-in user.
 > See the [backend architecture](development/backend/ARCHITECTURE.md) and the
 > [frontend architecture](development/frontend/ARCHITECTURE.md) for the structures.
 
@@ -63,7 +63,9 @@ npm install
 npm run dev
 ```
 
-The development server listens on `http://localhost:5173`. The pages do not call the backend yet.
+The development server listens on `http://localhost:5173`. The register and login pages call the
+backend at the address in `frontend/.env.development`, so start the backend first and allow this
+origin in its `[cors]` table; see the [frontend setup](development/frontend/SETUP.md#backend-connection).
 To run the quality checks of the frontend:
 
 ```bash

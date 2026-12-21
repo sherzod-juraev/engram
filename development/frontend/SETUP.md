@@ -8,24 +8,33 @@ frontend/
 │   ├── app/                    # The application as a whole
 │   │   ├── App.test.tsx        # Tests of App
 │   │   ├── App.tsx             # The root component: the providers and the router
+│   │   ├── AppLayout.test.tsx  # Tests of the frame and the logout
 │   │   ├── AppLayout.tsx       # The frame of every page
+│   │   ├── AppNavbar.tsx       # The bar at the top
+│   │   ├── HomeRedirect.tsx    # The address / leads to the decks or to the login
 │   │   ├── NotFoundPage.tsx    # The page of an unknown address
 │   │   ├── routes.test.tsx     # Tests of the routes
 │   │   └── routes.tsx          # The list of pages
 │   ├── features/               # One folder for each feature
 │   │   ├── auth/               # Login and register
 │   │   │   ├── api.ts          # register and login
+│   │   │   ├── AuthContext.ts  # The context and the hook useAuth
 │   │   │   ├── AuthForm.test.tsx # Tests of AuthForm
 │   │   │   ├── AuthForm.tsx    # The form of both pages
+│   │   │   ├── AuthProvider.test.tsx # Tests of AuthProvider
+│   │   │   ├── AuthProvider.tsx # The token for the whole application
 │   │   │   ├── formErrors.test.ts # Tests of describeError
 │   │   │   ├── formErrors.ts   # Where a failed answer is shown
 │   │   │   ├── LoginPage.test.tsx # Tests of the login page
 │   │   │   ├── LoginPage.tsx   # The login page
 │   │   │   ├── RegisterPage.test.tsx # Tests of the register page
 │   │   │   ├── RegisterPage.tsx # The register page
+│   │   │   ├── RequireAuth.test.tsx # Tests of RequireAuth
+│   │   │   ├── RequireAuth.tsx # Shows its pages only to a logged-in user
 │   │   │   ├── tokenStorage.test.ts # Tests of the token storage
 │   │   │   ├── tokenStorage.ts # The access token in localStorage
-│   │   │   └── types.ts        # The types of the answers and of the form
+│   │   │   ├── types.ts        # The types of the answers and of the form
+│   │   │   └── useCurrentUser.ts # Asks the backend who the user is
 │   │   └── decks/              # The decks
 │   │       └── DecksPage.tsx   # The page of the decks (empty for now)
 │   ├── shared/                 # Code that several features use

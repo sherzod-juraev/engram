@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { jsonResponse, mockApi } from '../../shared/testing/mockApi';
 import { renderWithProviders } from '../../shared/testing/renderWithProviders';
+import { AuthProvider } from './AuthProvider';
 import { LoginPage } from './LoginPage';
 import { readToken } from './tokenStorage';
 
@@ -24,7 +25,7 @@ describe('LoginPage', () => {
 
   it('sends a form, saves the token and opens the decks', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { access_token: 'tok', token_type: 'bearer' }));
-    const { router } = renderWithProviders(routes, '/login');
+    const { router } = renderWithProviders(routes, '/login', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 
@@ -40,7 +41,7 @@ describe('LoginPage', () => {
     fetchMock.mockResolvedValue(
       jsonResponse(401, { detail: 'The email or the password is wrong' }),
     );
-    renderWithProviders(routes, '/login');
+    renderWithProviders(routes, '/login', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'wrong-password');
 
@@ -57,7 +58,7 @@ describe('LoginPage', () => {
         detail: [{ type: 'missing', loc: ['body', 'username'], msg: 'Field required' }],
       }),
     );
-    renderWithProviders(routes, '/login');
+    renderWithProviders(routes, '/login', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 
@@ -66,7 +67,7 @@ describe('LoginPage', () => {
   });
 
   it('shows no message about an account when the user did not come from the register page', () => {
-    renderWithProviders(routes, '/login');
+    renderWithProviders(routes, '/login', AuthProvider);
 
     expect(
       screen.queryByText('Your account is created. Log in to continue.'),
