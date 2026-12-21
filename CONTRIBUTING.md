@@ -82,8 +82,9 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 - The pull request uses the template: a summary, the changes and how they were tested.
 - The body ends with `Closes #<issue number>`, so that the merge closes the issue.
-- The checks of [GitHub Actions](.github/workflows/backend.yml) must pass before the merge. They
-  are the same nox sessions that run locally.
+- The checks of GitHub Actions, [backend](.github/workflows/backend.yml) and
+  [frontend](.github/workflows/frontend.yml), must pass before the merge. They are the same checks
+  that run locally: the nox sessions of the backend and the npm scripts of the frontend.
 
 ## License
 
