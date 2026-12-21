@@ -3,9 +3,9 @@ import { Alert } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { login } from './api';
+import { useAuth } from './AuthContext';
 import { AuthForm } from './AuthForm';
 import { describeError } from './formErrors';
-import { saveToken } from './tokenStorage';
 
 /** The state that the register page gives to this page. React Router types it as any. */
 function cameFromRegistration(state: unknown): boolean {
@@ -20,10 +20,11 @@ function cameFromRegistration(state: unknown): boolean {
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const auth = useAuth();
   const mutation = useMutation({
     mutationFn: login,
     onSuccess: (token) => {
-      saveToken(token.access_token);
+      auth.login(token.access_token);
       void navigate('/decks');
     },
   });
