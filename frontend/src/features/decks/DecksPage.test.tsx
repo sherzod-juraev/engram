@@ -118,6 +118,7 @@ describe('DecksPage', () => {
     renderPage();
     await screen.findByRole('heading', { name: 'First' });
 
+    expect(screen.getByRole('navigation', { name: 'Pages of decks' })).toBeInTheDocument();
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();

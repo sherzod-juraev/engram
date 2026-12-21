@@ -1,0 +1,118 @@
+import { Alert, Button, Spinner } from 'react-bootstrap';
+import { Link, Navigate, useParams } from 'react-router';
+
+import { ApiError } from '../../shared/api/errors';
+import { PageControls } from '../../shared/pagination/PageControls';
+import { usePageParam } from '../../shared/pagination/usePageParam';
+import { useDeck } from '../decks/useDeck';
+import { CardItem } from './CardItem';
+import { useCards } from './useCards';
+
+function isNotFound(error: Error | null): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/**
+ * The cards of one deck, one page at a time.
+ *
+ * The deck comes from the address (`/decks/:deckId`), and the page number from the query string
+ * (`?page=2`), in the same way as on the page of the decks. The title of the deck and its cards
+ * are two separate queries that run at the same time. The feature `cards` reads from the feature
+ * `decks` (the title), and `decks` never reads from `cards`.
+ */
+export function CardsPage() {
+  // The route always has the parameter. The empty text only satisfies the type, and the queries
+  // stay off for it.
+  const deckId = useParams().deckId ?? '';
+  const [page, goToPage] = usePageParam();
+  const deck = useDeck(deckId);
+  const cards = useCards(deckId, page);
+
+  const backLink = (
+    <p>
+      <Link to="/decks">&larr; Decks</Link>
+    </p>
+  );
+
+  // A foreign deck and an unknown deck give the same 404, and so does the list of its cards.
+  if (isNotFound(deck.error) || isNotFound(cards.error)) {
+    return (
+      <>
+        {backLink}
+        <h1 className="mb-4">Deck not found</h1>
+        <p>The deck was not found. It may have been deleted.</p>
+      </>
+    );
+  }
+
+  if (deck.isPending || cards.isPending) {
+    return (
+      <>
+        {backLink}
+        <Spinner animation="border" role="status">
+          <span className="visually-hidden">Loading cards...</span>
+        </Spinner>
+      </>
+    );
+  }
+
+  if (cards.data === undefined) {
+    return (
+      <>
+        {backLink}
+        <h1 className="mb-4">{deck.data?.title ?? 'Cards'}</h1>
+        <Alert variant="danger">
+          <p>We could not load the cards: {cards.error?.message ?? 'unknown error'}.</p>
+          <Button
+            variant="outline-danger"
+            size="sm"
+            onClick={() => {
+              void cards.refetch();
+            }}
+          >
+            Try again
+          </Button>
+        </Alert>
+      </>
+    );
+  }
+
+  const { data } = cards;
+
+  // A page after the last one is not an error of the backend: the user may have deleted cards
+  // while the page was open. The old page is still shown while the new one loads, so this waits.
+  const lastPage = Math.max(data.total_pages, 1);
+  if (!cards.isPlaceholderData && page > lastPage) {
+    const address = `/decks/${deckId}`;
+    return (
+      <Navigate to={lastPage === 1 ? address : `${address}?page=${String(lastPage)}`} replace />
+    );
+  }
+
+  return (
+    <>
+      {backLink}
+      <h1 className="mb-4">{deck.data?.title ?? 'Cards'}</h1>
+      {data.items.length === 0 ? (
+        <p>This deck has no cards yet.</p>
+      ) : (
+        <ul className="list-unstyled d-grid gap-3">
+          {data.items.map((card) => (
+            <li key={card.id}>
+              <CardItem card={card} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <PageControls
+        label="Pages of cards"
+        page={data.page}
+        totalPages={data.total_pages}
+        previousPage={data.previous_page}
+        nextPage={data.next_page}
+        isLoading={cards.isPlaceholderData}
+        onGoToPage={goToPage}
+      />
+    </>
+  );
+}

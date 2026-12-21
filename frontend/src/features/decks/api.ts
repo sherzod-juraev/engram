@@ -40,3 +40,8 @@ export function updateDeck(
 export async function deleteDeck(id: string, token: string | undefined): Promise<void> {
   await apiRequest<undefined>(`/decks/${id}`, { method: 'DELETE', token });
 }
+
+/** Read one deck. The answer 404 means that the user has no deck with this id. */
+export function fetchDeck(id: string, token: string | undefined): Promise<DeckRead> {
+  return apiRequest<DeckRead>(`/decks/${id}`, { token });
+}
