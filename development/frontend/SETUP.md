@@ -7,15 +7,25 @@ frontend/
 ├── src/                        # Source code
 │   ├── app/                    # The application as a whole
 │   │   ├── App.test.tsx        # Tests of App
-│   │   └── App.tsx             # The root component
-│   ├── features/               # One folder for each feature; empty until the first feature
-│   │   └── .gitkeep            # Keeps the empty folder in Git
+│   │   ├── App.tsx             # The root component: the providers and the router
+│   │   ├── AppLayout.tsx       # The frame of every page
+│   │   ├── NotFoundPage.tsx    # The page of an unknown address
+│   │   ├── routes.test.tsx     # Tests of the routes
+│   │   └── routes.tsx          # The list of pages
+│   ├── features/               # One folder for each feature
+│   │   └── auth/               # Login and register
+│   │       ├── LoginPage.tsx   # The login page (empty for now)
+│   │       └── RegisterPage.tsx # The register page (empty for now)
 │   ├── shared/                 # Code that several features use
-│   │   └── api/                # The client for the backend
-│   │       ├── client.test.ts  # Tests of the client
-│   │       ├── client.ts       # apiRequest: the one function for every call
-│   │       ├── config.ts       # Reads the address of the API
-│   │       └── errors.ts       # ApiError: the one error of the client
+│   │   ├── api/                # The client for the backend
+│   │   │   ├── client.test.ts  # Tests of the client
+│   │   │   ├── client.ts       # apiRequest: the one function for every call
+│   │   │   ├── config.ts       # Reads the address of the API
+│   │   │   ├── errors.ts       # ApiError: the one error of the client
+│   │   │   ├── queryClient.test.ts # Tests of the retry rule
+│   │   │   └── queryClient.ts  # The query client and its retry rule
+│   │   └── testing/
+│   │       └── renderWithProviders.tsx # Renders routes inside the providers for a test
 │   ├── main.tsx                # The entry point: loads Bootstrap and renders App
 │   └── test-setup.ts           # Runs before every test file: matchers and clean-up
 ├── .env.development            # The address of the API for npm run dev
