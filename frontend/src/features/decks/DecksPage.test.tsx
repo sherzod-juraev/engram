@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -284,5 +284,97 @@ describe('DecksPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Login stub' })).toBeInTheDocument();
     expect(readToken()).toBeNull();
+  });
+
+  describe('creating a deck', () => {
+    /**
+     * A small fake of the backend that remembers decks: POST /decks adds a deck at the start,
+     * and GET /summary/decks gives the pages of what it holds, 12 decks on each page.
+     */
+    function serveDecks(initial: DeckSummary[]) {
+      const decks = [...initial];
+      respondByPath(fetchMock, {
+        '/decks': (_url, init) => {
+          const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+            title: string;
+            description: string;
+          };
+          const deck = makeDeck(body.title, { description: body.description });
+          decks.unshift(deck);
+          return [201, deck];
+        },
+        '/summary/decks': (url) => {
+          const page = Number(url.searchParams.get('page'));
+          const items = decks.slice((page - 1) * 12, page * 12);
+          const totalPages = Math.ceil(decks.length / 12);
+          return [200, { ...makePage(items, page, totalPages), total: decks.length }];
+        },
+      });
+    }
+
+    function manyDecks(count: number) {
+      return Array.from({ length: count }, (_, index) => makeDeck(`Old ${String(index + 1)}`));
+    }
+
+    async function createDeck(title: string) {
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText('Title'), title);
+      await user.click(screen.getByRole('button', { name: 'Create deck' }));
+    }
+
+    it('shows the form, also to a user without decks', async () => {
+      serveDecks([]);
+
+      renderPage();
+
+      expect(await screen.findByText('You have no decks yet.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Title')).toBeInTheDocument();
+    });
+
+    it('shows the new deck first in the list', async () => {
+      serveDecks([makeDeck('Old 1'), makeDeck('Old 2')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 1' });
+
+      await createDeck('Brand new');
+
+      await waitFor(() => {
+        const first = screen.getAllByRole('listitem')[0];
+        expect(first).toBeDefined();
+        expect(
+          within(first as HTMLElement).getByRole('heading', { name: 'Brand new' }),
+        ).toBeVisible();
+      });
+      expect(screen.getAllByRole('listitem')).toHaveLength(3);
+      expect(screen.getByLabelText('Title')).toHaveValue('');
+    });
+
+    it('goes back to page 1 when the user created the deck on a later page', async () => {
+      serveDecks(manyDecks(30));
+      const { router } = renderPage('/decks?page=3');
+      await screen.findByText('Page 3 of 3');
+
+      await createDeck('Brand new');
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('');
+      });
+      expect(await screen.findByRole('heading', { name: 'Brand new' })).toBeInTheDocument();
+      expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    });
+
+    it('keeps the list when the title is already used', async () => {
+      respondByPath(fetchMock, {
+        '/decks': [409, { detail: 'You already have a deck with this title' }],
+        '/summary/decks': [200, makePage([makeDeck('Old 1')], 1, 1)],
+      });
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 1' });
+
+      await createDeck('Old 1');
+
+      expect(await screen.findByText('You already have a deck with this title')).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Old 1', level: 2 })).toBeInTheDocument();
+    });
   });
 });

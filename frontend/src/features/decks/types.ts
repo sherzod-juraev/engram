@@ -11,3 +11,19 @@ export interface DeckSummary {
   /** The number of cards that are due at the moment of the request. */
   due_count: number;
 }
+
+/** A deck as POST /decks gives it back, without the numbers of the summary. */
+export interface DeckRead {
+  id: string;
+  title: string;
+  description: string;
+  created_at: string;
+}
+
+/** What the form sends to create a deck. */
+export interface DeckCreate {
+  /** One to 100 characters after the spaces at both ends are removed. */
+  title: string;
+  /** Up to 1000 characters. An empty text means no description. */
+  description: string;
+}

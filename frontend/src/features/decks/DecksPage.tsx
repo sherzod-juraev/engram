@@ -2,6 +2,7 @@ import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { DeckCard } from './DeckCard';
+import { DeckForm } from './DeckForm';
 import { useDeckSummaries } from './useDeckSummaries';
 
 /** Read the page number from the address. Anything that is not a whole number from 1 is page 1. */
@@ -12,6 +13,8 @@ function parsePage(value: string | null): number {
 
 /**
  * The decks of the logged-in user, one page at a time.
+ *
+ * A form on top creates a deck, and then the list shows page 1.
  *
  * The number of the page is in the address (`/decks?page=2`), so a reload, the Back button and a
  * copied link all lead to the same page. The buttons follow `previous_page` and `next_page` of
@@ -68,6 +71,12 @@ export function DecksPage() {
   return (
     <>
       <h1 className="mb-4">Decks</h1>
+      {/* The new deck is the newest, so it is first on page 1. */}
+      <DeckForm
+        onCreated={() => {
+          goToPage(1);
+        }}
+      />
       {data.items.length === 0 ? (
         <p>You have no decks yet.</p>
       ) : (
