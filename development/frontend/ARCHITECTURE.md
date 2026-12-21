@@ -2,8 +2,10 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
-register page, a login page and a page of the decks that only a logged-in user can open. The
-pages call the backend to register, to log in, to check who the user is, to read the decks, to create a deck, to change a deck and to delete it.
+register page, a login page, a page of the decks and a page of the cards of one deck. The last two
+are open only to a logged-in user. The pages call the backend to register, to log in, to check who
+the user is, to read the decks and the cards of a deck, to create a deck, to change a deck and to
+delete it.
 
 ## How the application starts
 
@@ -31,9 +33,10 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` holds `auth/` (the register page and the login page) and `decks/` (the list of the
-decks); the other features are added together with their first code. `shared/` holds the
-[API client](#talking-to-the-api) and the helpers for tests.
+`features/` holds `auth/` (the register page and the login page), `decks/` (the list of the
+decks) and `cards/` (the cards of one deck); the other features are added together with their
+first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
+pages](#pages-of-a-list) and the helpers for tests.
 
 The import rules are the same as in the backend:
 
@@ -42,8 +45,12 @@ The import rules are the same as in the backend:
   agreed first; two features never import each other.
 - `app/` may import everything.
 
-Today the only import between two features is `decks` to `auth`: the hooks of the decks read the
-token with `useAuth`. `auth` never imports `decks`. No automatic check enforces these rules yet. They are conventions that a review must hold.
+Today two features import another one. `decks` imports `auth`: its hooks read the token with
+`useAuth`. `cards` imports `auth` for the same reason, and `decks` for the title of the deck above
+its cards (`useDeck`). `auth` never imports `decks` or `cards`, and `decks` never imports `cards`:
+the title of a deck links to its cards with an address, not with an import. This is the same
+direction as in the backend, where `cards` imports `decks`. No automatic check enforces these
+rules yet. They are conventions that a review must hold.
 
 ## Talking to the API
 
@@ -90,6 +97,7 @@ page is not loaded again.
 | `/login` | `LoginPage` in `features/auth/` |
 | `/register` | `RegisterPage` in `features/auth/` |
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
+| `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
 
 All pages are children of `AppLayout`. It draws the bar at the top (`AppNavbar`: the name of the
@@ -169,10 +177,11 @@ gives each deck with `card_count` and `due_count`, newest first, in numbered pag
 | File | Holds |
 |:-----|:------|
 | `types.ts` | `DeckSummary`, one deck with its two numbers, `DeckRead`, the answer of `POST /decks` and `PATCH /decks/{id}`, and `DeckCreate` and `DeckUpdate`, their bodies. |
-| `api.ts` | `fetchDeckSummaries(page, token)`, `createDeck`, `updateDeck`, `deleteDeck` and `PAGE_SIZE`, which is 12, so that a grid of 1, 2 or 3 columns fills every row. |
+| `api.ts` | `fetchDeckSummaries(page, token)`, `fetchDeck`, `createDeck`, `updateDeck`, `deleteDeck` and `PAGE_SIZE`, which is 12, so that a grid of 1, 2 or 3 columns fills every row. |
 | `deckCache.ts` | The first part of the query key of the pages (`DECK_SUMMARIES_KEY`) and `invalidateDeckSummaries`, which marks every cached page as out of date. The query and the three mutations share them, so the key is written once. |
 | `useDeckSummaries.ts` | The query of one page. The number of the page is part of the query key, so each page has its own place in the cache, and a page that was seen before shows at once. `keepPreviousData` keeps the old page on the screen while the new one loads, so the list does not flash empty. |
-| `DeckCard.tsx` | One deck: title, description, number of cards and number of due cards, and the buttons Edit and Delete. The card only reports a click; the page owns the dialogs. |
+| `useDeck.ts` | The query of one deck, with the key `['deck', id]`. The page of the cards uses it for the title. |
+| `DeckCard.tsx` | One deck: the title, which is a link to the cards of the deck, the description, number of cards and number of due cards, and the buttons Edit and Delete. The card only reports a click; the page owns the dialogs. |
 | `useCreateDeck.ts`, `useUpdateDeck.ts`, `useDeleteDeck.ts` | The mutations. Each one marks every cached page of the decks as out of date after a success. |
 | `DeckFields.tsx` | The two controlled inputs of a deck, the title and the description. The form that creates a deck and the dialog that edits one both use them. |
 | `DeckForm.tsx` | The form on top of the page that creates a deck. |
@@ -181,13 +190,8 @@ gives each deck with `card_count` and `due_count`, newest first, in numbered pag
 | `formErrors.ts` | `describeDeckError` decides where a failed answer is shown: a 409 answer under the title, a 422 answer under the field that it names, everything else in an alert above the fields. The create form and the edit dialog share it. |
 | `DecksPage.tsx` | The form, the list in a responsive grid, the controls of the pages, the open dialog, and the messages for loading, errors and an empty list. |
 
-The number of the page is in the address, `/decks?page=2`, and not in the state of the component.
-A reload, the Back button and a copied link then lead to the same page. Page 1 has no `page` in its
-address. A value that is not a whole number from 1, such as `abc` or `0`, means page 1.
-
-The buttons Previous and Next follow `previous_page` and `next_page` of the answer, which are `null`
-when there is no such page; the text "Page 2 of 3" comes from `page` and `total_pages`. They are
-disabled while a new page loads, and the controls are hidden when there is only one page.
+The page number and the buttons of the pages are the same as on the page of the cards, so they live
+in [`shared/pagination`](#pages-of-a-list). The number is in the address, `/decks?page=2`.
 
 A page after the last one is not an error of the backend: it answers 200 with no items, because the
 user may have deleted decks while the page was open. The page then opens the last page, and page 1
@@ -220,6 +224,49 @@ rule for a page after the last one opens the new last page.
 
 The numbers of a deck are counted by the backend at the moment of the request. The query is
 read again when the window gets the focus, so the numbers stay close to the truth after a review.
+
+## Pages of a list
+
+Two pages show a list in numbered pages, the decks and the cards of a deck, so the code that they
+share lives in `src/shared/pagination/`.
+
+| File | Holds |
+|:-----|:------|
+| `usePageParam.ts` | `usePageParam()` gives the page and a function that opens another page. `parsePage` reads the value of the address. |
+| `PageControls.tsx` | The buttons Previous and Next and the text "Page 2 of 3". |
+
+The number of the page is in the address, `?page=2`, and not in the state of the component. A
+reload, the Back button and a copied link then lead to the same page. Page 1 has no `page` in its
+address, so one page has one address. A value that is not a whole number from 1, such as `abc` or
+`0`, means page 1.
+
+The buttons follow `previous_page` and `next_page` of the answer, which are `null` when there is no
+such page, so the page never works out a neighbour itself. The text comes from `page` and
+`total_pages` of the answer, which describe the page that is on the screen. The buttons are
+disabled while a new page loads, and nothing is shown when there is only one page.
+
+What a page does when the address names a page after the last one stays in the page itself,
+because the address that it opens is different for each list.
+
+## Cards
+
+The folder `src/features/cards/` holds the page of one deck. The address `/decks/:deckId` names
+the deck, and `useParams` reads it. The page reads `GET /decks/{deck_id}/cards` in numbered pages
+of 10, newest first, and `GET /decks/{id}` for the title.
+
+| File | Holds |
+|:-----|:------|
+| `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state. |
+| `api.ts` | `fetchCards(deckId, page, token)` and `PAGE_SIZE`, which is 10, because the cards are shown one below the other and a side can be long. |
+| `useCards.ts` | The query of one page. The key is `['cards', deckId, page]`, so the cards of two decks never share a place in the cache. `keepPreviousData` keeps the old page on the screen while the new one loads. |
+| `CardItem.tsx` | One card with both sides. The text keeps its line breaks and breaks a very long word. |
+| `CardsPage.tsx` | The link back to the decks, the title, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
+
+The title and the cards are two queries that start together. A 404 answer from either of them
+means that the user has no such deck (a foreign deck and an unknown deck give the same answer), and
+the page says so. Any other failure of the title leaves the cards on the screen under the title
+"Cards". The list shows both sides of a card, because a user who manages cards must see both; the
+review page, which comes later, shows the front first.
 
 ## Styling
 
