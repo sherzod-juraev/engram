@@ -8,3 +8,9 @@ test('shows the name of the application', () => {
 
   expect(screen.getByRole('heading', { name: 'engram' })).toBeInTheDocument();
 });
+
+test('shows the placeholder button', () => {
+  render(<App />);
+
+  expect(screen.getByRole('button', { name: 'Good' })).toBeInTheDocument();
+});

@@ -1,11 +1,11 @@
-import { Button } from '../shared/ui/Button/Button';
+import { Button, Container } from 'react-bootstrap';
 
 export function App() {
   return (
-    <main>
+    <Container as="main" className="py-4">
       <h1>engram</h1>
       <p>Flashcards with spaced repetition.</p>
-      <Button label="Good" />
-    </main>
+      <Button variant="primary">Good</Button>
+    </Container>
   );
 }
