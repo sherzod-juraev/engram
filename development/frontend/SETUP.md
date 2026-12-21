@@ -36,7 +36,13 @@ frontend/
 │   │   │   ├── types.ts        # The types of the answers and of the form
 │   │   │   └── useCurrentUser.ts # Asks the backend who the user is
 │   │   └── decks/              # The decks
-│   │       └── DecksPage.tsx   # The page of the decks (empty for now)
+│   │       ├── api.ts          # Reads one page of the decks
+│   │       ├── DeckCard.test.tsx # Tests of DeckCard
+│   │       ├── DeckCard.tsx    # One deck in the list
+│   │       ├── DecksPage.test.tsx # Tests of the page of the decks
+│   │       ├── DecksPage.tsx   # The list of the decks in numbered pages
+│   │       ├── types.ts        # The type of a deck with its numbers
+│   │       └── useDeckSummaries.ts # The query that loads one page of the decks
 │   ├── shared/                 # Code that several features use
 │   │   ├── api/                # The client for the backend
 │   │   │   ├── client.test.ts  # Tests of the client
@@ -44,7 +50,8 @@ frontend/
 │   │   │   ├── config.ts       # Reads the address of the API
 │   │   │   ├── errors.ts       # ApiError: the one error of the client
 │   │   │   ├── queryClient.test.ts # Tests of the retry rule
-│   │   │   └── queryClient.ts  # The query client and its retry rule
+│   │   │   ├── queryClient.ts  # The query client and its retry rule
+│   │   │   └── types.ts        # Page<T>: one page of a list
 │   │   └── testing/
 │   │       ├── mockApi.ts      # Replaces fetch and sets the API address in a test
 │   │       └── renderWithProviders.tsx # Renders routes inside the providers for a test

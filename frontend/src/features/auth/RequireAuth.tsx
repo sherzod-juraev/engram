@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Alert, Spinner } from 'react-bootstrap';
 import { Navigate, Outlet } from 'react-router';
 
@@ -11,21 +10,17 @@ import { useCurrentUser } from './useCurrentUser';
  *
  * - Without a token the user goes to the login page.
  * - A 401 answer means that the backend refuses the token (it expired or it is wrong), so the
- *   token is deleted and the user goes to the login page.
+ *   user goes to the login page. The AuthProvider deletes the token, for this query and for
+ *   every other query.
  * - Any other failure, such as a lost network, keeps the token. The user is still logged in.
  */
 export function RequireAuth() {
-  const { token, logout } = useAuth();
+  const { token } = useAuth();
   const { data, error, isPending } = useCurrentUser();
   const isRefused = error instanceof ApiError && error.status === 401;
 
-  // Changing state while the screen is drawn is not allowed, so the logout runs after the draw.
-  useEffect(() => {
-    if (isRefused) {
-      logout();
-    }
-  }, [isRefused, logout]);
-
+  // The redirect does not wait for the logout, so the message below is never shown for a
+  // refused token.
   if (token === null || isRefused) {
     return <Navigate to="/login" replace />;
   }

@@ -2,8 +2,8 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
-register page, a login page and an empty page of the decks that only a logged-in user can open.
-The pages call the backend to register, to log in and to check who the user is.
+register page, a login page and a page of the decks that only a logged-in user can open. The
+pages call the backend to register, to log in, to check who the user is and to read the decks.
 
 ## How the application starts
 
@@ -31,8 +31,8 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` holds `auth/` (the register page and the login page) and `decks/` (an empty page for
-now); the other features are added together with their first code. `shared/` holds the
+`features/` holds `auth/` (the register page and the login page) and `decks/` (the list of the
+decks); the other features are added together with their first code. `shared/` holds the
 [API client](#talking-to-the-api) and the helpers for tests.
 
 The import rules are the same as in the backend:
@@ -55,6 +55,7 @@ one place.
 | `config.ts` | `getApiUrl()` reads `VITE_API_URL` when it is called, not when the module loads, so a missing value stops only the code that needs the API. |
 | `client.ts` | `apiRequest<T>(path, options)` sends the request and returns the parsed JSON. |
 | `errors.ts` | `ApiError` and the code that builds it from the body of a failed answer. |
+| `types.ts` | `Page<T>`, the shape of one page of a list, as the backend sends it. |
 
 `apiRequest` takes these options:
 
@@ -105,8 +106,8 @@ it renders, every render would start with a new router and an empty cache.
 and the cache. It sends no request itself; its query function calls `apiRequest`. The function
 `createQueryClient` in `src/shared/api/queryClient.ts` sets one rule. An answer with a status from
 400 to 499 is not repeated, because the same request fails again. Any other failure, such as a
-network failure or a server error, is repeated up to two times. The only query so far is the
-current user (`useCurrentUser`).
+network failure or a server error, is repeated up to two times. Two queries exist: the current
+user (`useCurrentUser`) and the decks (`useDeckSummaries`, a list in pages; see [decks](#decks)).
 
 ## Authentication
 
@@ -138,8 +139,8 @@ copy once, when the application starts.
 - Without a token it redirects to `/login`, and no request is sent.
 - With a token it asks the backend who the user is. While the answer is awaited it shows a
   spinner.
-- A 401 answer means that the backend refuses the token, because it expired or is wrong. The token
-  is deleted and the user goes to the login page.
+- A 401 answer means that the backend refuses the token, because it expired or is wrong. The user
+  goes to the login page, and `AuthProvider` deletes the token (see below).
 - Any other failure, such as a lost network or a server error, keeps the token and shows a
   message. The user is still logged in, and a lost connection must not log anyone out.
 
@@ -153,8 +154,40 @@ A script that runs in the page can read `localStorage`. The application shows on
 which React escapes, so the risk is accepted for the first version. A cookie that the page cannot
 read is a later option.
 
-Only the check of the current user logs the user out on a 401 answer. The other queries that need a
-token are added with the decks list, and the same rule is applied to them then.
+Every query follows one rule, and `AuthProvider` applies it in one place: when the backend answers
+a query with 401, the user is logged out. `AuthProvider` listens to the cache of the queries, so a
+query that is added later needs no code of its own for this. A mutation is not watched, because a
+401 answer to the login form only means a wrong password, and the message must stay on the form.
+Other statuses, such as 403, 404 and 500, and a lost network do not log anyone out.
+
+## Decks
+
+The folder `src/features/decks/` holds the page of the decks. It reads `GET /summary/decks`, which
+gives each deck with `card_count` and `due_count`, newest first, in numbered pages.
+
+| File | Holds |
+|:-----|:------|
+| `types.ts` | `DeckSummary`, one deck with its two numbers. |
+| `api.ts` | `fetchDeckSummaries(page, token)` and `PAGE_SIZE`, which is 12, so that a grid of 1, 2 or 3 columns fills every row. |
+| `useDeckSummaries.ts` | The query of one page. The number of the page is part of the query key, so each page has its own place in the cache, and a page that was seen before shows at once. `keepPreviousData` keeps the old page on the screen while the new one loads, so the list does not flash empty. |
+| `DeckCard.tsx` | One deck: title, description, number of cards and number of due cards. |
+| `DecksPage.tsx` | The list in a responsive grid, the controls of the pages, and the messages for loading, errors and an empty list. |
+
+The number of the page is in the address, `/decks?page=2`, and not in the state of the component.
+A reload, the Back button and a copied link then lead to the same page. Page 1 has no `page` in its
+address. A value that is not a whole number from 1, such as `abc` or `0`, means page 1.
+
+The buttons Previous and Next follow `previous_page` and `next_page` of the answer, which are `null`
+when there is no such page; the text "Page 2 of 3" comes from `page` and `total_pages`. They are
+disabled while a new page loads, and the controls are hidden when there is only one page.
+
+A page after the last one is not an error of the backend: it answers 200 with no items, because the
+user may have deleted decks while the page was open. The page then opens the last page, and page 1
+when the list is empty. This waits until the old page is no longer a stand-in, so a page that is
+still loading is not mistaken for a missing one.
+
+The numbers of a deck are counted by the backend at the moment of the request. The query is
+read again when the window gets the focus, so the numbers stay close to the truth after a review.
 
 ## Styling
 
@@ -199,7 +232,8 @@ itself.
 
 A test of a page that calls the backend uses `mockApi` from the same folder. It replaces `fetch`,
 sets the address of the API and restores everything after the test, so no test sends a real
-request. Its function `respondWith` gives every call a new answer.
+request. Its function `respondWith` gives every call a new answer, and `respondByPath` answers by
+the path of the request, for a page that sends several different requests.
 
 ## Dependencies
 
