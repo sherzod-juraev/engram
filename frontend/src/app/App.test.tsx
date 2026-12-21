@@ -1,16 +1,12 @@
 import { render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { App } from './App';
 
-test('shows the name of the application', () => {
-  render(<App />);
+describe('App', () => {
+  it('opens the login page at the address of the browser', async () => {
+    render(<App />);
 
-  expect(screen.getByRole('heading', { name: 'engram' })).toBeInTheDocument();
-});
-
-test('shows the placeholder button', () => {
-  render(<App />);
-
-  expect(screen.getByRole('button', { name: 'Good' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  });
 });
