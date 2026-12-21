@@ -1,9 +1,19 @@
-import { Badge, Card } from 'react-bootstrap';
+import { Badge, Button, Card } from 'react-bootstrap';
 
 import type { DeckSummary } from './types';
 
-/** One deck: the title, the description, the number of cards and the number of due cards. */
-export function DeckCard({ deck }: { deck: DeckSummary }) {
+interface DeckCardProps {
+  deck: DeckSummary;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+/**
+ * One deck: the title, the description, the number of cards and the number of due cards, with
+ * buttons to edit and to delete it. The card only reports the click. The page owns the dialogs,
+ * so a dialog stays open even when a new read of the list removes the card behind it.
+ */
+export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
   return (
     <Card className="h-100">
       <Card.Body>
@@ -15,6 +25,24 @@ export function DeckCard({ deck }: { deck: DeckSummary }) {
           {deck.card_count} {deck.card_count === 1 ? 'card' : 'cards'}
         </Badge>
         <Badge bg={deck.due_count > 0 ? 'primary' : 'secondary'}>{deck.due_count} due</Badge>
+        <div className="d-flex gap-2 mt-3">
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            aria-label={`Edit ${deck.title}`}
+            onClick={onEdit}
+          >
+            Edit
+          </Button>
+          <Button
+            variant="outline-danger"
+            size="sm"
+            aria-label={`Delete ${deck.title}`}
+            onClick={onDelete}
+          >
+            Delete
+          </Button>
+        </div>
       </Card.Body>
     </Card>
   );

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DeckCard } from './DeckCard';
 import type { DeckSummary } from './types';
@@ -13,9 +14,13 @@ const deck: DeckSummary = {
   due_count: 12,
 };
 
+function renderCard(overrides: Partial<DeckSummary> = {}, onEdit = vi.fn(), onDelete = vi.fn()) {
+  return render(<DeckCard deck={{ ...deck, ...overrides }} onEdit={onEdit} onDelete={onDelete} />);
+}
+
 describe('DeckCard', () => {
   it('shows the title, the description and both numbers', () => {
-    render(<DeckCard deck={deck} />);
+    renderCard();
 
     expect(screen.getByRole('heading', { name: 'Biology' })).toBeInTheDocument();
     expect(screen.getByText('Cells and genes')).toBeInTheDocument();
@@ -24,21 +29,43 @@ describe('DeckCard', () => {
   });
 
   it('uses the singular for one card', () => {
-    render(<DeckCard deck={{ ...deck, card_count: 1, due_count: 1 }} />);
+    renderCard({ card_count: 1, due_count: 1 });
 
     expect(screen.getByText('1 card')).toBeInTheDocument();
   });
 
   it('shows zeros for a deck without cards', () => {
-    render(<DeckCard deck={{ ...deck, card_count: 0, due_count: 0 }} />);
+    renderCard({ card_count: 0, due_count: 0 });
 
     expect(screen.getByText('0 cards')).toBeInTheDocument();
     expect(screen.getByText('0 due')).toBeInTheDocument();
   });
 
   it('shows no description text when the description is empty', () => {
-    const { container } = render(<DeckCard deck={{ ...deck, description: '' }} />);
+    const { container } = renderCard({ description: '' });
 
     expect(container.querySelector('.card-text')).toBeNull();
+  });
+
+  it('names the deck in the accessible names of its buttons', () => {
+    renderCard();
+
+    expect(screen.getByRole('button', { name: 'Edit Biology' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Biology' })).toBeInTheDocument();
+  });
+
+  it('reports a click on Edit and a click on Delete, each to its own handler', async () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    renderCard({}, onEdit, onDelete);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit Biology' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Delete Biology' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });
