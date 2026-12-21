@@ -10,10 +10,15 @@ frontend/
 │   │   └── App.tsx             # The root component
 │   ├── features/               # One folder for each feature; empty until the first feature
 │   │   └── .gitkeep            # Keeps the empty folder in Git
-│   ├── shared/                 # Code that several features use; empty until it is needed
-│   │   └── .gitkeep            # Keeps the empty folder in Git
+│   ├── shared/                 # Code that several features use
+│   │   └── api/                # The client for the backend
+│   │       ├── client.test.ts  # Tests of the client
+│   │       ├── client.ts       # apiRequest: the one function for every call
+│   │       ├── config.ts       # Reads the address of the API
+│   │       └── errors.ts       # ApiError: the one error of the client
 │   ├── main.tsx                # The entry point: loads Bootstrap and renders App
 │   └── test-setup.ts           # Runs before every test file: matchers and clean-up
+├── .env.development            # The address of the API for npm run dev
 ├── .gitignore                  # Git ignore rules of the frontend
 ├── .nvmrc                      # The major version of Node.js
 ├── .prettierignore             # Files that Prettier skips
@@ -103,8 +108,15 @@ maintained: check the date of the last release first.
 
 ## Backend connection
 
-The frontend does not call the backend yet. When it does, the backend must allow the origin of the
-development server. In `backend/config.toml` the table `[cors]` must contain
+The frontend reaches the backend at the address in the Vite variable `VITE_API_URL`. The file
+`.env.development` sets it to `http://127.0.0.1:8000` and is committed, because it holds no
+secret. Only names that start with `VITE_` reach the browser, so a secret must never be written
+in this file. The address uses `127.0.0.1` and not `localhost`, because on Windows `localhost`
+tries IPv6 first and makes every request slow. Vite reads the file when it starts, so restart
+`npm run dev` after a change.
+
+The backend must also allow the origin of the page, which is the development server and not the
+API. In `backend/config.toml` the table `[cors]` must contain
 `allowed_origins = ["http://localhost:5173"]`; see the
 [backend setup](../backend/SETUP.md#configuration).
 
@@ -113,6 +125,8 @@ development server. In `backend/config.toml` the table `[cors]` must contain
 | Symptom | Cause and fix |
 |:--------|:--------------|
 | `EBADENGINE` warnings from `npm install` | The installed Node.js is older than a package requires. Install the newest Node.js 24 and open a new terminal. |
+| `VITE_API_URL is not set` | The file `frontend/.env.development` is missing or has no `VITE_API_URL` line. Restore it from Git and restart `npm run dev`. |
+| `The server cannot be reached` (status 0) | The backend is not running at the address in `VITE_API_URL`, or it does not allow the origin `http://localhost:5173` in `[cors]`. The browser console shows the CORS message. |
 | `Port 5173 is already in use` | Another development server runs. Stop it, because the backend allows only this origin. |
 | Strange errors after a change of the packages | Delete `node_modules/` and run `npm install` again. The folder is rebuilt from `package-lock.json`. |
 | `&&` is not accepted in Windows PowerShell 5.1 | Run the commands one after the other, or separate them with `;`. |
