@@ -17,6 +17,12 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { name: 'Register' })).toBeInTheDocument();
   });
 
+  it('shows the decks page at /decks', async () => {
+    renderWithProviders(routes, '/decks');
+
+    expect(await screen.findByRole('heading', { name: 'Decks' })).toBeInTheDocument();
+  });
+
   it('redirects / to /login', async () => {
     const { router } = renderWithProviders(routes, '/');
 
