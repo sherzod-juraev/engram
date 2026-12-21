@@ -17,7 +17,7 @@ Guides for the maintainers of engram. The entry point for contributors is
 engram/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/         # Issue forms: bug, feature and task
-│   ├── workflows/              # CI: backend.yml runs the nox sessions
+│   ├── workflows/              # CI: backend.yml runs the nox sessions, frontend.yml the npm checks
 │   ├── dependabot.yml          # Weekly dependency updates
 │   └── pull_request_template.md
 ├── backend/                    # The FastAPI application and the scheduler

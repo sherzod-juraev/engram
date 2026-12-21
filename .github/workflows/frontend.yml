@@ -1,0 +1,54 @@
+# Continuous integration of the frontend. The npm scripts of `frontend/package.json` run on every
+# pull request to `main` and on every push to `main`, in the same way as on a local computer.
+name: Frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The token of the workflow can only read the contents of the repository.
+permissions:
+  contents: read
+
+# A newer run of this workflow on the same branch cancels the older one that is still running.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # `package.json` and `package-lock.json` are in this folder. The setting applies to the `run`
+    # steps only, not to the `uses` steps.
+    working-directory: frontend
+
+jobs:
+  checks:
+    name: Types, lint, formatting, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+      # The version of Node.js comes from `.nvmrc`. The npm cache is keyed by the lock file.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # `npm ci` installs exactly what `package-lock.json` says and fails when it does not match
+      # `package.json`.
+      - name: Install the packages
+        run: npm ci
+      - name: Check the types
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Check the formatting
+        run: npm run format:check
+      - name: Run the tests
+        run: npm run test
+      - name: Build
+        run: npm run build

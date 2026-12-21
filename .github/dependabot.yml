@@ -1,5 +1,5 @@
 # Dependabot opens pull requests that update the dependencies once a week. Every pull request is
-# checked by the workflow `backend.yml`, like any other change.
+# checked by the workflows `backend.yml` and `frontend.yml`, like any other change.
 version: 2
 
 updates:
@@ -35,5 +35,28 @@ updates:
     # All the updates of the Python packages arrive in one pull request.
     groups:
       python-dependencies:
+        patterns:
+          - "*"
+
+  # The npm packages of the frontend, which are locked in `frontend/package-lock.json`.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+    # The title of the pull request follows Conventional Commits: `build(frontend): bump ...`.
+    commit-message:
+      prefix: "build(frontend)"
+    # typescript-eslint supports TypeScript only below 6.1, so TypeScript stays at 6.0 for now.
+    # Patch updates still arrive.
+    ignore:
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+    # All the updates of the npm packages arrive in one pull request.
+    groups:
+      npm-dependencies:
         patterns:
           - "*"

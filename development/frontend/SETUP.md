@@ -71,6 +71,18 @@ file changes. It never uses another port: when 5173 is taken, it stops with an e
 
 Run `typecheck`, `lint`, `format:check` and `test` before a pull request. Each of them must pass.
 
+## Continuous integration
+
+The workflow [`frontend.yml`](../../.github/workflows/frontend.yml) runs on every pull request to
+`main` and on every push to `main`. It installs the packages with `npm ci`, which follows
+`package-lock.json` exactly and fails when the lock file does not match `package.json`. Then it
+runs `typecheck`, `lint`, `format:check`, `test` and `build` in this order. The Node.js version
+comes from `.nvmrc`. To get the same result on a local computer, run the same scripts.
+
+Dependabot opens one pull request each week for the npm packages; its settings are in
+[`dependabot.yml`](../../.github/dependabot.yml). It skips the minor and major versions of
+TypeScript, for the reason that the section Tool settings gives.
+
 ## Tool settings
 
 | Tool       | File                | Settings                                                                                                   |
