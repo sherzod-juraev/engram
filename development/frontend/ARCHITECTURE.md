@@ -2,7 +2,7 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application shows one
-page and does not call the backend.
+page. The client for the backend exists, but no screen uses it yet.
 
 ## How the application starts
 
@@ -28,8 +28,8 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`shared/` and `features/` are empty at this time and are kept in Git with `.gitkeep` files. The
-first feature folder is added together with its first code.
+`features/` is empty at this time and is kept in Git with a `.gitkeep` file. The first feature
+folder is added together with its first code. `shared/` holds the [API client](#talking-to-the-api).
 
 The import rules are the same as in the backend:
 
@@ -39,6 +39,38 @@ The import rules are the same as in the backend:
 - `app/` may import everything.
 
 No automatic check enforces these rules yet. They are conventions that a review must hold.
+
+## Talking to the API
+
+Every call to the backend goes through the function `apiRequest` in `src/shared/api/`. By
+convention no other code calls `fetch`, so the address, the headers and the errors are handled in
+one place.
+
+| File | Holds |
+|:-----|:------|
+| `config.ts` | `getApiUrl()` reads `VITE_API_URL` when it is called, not when the module loads, so a missing value stops only the code that needs the API. |
+| `client.ts` | `apiRequest<T>(path, options)` sends the request and returns the parsed JSON. |
+| `errors.ts` | `ApiError` and the code that builds it from the body of a failed answer. |
+
+`apiRequest` takes these options:
+
+- `json` sends a JSON body, and `form` sends a form body (`application/x-www-form-urlencoded`).
+  The two are never used together. The login endpoint of the backend needs the form.
+- `token` adds the header `Authorization: Bearer <token>`.
+- `method` is `GET` without a body and `POST` with a body, and it can be set for `PATCH` and
+  `DELETE`.
+
+The caller names the type of the answer, for example `apiRequest<UserRead>('/users/me')`.
+TypeScript trusts this name and does not check the answer at run time, so the type must match the
+contract of the backend.
+
+Every failure is an `ApiError` with three properties: `status` (the HTTP status, or 0 when the
+server cannot be reached), `message` and `fieldErrors`. For the answers 401 and 409 the message is
+the `detail` text of the backend. For 422 each item of `fieldErrors` names a field and its
+message, so a form can show the message under the right field.
+
+The state of server data on the screen (loading, errors, cache) is not handled here. A library for
+it is added together with the first screen that needs it.
 
 ## Styling
 
