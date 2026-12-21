@@ -20,8 +20,16 @@ export interface DeckRead {
   created_at: string;
 }
 
-/** What the form sends to create a deck. */
+/** What a form sends to create a deck. */
 export interface DeckCreate {
+  /** One to 100 characters after the spaces at both ends are removed. */
+  title: string;
+  /** Up to 1000 characters. An empty text means no description. */
+  description: string;
+}
+
+/** What the edit form sends to change a deck. Both fields are always sent. */
+export interface DeckUpdate {
   /** One to 100 characters after the spaces at both ends are removed. */
   title: string;
   /** Up to 1000 characters. An empty text means no description. */

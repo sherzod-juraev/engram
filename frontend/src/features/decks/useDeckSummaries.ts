@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { useAuth } from '../auth/AuthContext';
 import { fetchDeckSummaries } from './api';
+import { DECK_SUMMARIES_KEY } from './deckCache';
 
 /**
  * Read one page of the decks of the logged-in user.
@@ -14,7 +15,7 @@ export function useDeckSummaries(page: number) {
   const { token } = useAuth();
 
   return useQuery({
-    queryKey: ['deckSummaries', page],
+    queryKey: [DECK_SUMMARIES_KEY, page],
     queryFn: () => fetchDeckSummaries(page, token ?? undefined),
     placeholderData: keepPreviousData,
     enabled: token !== null,

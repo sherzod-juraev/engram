@@ -377,4 +377,222 @@ describe('DecksPage', () => {
       expect(screen.getByRole('heading', { name: 'Old 1', level: 2 })).toBeInTheDocument();
     });
   });
+
+  describe('editing and deleting a deck', () => {
+    /**
+     * A small fake of the backend that remembers decks. It answers the pages of the list, PATCH
+     * and DELETE of one deck, and the answers 404 and 409 like the real one. The test may change
+     * the returned array to play a change that another browser tab made.
+     */
+    function serveManaged(initial: DeckSummary[]) {
+      const decks = [...initial];
+      fetchMock.mockImplementation((input, init) => {
+        const url = new URL(typeof input === 'string' ? input : 'http://invalid');
+        if (url.pathname === '/summary/decks') {
+          const page = Number(url.searchParams.get('page'));
+          const items = decks.slice((page - 1) * 12, page * 12);
+          const totalPages = Math.ceil(decks.length / 12);
+          const body = { ...makePage(items, page, totalPages), total: decks.length };
+          return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+        }
+        // The names of the test decks contain spaces, which the address writes as %20.
+        const id = decodeURIComponent(/^\/decks\/(.+)$/.exec(url.pathname)?.[1] ?? '');
+        const index = decks.findIndex((deck) => deck.id === id);
+        if (index === -1) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ detail: 'The deck was not found' }), { status: 404 }),
+          );
+        }
+        if (init?.method === 'DELETE') {
+          decks.splice(index, 1);
+          return Promise.resolve(new Response(null, { status: 204 }));
+        }
+        const changes = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+          title: string;
+          description: string;
+        };
+        if (decks.some((deck) => deck.title === changes.title && deck.id !== id)) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ detail: 'You already have a deck with this title' }), {
+              status: 409,
+            }),
+          );
+        }
+        decks[index] = { ...(decks[index] as DeckSummary), ...changes };
+        return Promise.resolve(new Response(JSON.stringify(decks[index]), { status: 200 }));
+      });
+      return decks;
+    }
+
+    function manyDecks(count: number) {
+      return Array.from({ length: count }, (_, index) => makeDeck(`Old ${String(index + 1)}`));
+    }
+
+    function listRequests() {
+      return fetchMock.mock.calls.filter(
+        ([input]) => typeof input === 'string' && input.includes('/summary/decks'),
+      ).length;
+    }
+
+    function methodsSent() {
+      return fetchMock.mock.calls.map(([, init]) => init?.method ?? 'GET');
+    }
+
+    async function openDialog(button: string) {
+      await userEvent.setup().click(screen.getByRole('button', { name: button }));
+      return screen.findByRole('dialog');
+    }
+
+    it('changes the title of the deck that was chosen and closes the dialog', async () => {
+      serveManaged([makeDeck('Old 1'), makeDeck('Old 2')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 2' });
+      const dialog = await openDialog('Edit Old 2');
+      const user = userEvent.setup();
+      const title = within(dialog).getByLabelText('Title');
+      expect(title).toHaveValue('Old 2');
+
+      await user.clear(title);
+      await user.type(title, 'Renamed');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByRole('heading', { name: 'Renamed' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Old 2' })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Old 1' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+    });
+
+    it('opens the dialog again with the values of the deck after a cancel', async () => {
+      serveManaged([makeDeck('Old 1')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 1' });
+      const user = userEvent.setup();
+      const dialog = await openDialog('Edit Old 1');
+      await user.type(within(dialog).getByLabelText('Title'), ' changed');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      const again = await openDialog('Edit Old 1');
+
+      expect(within(again).getByLabelText('Title')).toHaveValue('Old 1');
+      expect(methodsSent()).not.toContain('PATCH');
+    });
+
+    it('keeps the dialog and the list when the new title is already used', async () => {
+      serveManaged([makeDeck('Old 1'), makeDeck('Old 2')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 2' });
+      const user = userEvent.setup();
+      const dialog = await openDialog('Edit Old 2');
+      const title = within(dialog).getByLabelText('Title');
+
+      await user.clear(title);
+      await user.type(title, 'Old 1');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      expect(
+        await within(dialog).findByText('You already have a deck with this title'),
+      ).toBeVisible();
+      expect(title).toHaveValue('Old 1');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      // The server did not change, so the list is not read again.
+      expect(listRequests()).toBe(1);
+    });
+
+    it('shows a message and refreshes the list when the deck was deleted elsewhere', async () => {
+      const decks = serveManaged([makeDeck('Old 1'), makeDeck('Old 2')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 2' });
+      const dialog = await openDialog('Edit Old 2');
+      decks.pop();
+
+      await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('The deck was not found');
+      await waitFor(() => {
+        expect(screen.getAllByRole('listitem')).toHaveLength(1);
+      });
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('asks first, and deletes the chosen deck after the confirmation', async () => {
+      serveManaged([makeDeck('Old 1', { card_count: 4 }), makeDeck('Old 2')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 1' });
+      const dialog = await openDialog('Delete Old 1');
+      expect(dialog).toHaveTextContent('Its 4 cards will be deleted too.');
+      expect(methodsSent()).not.toContain('DELETE');
+
+      await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: 'Old 1' })).not.toBeInTheDocument();
+      });
+      expect(screen.getByRole('heading', { name: 'Old 2' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(methodsSent().filter((method) => method === 'DELETE')).toHaveLength(1);
+    });
+
+    it('sends no delete when the user cancels', async () => {
+      serveManaged([makeDeck('Old 1')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 1' });
+      const dialog = await openDialog('Delete Old 1');
+
+      await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.getByRole('heading', { name: 'Old 1' })).toBeInTheDocument();
+      expect(methodsSent()).not.toContain('DELETE');
+    });
+
+    it('shows the message for a user without decks after the last deck is deleted', async () => {
+      serveManaged([makeDeck('Old 1')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 1' });
+      const dialog = await openDialog('Delete Old 1');
+
+      await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      expect(await screen.findByText('You have no decks yet.')).toBeInTheDocument();
+    });
+
+    it('opens the new last page when the only deck of the last page is deleted', async () => {
+      serveManaged(manyDecks(13));
+      const { router } = renderPage('/decks?page=2');
+      await screen.findByText('Page 2 of 2');
+      const dialog = await openDialog('Delete Old 13');
+
+      await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('');
+      });
+      expect(await screen.findByRole('heading', { name: 'Old 1' })).toBeInTheDocument();
+      expect(screen.queryByText(/Page \d of \d/)).not.toBeInTheDocument();
+    });
+
+    it('closes the dialog when the deck was already deleted elsewhere', async () => {
+      const decks = serveManaged([makeDeck('Old 1'), makeDeck('Old 2')]);
+      renderPage();
+      await screen.findByRole('heading', { name: 'Old 1' });
+      const dialog = await openDialog('Delete Old 1');
+      decks.shift();
+
+      await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.queryByRole('heading', { name: 'Old 1' })).not.toBeInTheDocument();
+    });
+  });
 });

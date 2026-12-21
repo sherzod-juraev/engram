@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { DeckCard } from './DeckCard';
 import { DeckForm } from './DeckForm';
+import { DeleteDeckModal } from './DeleteDeckModal';
+import { EditDeckModal } from './EditDeckModal';
+import type { DeckSummary } from './types';
 import { useDeckSummaries } from './useDeckSummaries';
 
 /** Read the page number from the address. Anything that is not a whole number from 1 is page 1. */
@@ -11,10 +15,18 @@ function parsePage(value: string | null): number {
   return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
+/** The dialog that is open, with the deck that it is about. */
+interface OpenDialog {
+  kind: 'edit' | 'delete';
+  deck: DeckSummary;
+}
+
 /**
  * The decks of the logged-in user, one page at a time.
  *
- * A form on top creates a deck, and then the list shows page 1.
+ * A form on top creates a deck, and then the list shows page 1. Each card can open a dialog to
+ * edit or to delete its deck. The dialog is kept here and not in the card, because a new read of
+ * the list can remove a card (a deck deleted elsewhere) while its dialog still shows a message.
  *
  * The number of the page is in the address (`/decks?page=2`), so a reload, the Back button and a
  * copied link all lead to the same page. The buttons follow `previous_page` and `next_page` of
@@ -24,10 +36,15 @@ export function DecksPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parsePage(searchParams.get('page'));
   const { data, error, isPending, isPlaceholderData, refetch } = useDeckSummaries(page);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
   // Page 1 has no `page` in its address, so /decks and /decks?page=1 do not both exist.
   function goToPage(target: number) {
     setSearchParams(target === 1 ? {} : { page: String(target) });
+  }
+
+  function closeDialog() {
+    setDialog(null);
   }
 
   if (isPending) {
@@ -83,7 +100,15 @@ export function DecksPage() {
         <Row as="ul" xs={1} md={2} lg={3} className="g-3 list-unstyled">
           {data.items.map((deck) => (
             <Col as="li" key={deck.id}>
-              <DeckCard deck={deck} />
+              <DeckCard
+                deck={deck}
+                onEdit={() => {
+                  setDialog({ kind: 'edit', deck });
+                }}
+                onDelete={() => {
+                  setDialog({ kind: 'delete', deck });
+                }}
+              />
             </Col>
           ))}
         </Row>
@@ -117,6 +142,8 @@ export function DecksPage() {
           </Button>
         </nav>
       )}
+      {dialog?.kind === 'edit' && <EditDeckModal deck={dialog.deck} onClose={closeDialog} />}
+      {dialog?.kind === 'delete' && <DeleteDeckModal deck={dialog.deck} onClose={closeDialog} />}
     </>
   );
 }
