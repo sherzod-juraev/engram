@@ -39,9 +39,14 @@ frontend/
 │   │       ├── api.ts          # Reads one page of the decks
 │   │       ├── DeckCard.test.tsx # Tests of DeckCard
 │   │       ├── DeckCard.tsx    # One deck in the list
+│   │       ├── DeckForm.test.tsx # Tests of the form that creates a deck
+│   │       ├── DeckForm.tsx    # The form that creates a deck
 │   │       ├── DecksPage.test.tsx # Tests of the page of the decks
-│   │       ├── DecksPage.tsx   # The list of the decks in numbered pages
-│   │       ├── types.ts        # The type of a deck with its numbers
+│   │       ├── DecksPage.tsx   # The form and the list of the decks in numbered pages
+│   │       ├── formErrors.test.ts # Tests of describeDeckError
+│   │       ├── formErrors.ts   # Where a failed answer of the deck form is shown
+│   │       ├── types.ts        # The types of a deck
+│   │       ├── useCreateDeck.ts # The mutation that creates a deck
 │   │       └── useDeckSummaries.ts # The query that loads one page of the decks
 │   ├── shared/                 # Code that several features use
 │   │   ├── api/                # The client for the backend

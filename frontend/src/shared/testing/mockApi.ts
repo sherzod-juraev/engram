@@ -43,15 +43,15 @@ type Answer = readonly [status: number, body?: unknown];
 
 /**
  * Answer by the path of the request. The key is the path without the query string, for example
- * '/users/me'. A value may be a function of the full address, to answer by a query parameter.
- * A path without an answer gets 404 with a text that names it, so a forgotten answer is easy to
- * find in the failure of a test.
+ * '/users/me'. A value may be a function of the full address and of the request options, to answer
+ * by a query parameter or by the method. A path without an answer gets 404 with a text that names
+ * it, so a forgotten answer is easy to find in the failure of a test.
  */
 export function respondByPath(
   fetchMock: Mock<typeof fetch>,
-  answers: Record<string, Answer | ((url: URL) => Answer)>,
+  answers: Record<string, Answer | ((url: URL, init?: RequestInit) => Answer)>,
 ): void {
-  fetchMock.mockImplementation((input) => {
+  fetchMock.mockImplementation((input, init) => {
     const url = new URL(
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
     );
@@ -60,7 +60,7 @@ export function respondByPath(
       answer === undefined
         ? ([404, { detail: `No answer is set for ${url.pathname}` }] as const)
         : typeof answer === 'function'
-          ? answer(url)
+          ? answer(url, init)
           : answer;
     return Promise.resolve(jsonResponse(status, body));
   });

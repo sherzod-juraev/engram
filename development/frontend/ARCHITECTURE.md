@@ -3,7 +3,7 @@
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
 register page, a login page and a page of the decks that only a logged-in user can open. The
-pages call the backend to register, to log in, to check who the user is and to read the decks.
+pages call the backend to register, to log in, to check who the user is, to read the decks and to create a deck.
 
 ## How the application starts
 
@@ -42,7 +42,8 @@ The import rules are the same as in the backend:
   agreed first; two features never import each other.
 - `app/` may import everything.
 
-No automatic check enforces these rules yet. They are conventions that a review must hold.
+Today the only import between two features is `decks` to `auth`: the hooks of the decks read the
+token with `useAuth`. `auth` never imports `decks`. No automatic check enforces these rules yet. They are conventions that a review must hold.
 
 ## Talking to the API
 
@@ -167,11 +168,14 @@ gives each deck with `card_count` and `due_count`, newest first, in numbered pag
 
 | File | Holds |
 |:-----|:------|
-| `types.ts` | `DeckSummary`, one deck with its two numbers. |
-| `api.ts` | `fetchDeckSummaries(page, token)` and `PAGE_SIZE`, which is 12, so that a grid of 1, 2 or 3 columns fills every row. |
+| `types.ts` | `DeckSummary`, one deck with its two numbers, and `DeckRead` and `DeckCreate`, the answer and the body of `POST /decks`. |
+| `api.ts` | `fetchDeckSummaries(page, token)`, `createDeck(deck, token)` and `PAGE_SIZE`, which is 12, so that a grid of 1, 2 or 3 columns fills every row. |
 | `useDeckSummaries.ts` | The query of one page. The number of the page is part of the query key, so each page has its own place in the cache, and a page that was seen before shows at once. `keepPreviousData` keeps the old page on the screen while the new one loads, so the list does not flash empty. |
 | `DeckCard.tsx` | One deck: title, description, number of cards and number of due cards. |
-| `DecksPage.tsx` | The list in a responsive grid, the controls of the pages, and the messages for loading, errors and an empty list. |
+| `useCreateDeck.ts` | The mutation that creates a deck and then marks every cached page of the decks as out of date. |
+| `DeckForm.tsx` | The form with the title and the description. Its inputs are controlled. |
+| `formErrors.ts` | `describeDeckError` decides where a failed answer is shown: a 409 answer under the title, a 422 answer under the field that it names, everything else in an alert above the form. |
+| `DecksPage.tsx` | The form, the list in a responsive grid, the controls of the pages, and the messages for loading, errors and an empty list. |
 
 The number of the page is in the address, `/decks?page=2`, and not in the state of the component.
 A reload, the Back button and a copied link then lead to the same page. Page 1 has no `page` in its
@@ -185,6 +189,15 @@ A page after the last one is not an error of the backend: it answers 200 with no
 user may have deleted decks while the page was open. The page then opens the last page, and page 1
 when the list is empty. This waits until the old page is no longer a stand-in, so a page that is
 still loading is not mistaken for a missing one.
+
+A deck is created with the form on top of the page. After a success the form clears itself and the
+page opens page 1, because the new deck is the newest and so it is first there. The cache of the
+queries is a copy of what the server said, and a new deck makes the copy wrong: the deck is missing
+and the pages have moved. `useCreateDeck` therefore marks every page under the key `deckSummaries`
+as out of date. The page on the screen is read again at once, and the other pages are read again
+when the user opens them. This is safer than adding the deck to the copy by hand, because the
+backend also counts the cards. The form does not copy the error handling of the auth forms: the
+rule of each form is short, and a shared helper waits until a third form needs it.
 
 The numbers of a deck are counted by the backend at the moment of the request. The query is
 read again when the window gets the focus, so the numbers stay close to the truth after a review.
@@ -233,7 +246,9 @@ itself.
 A test of a page that calls the backend uses `mockApi` from the same folder. It replaces `fetch`,
 sets the address of the API and restores everything after the test, so no test sends a real
 request. Its function `respondWith` gives every call a new answer, and `respondByPath` answers by
-the path of the request, for a page that sends several different requests.
+the path of the request, for a page that sends several different requests. A function as an answer
+gets the address and the options of the request, so it can answer by a query parameter, by the
+method or by the body.
 
 ## Dependencies
 
