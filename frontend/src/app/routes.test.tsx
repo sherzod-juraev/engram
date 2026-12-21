@@ -3,12 +3,31 @@ import { describe, expect, it } from 'vitest';
 
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { saveToken } from '../features/auth/tokenStorage';
-import { mockApi, respondWith } from '../shared/testing/mockApi';
+import { mockApi, respondByPath } from '../shared/testing/mockApi';
 import { renderWithProviders } from '../shared/testing/renderWithProviders';
 import { routes } from './routes';
 
 describe('routes', () => {
   const fetchMock = mockApi();
+
+  /** The answers of a logged-in user who has no decks. */
+  function answerAsLoggedInUser() {
+    respondByPath(fetchMock, {
+      '/users/me': [200, { id: '1', email: 'a@b.com' }],
+      '/summary/decks': [
+        200,
+        {
+          items: [],
+          total: 0,
+          page: 1,
+          page_size: 12,
+          total_pages: 0,
+          next_page: null,
+          previous_page: null,
+        },
+      ],
+    });
+  }
 
   it('shows the login page at /login', async () => {
     renderWithProviders(routes, '/login', AuthProvider);
@@ -24,7 +43,7 @@ describe('routes', () => {
 
   it('shows the decks page at /decks to a logged-in user', async () => {
     saveToken('tok');
-    respondWith(fetchMock, 200, { id: '1', email: 'a@b.com' });
+    answerAsLoggedInUser();
 
     renderWithProviders(routes, '/decks', AuthProvider);
 
@@ -47,7 +66,7 @@ describe('routes', () => {
 
   it('redirects / to /decks with a token', async () => {
     saveToken('tok');
-    respondWith(fetchMock, 200, { id: '1', email: 'a@b.com' });
+    answerAsLoggedInUser();
 
     const { router } = renderWithProviders(routes, '/', AuthProvider);
 
@@ -57,12 +76,15 @@ describe('routes', () => {
 
   it('asks the backend once, although the navbar and the guard both need the user', async () => {
     saveToken('tok');
-    respondWith(fetchMock, 200, { id: '1', email: 'a@b.com' });
+    answerAsLoggedInUser();
 
     renderWithProviders(routes, '/decks', AuthProvider);
 
     expect(await screen.findByText('a@b.com')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const userRequests = fetchMock.mock.calls.filter(
+      ([url]) => typeof url === 'string' && url.endsWith('/users/me'),
+    );
+    expect(userRequests).toHaveLength(1);
   });
 
   it('shows a message at an unknown address', async () => {

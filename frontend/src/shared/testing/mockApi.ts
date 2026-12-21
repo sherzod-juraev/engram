@@ -37,3 +37,31 @@ export function mockApi() {
 export function respondWith(fetchMock: Mock<typeof fetch>, status: number, body?: unknown): void {
   fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(status, body)));
 }
+
+/** A status and an optional body. */
+type Answer = readonly [status: number, body?: unknown];
+
+/**
+ * Answer by the path of the request. The key is the path without the query string, for example
+ * '/users/me'. A value may be a function of the full address, to answer by a query parameter.
+ * A path without an answer gets 404 with a text that names it, so a forgotten answer is easy to
+ * find in the failure of a test.
+ */
+export function respondByPath(
+  fetchMock: Mock<typeof fetch>,
+  answers: Record<string, Answer | ((url: URL) => Answer)>,
+): void {
+  fetchMock.mockImplementation((input) => {
+    const url = new URL(
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+    );
+    const answer = answers[url.pathname];
+    const [status, body] =
+      answer === undefined
+        ? ([404, { detail: `No answer is set for ${url.pathname}` }] as const)
+        : typeof answer === 'function'
+          ? answer(url)
+          : answer;
+    return Promise.resolve(jsonResponse(status, body));
+  });
+}
