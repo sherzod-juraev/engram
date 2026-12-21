@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeckCard } from './DeckCard';
@@ -15,7 +16,11 @@ const deck: DeckSummary = {
 };
 
 function renderCard(overrides: Partial<DeckSummary> = {}, onEdit = vi.fn(), onDelete = vi.fn()) {
-  return render(<DeckCard deck={{ ...deck, ...overrides }} onEdit={onEdit} onDelete={onDelete} />);
+  return render(
+    <MemoryRouter>
+      <DeckCard deck={{ ...deck, ...overrides }} onEdit={onEdit} onDelete={onDelete} />
+    </MemoryRouter>,
+  );
 }
 
 describe('DeckCard', () => {
@@ -45,6 +50,12 @@ describe('DeckCard', () => {
     const { container } = renderCard({ description: '' });
 
     expect(container.querySelector('.card-text')).toBeNull();
+  });
+
+  it('links the title to the cards of the deck', () => {
+    renderCard();
+
+    expect(screen.getByRole('link', { name: 'Biology' })).toHaveAttribute('href', '/decks/1');
   });
 
   it('names the deck in the accessible names of its buttons', () => {

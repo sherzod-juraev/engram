@@ -35,6 +35,14 @@ frontend/
 │   │   │   ├── tokenStorage.ts # The access token in localStorage
 │   │   │   ├── types.ts        # The types of the answers and of the form
 │   │   │   └── useCurrentUser.ts # Asks the backend who the user is
+│   │   ├── cards/              # The cards of one deck
+│   │   │   ├── api.ts          # Reads one page of the cards of a deck
+│   │   │   ├── CardItem.test.tsx # Tests of CardItem
+│   │   │   ├── CardItem.tsx    # One card with both sides
+│   │   │   ├── CardsPage.test.tsx # Tests of the page of the cards
+│   │   │   ├── CardsPage.tsx   # The cards of a deck in numbered pages
+│   │   │   ├── types.ts        # The type of a card
+│   │   │   └── useCards.ts     # The query that loads one page of the cards
 │   │   └── decks/              # The decks
 │   │       ├── api.ts          # The calls to the backend for the decks
 │   │       ├── DeckCard.test.tsx # Tests of DeckCard
@@ -53,6 +61,7 @@ frontend/
 │   │       ├── formErrors.ts   # Where a failed answer of the deck form is shown
 │   │       ├── types.ts        # The types of a deck
 │   │       ├── useCreateDeck.ts # The mutation that creates a deck
+│   │       ├── useDeck.ts      # The query that loads one deck
 │   │       ├── useDeckSummaries.ts # The query that loads one page of the decks
 │   │       ├── useDeleteDeck.ts # The mutation that deletes a deck
 │   │       └── useUpdateDeck.ts # The mutation that changes a deck
@@ -65,6 +74,11 @@ frontend/
 │   │   │   ├── queryClient.test.ts # Tests of the retry rule
 │   │   │   ├── queryClient.ts  # The query client and its retry rule
 │   │   │   └── types.ts        # Page<T>: one page of a list
+│   │   ├── pagination/         # The page number and the buttons of numbered pages
+│   │   │   ├── PageControls.test.tsx # Tests of the buttons
+│   │   │   ├── PageControls.tsx # Previous, Next and the position
+│   │   │   ├── usePageParam.test.tsx # Tests of the page number
+│   │   │   └── usePageParam.ts # The page number in the address
 │   │   └── testing/
 │   │       ├── mockApi.ts      # Replaces fetch and sets the API address in a test
 │   │       └── renderWithProviders.tsx # Renders routes inside the providers for a test

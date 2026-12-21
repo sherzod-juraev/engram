@@ -1,4 +1,5 @@
 import { Badge, Button, Card } from 'react-bootstrap';
+import { Link } from 'react-router';
 
 import type { DeckSummary } from './types';
 
@@ -9,8 +10,8 @@ interface DeckCardProps {
 }
 
 /**
- * One deck: the title, the description, the number of cards and the number of due cards, with
- * buttons to edit and to delete it. The card only reports the click. The page owns the dialogs,
+ * One deck: the title (a link to the cards of the deck), the description, the number of cards and
+ * the number of due cards, with buttons to edit and to delete it. The card only reports the click. The page owns the dialogs,
  * so a dialog stays open even when a new read of the list removes the card behind it.
  */
 export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
@@ -18,7 +19,9 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
     <Card className="h-100">
       <Card.Body>
         <Card.Title as="h2" className="h5">
-          {deck.title}
+          <Link to={`/decks/${deck.id}`} className="text-reset">
+            {deck.title}
+          </Link>
         </Card.Title>
         {deck.description !== '' && <Card.Text>{deck.description}</Card.Text>}
         <Badge bg="secondary" className="me-2">

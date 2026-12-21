@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
+import { CardsPage } from '../features/cards/CardsPage';
 import { DecksPage } from '../features/decks/DecksPage';
 import { AppLayout } from './AppLayout';
 import { HomeRedirect } from './HomeRedirect';
@@ -20,7 +21,13 @@ export const routes: RouteObject[] = [
       { path: '/', element: <HomeRedirect /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
-      { element: <RequireAuth />, children: [{ path: '/decks', element: <DecksPage /> }] },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: '/decks', element: <DecksPage /> },
+          { path: '/decks/:deckId', element: <CardsPage /> },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

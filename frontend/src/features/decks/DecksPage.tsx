@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
-import { Navigate, useSearchParams } from 'react-router';
+import { Navigate } from 'react-router';
+
+import { PageControls } from '../../shared/pagination/PageControls';
+import { usePageParam } from '../../shared/pagination/usePageParam';
 
 import { DeckCard } from './DeckCard';
 import { DeckForm } from './DeckForm';
@@ -8,12 +11,6 @@ import { DeleteDeckModal } from './DeleteDeckModal';
 import { EditDeckModal } from './EditDeckModal';
 import type { DeckSummary } from './types';
 import { useDeckSummaries } from './useDeckSummaries';
-
-/** Read the page number from the address. Anything that is not a whole number from 1 is page 1. */
-function parsePage(value: string | null): number {
-  const page = Number(value);
-  return Number.isInteger(page) && page >= 1 ? page : 1;
-}
 
 /** The dialog that is open, with the deck that it is about. */
 interface OpenDialog {
@@ -33,15 +30,9 @@ interface OpenDialog {
  * the backend, which are null when there is no such page.
  */
 export function DecksPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const page = parsePage(searchParams.get('page'));
+  const [page, goToPage] = usePageParam();
   const { data, error, isPending, isPlaceholderData, refetch } = useDeckSummaries(page);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
-
-  // Page 1 has no `page` in its address, so /decks and /decks?page=1 do not both exist.
-  function goToPage(target: number) {
-    setSearchParams(target === 1 ? {} : { page: String(target) });
-  }
 
   function closeDialog() {
     setDialog(null);
@@ -113,35 +104,15 @@ export function DecksPage() {
           ))}
         </Row>
       )}
-      {data.total_pages > 1 && (
-        <nav aria-label="Pages of decks" className="d-flex align-items-center gap-3 mt-4">
-          <Button
-            variant="outline-secondary"
-            disabled={data.previous_page === null || isPlaceholderData}
-            onClick={() => {
-              if (data.previous_page !== null) {
-                goToPage(data.previous_page);
-              }
-            }}
-          >
-            Previous
-          </Button>
-          <span>
-            Page {data.page} of {data.total_pages}
-          </span>
-          <Button
-            variant="outline-secondary"
-            disabled={data.next_page === null || isPlaceholderData}
-            onClick={() => {
-              if (data.next_page !== null) {
-                goToPage(data.next_page);
-              }
-            }}
-          >
-            Next
-          </Button>
-        </nav>
-      )}
+      <PageControls
+        label="Pages of decks"
+        page={data.page}
+        totalPages={data.total_pages}
+        previousPage={data.previous_page}
+        nextPage={data.next_page}
+        isLoading={isPlaceholderData}
+        onGoToPage={goToPage}
+      />
       {dialog?.kind === 'edit' && <EditDeckModal deck={dialog.deck} onClose={closeDialog} />}
       {dialog?.kind === 'delete' && <DeleteDeckModal deck={dialog.deck} onClose={closeDialog} />}
     </>

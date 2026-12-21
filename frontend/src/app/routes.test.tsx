@@ -50,6 +50,37 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { name: 'Decks' })).toBeInTheDocument();
   });
 
+  it('shows the cards of a deck at /decks/:deckId to a logged-in user', async () => {
+    saveToken('tok');
+    respondByPath(fetchMock, {
+      '/users/me': [200, { id: '1', email: 'a@b.com' }],
+      '/decks/abc': [200, { id: 'abc', title: 'Biology', description: '', created_at: 'x' }],
+      '/decks/abc/cards': [
+        200,
+        {
+          items: [],
+          total: 0,
+          page: 1,
+          page_size: 10,
+          total_pages: 0,
+          next_page: null,
+          previous_page: null,
+        },
+      ],
+    });
+
+    renderWithProviders(routes, '/decks/abc', AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: 'Biology' })).toBeInTheDocument();
+  });
+
+  it('sends a user without a token from /decks/:deckId to /login', async () => {
+    const { router } = renderWithProviders(routes, '/decks/abc', AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
   it('sends a user without a token from /decks to /login', async () => {
     const { router } = renderWithProviders(routes, '/decks', AuthProvider);
 
