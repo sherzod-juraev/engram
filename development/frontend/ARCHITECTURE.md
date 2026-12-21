@@ -1,8 +1,9 @@
 # Frontend architecture
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
-the browser loads one HTML page, and React draws everything else. Today the application shows one
-page. The client for the backend exists, but no screen uses it yet.
+the browser loads one HTML page, and React draws everything else. Today the application has an
+empty login page and an empty register page. The client for the backend exists, but no screen
+uses it yet.
 
 ## How the application starts
 
@@ -11,7 +12,9 @@ page. The client for the backend exists, but no screen uses it yet.
 2. `main.tsx` loads the Bootstrap styles, finds the `root` element and gives it to React with
    `createRoot`. It stops with an error when the element is missing.
 3. React renders `App` inside `StrictMode`, which reports some mistakes early in development.
-4. `App` returns JSX: the elements that React turns into HTML inside `root`.
+4. `App` returns JSX: the elements that React turns into HTML inside `root`. It gives the
+   router and the query client to their providers, and the router draws the page of the current
+   address.
 
 During development Vite serves these files and reloads the page after a change. For production,
 `npm run build` compiles TypeScript and JSX to JavaScript and writes the files into `dist/`.
@@ -24,12 +27,13 @@ folder that holds all the API calls.
 
 | Folder | Holds | Backend counterpart |
 |:-------|:------|:--------------------|
-| `src/app/` | The root component and, later, the router and the providers | `main.py` |
+| `src/app/` | The root component, the list of pages and the providers | `main.py` |
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` is empty at this time and is kept in Git with a `.gitkeep` file. The first feature
-folder is added together with its first code. `shared/` holds the [API client](#talking-to-the-api).
+`features/` holds one folder, `auth/`, with the login page and the register page; the other
+features are added together with their first code. `shared/` holds the
+[API client](#talking-to-the-api) and the helper for tests.
 
 The import rules are the same as in the backend:
 
@@ -69,8 +73,36 @@ server cannot be reached), `message` and `fieldErrors`. For the answers 401 and 
 the `detail` text of the backend. For 422 each item of `fieldErrors` names a field and its
 message, so a form can show the message under the right field.
 
-The state of server data on the screen (loading, errors, cache) is not handled here. A library for
-it is added together with the first screen that needs it.
+The state of server data on the screen is not handled here; see [server data](#server-data).
+
+## Pages and routing
+
+[React Router](https://reactrouter.com/) shows a page for each address of the browser. The list
+of pages is `routes` in `src/app/routes.tsx`: each entry joins a path to a component. When the
+address changes, the router finds the matching entry and React draws its component. The HTML
+page is not loaded again.
+
+| Path | Page |
+|:-----|:-----|
+| `/` | Redirects to `/login`, until the protected pages exist |
+| `/login` | `LoginPage` in `features/auth/` |
+| `/register` | `RegisterPage` in `features/auth/` |
+| any other address | `NotFoundPage` |
+
+All pages are children of `AppLayout`. It draws the Bootstrap `Container` and puts the page of the
+current address in its `Outlet`.
+
+`App` creates the router with `createBrowserRouter` and the query client once, when the module is
+loaded, and gives them to `RouterProvider` and `QueryClientProvider`. If `App` created them while
+it renders, every render would start with a new router and an empty cache.
+
+## Server data
+
+[TanStack Query](https://tanstack.com/query) manages the state of server data: loading, errors
+and the cache. It sends no request itself; its query function calls `apiRequest`. The function
+`createQueryClient` in `src/shared/api/queryClient.ts` sets one rule. An answer with a status from
+400 to 499 is not repeated, because the same request fails again. Any other failure, such as a
+network failure or a server error, is repeated up to two times. No screen uses a query yet.
 
 ## Styling
 
@@ -107,8 +139,12 @@ example the heading `engram`, and does not depend on class names. The file `src/
 runs before every test file. It loads the matchers of jest-dom, such as `toBeInTheDocument`, and
 cleans the rendered page after each test.
 
+A test of a route or of a page renders it with `renderWithProviders` from `src/shared/testing/`.
+The helper gives the test a router that keeps its address in memory and a new query client, so the
+cache of one test never reaches another.
+
 ## Dependencies
 
-The packages of the application are `react`, `react-dom`, `bootstrap` and `react-bootstrap`. All
-other packages are tools for building, checking and testing, and they never reach the browser.
-Libraries for routing and server data are added when the first screen needs them.
+The packages of the application are `react`, `react-dom`, `react-router`,
+`@tanstack/react-query`, `bootstrap` and `react-bootstrap`. All other packages are tools for
+building, checking and testing, and they never reach the browser.

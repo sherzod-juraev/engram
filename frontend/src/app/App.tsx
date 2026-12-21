@@ -1,11 +1,19 @@
-import { Button, Container } from 'react-bootstrap';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+
+import { createQueryClient } from '../shared/api/queryClient';
+import { routes } from './routes';
+
+// Both objects are created once, when the module is loaded. If App created them while it
+// renders, every render would start with an empty cache and a new router.
+const queryClient = createQueryClient();
+const router = createBrowserRouter(routes);
 
 export function App() {
   return (
-    <Container as="main" className="py-4">
-      <h1>engram</h1>
-      <p>Flashcards with spaced repetition.</p>
-      <Button variant="primary">Good</Button>
-    </Container>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   );
 }
