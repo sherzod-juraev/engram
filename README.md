@@ -4,6 +4,7 @@
 |:--------|:-------|
 | **GitHub Actions** | [![Backend](https://github.com/sherzod-juraev/engram/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/sherzod-juraev/engram/actions/workflows/backend.yml) |
 | **Backend** | [![Python](https://img.shields.io/badge/python-3.13%2B-blue)](https://www.python.org/) [![FastAPI](https://img.shields.io/badge/FastAPI-framework-009688)](https://fastapi.tiangolo.com/) [![uv](https://img.shields.io/badge/uv-package%20manager-blue)](https://docs.astral.sh/uv/) [![Ruff](https://img.shields.io/badge/Ruff-enabled-brightgreen)](https://docs.astral.sh/ruff/) [![mypy: strict](https://img.shields.io/badge/mypy-strict-blue.svg)](https://mypy.readthedocs.io/) [![Interrogate](https://img.shields.io/badge/Interrogate-100%25-brightgreen)](https://interrogate.readthedocs.io/) [![Nox](https://img.shields.io/badge/nox-sessions-blue)](https://nox.thea.codes/) |
+| **Frontend** | [![React](https://img.shields.io/badge/React-library-61DAFB)](https://react.dev/) [![TypeScript: strict](https://img.shields.io/badge/TypeScript-strict-3178C6)](https://www.typescriptlang.org/) [![Vite](https://img.shields.io/badge/Vite-build%20tool-646CFF)](https://vite.dev/) [![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952B3)](https://getbootstrap.com/) [![ESLint](https://img.shields.io/badge/ESLint-enabled-4B32C3)](https://eslint.org/) [![Prettier](https://img.shields.io/badge/Prettier-enabled-brightgreen)](https://prettier.io/) [![Vitest](https://img.shields.io/badge/Vitest-tests-6E9F18)](https://vitest.dev/) |
 | **License** | [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE) |
 
 A flashcard web application that schedules reviews with spaced repetition.
@@ -18,10 +19,14 @@ A flashcard web application that schedules reviews with spaced repetition.
 > that are due, and grades a card, which schedules its next review and keeps the
 > history of the grades. It counts the cards and the due cards of each deck, and its long lists come in pages. It has no
 > review page yet.
-> See the [backend architecture](development/backend/ARCHITECTURE.md) for the
-> structure.
+> The repository also contains the start of the frontend: a React and TypeScript
+> application with Bootstrap that shows one page and does not call the backend yet.
+> See the [backend architecture](development/backend/ARCHITECTURE.md) and the
+> [frontend architecture](development/frontend/ARCHITECTURE.md) for the structures.
 
 ## Quick start
+
+### Backend
 
 The backend needs [uv](https://docs.astral.sh/uv/) and a PostgreSQL 16 server
 with an empty database. When Python 3.13 or newer is missing, uv installs it.
@@ -47,12 +52,35 @@ uv sync --group nox
 uv run nox
 ```
 
+### Frontend
+
+The frontend needs [Node.js](https://nodejs.org/) 24.15 or newer. Run the commands in the
+`frontend/` folder:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The development server listens on `http://localhost:5173`. The page does not call the backend yet.
+To run the quality checks of the frontend:
+
+```bash
+npm run typecheck
+npm run lint
+npm run format:check
+npm run test
+```
+
+The [frontend setup](development/frontend/SETUP.md) describes every script.
+
 ## Development
 
 | Document | Read it when |
 |:---------|:-------------|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | making a first change: issues, branches, commits and pull requests |
-| [Development guides](development/README.md) | setting up the backend, running the checks or writing code |
+| [Development guides](development/README.md) | setting up the backend or the frontend, running the checks or writing code |
 
 ## License
 
