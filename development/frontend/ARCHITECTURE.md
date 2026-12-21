@@ -3,7 +3,7 @@
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
 register page, a login page and a page of the decks that only a logged-in user can open. The
-pages call the backend to register, to log in, to check who the user is, to read the decks and to create a deck.
+pages call the backend to register, to log in, to check who the user is, to read the decks, to create a deck, to change a deck and to delete it.
 
 ## How the application starts
 
@@ -168,14 +168,18 @@ gives each deck with `card_count` and `due_count`, newest first, in numbered pag
 
 | File | Holds |
 |:-----|:------|
-| `types.ts` | `DeckSummary`, one deck with its two numbers, and `DeckRead` and `DeckCreate`, the answer and the body of `POST /decks`. |
-| `api.ts` | `fetchDeckSummaries(page, token)`, `createDeck(deck, token)` and `PAGE_SIZE`, which is 12, so that a grid of 1, 2 or 3 columns fills every row. |
+| `types.ts` | `DeckSummary`, one deck with its two numbers, `DeckRead`, the answer of `POST /decks` and `PATCH /decks/{id}`, and `DeckCreate` and `DeckUpdate`, their bodies. |
+| `api.ts` | `fetchDeckSummaries(page, token)`, `createDeck`, `updateDeck`, `deleteDeck` and `PAGE_SIZE`, which is 12, so that a grid of 1, 2 or 3 columns fills every row. |
+| `deckCache.ts` | The first part of the query key of the pages (`DECK_SUMMARIES_KEY`) and `invalidateDeckSummaries`, which marks every cached page as out of date. The query and the three mutations share them, so the key is written once. |
 | `useDeckSummaries.ts` | The query of one page. The number of the page is part of the query key, so each page has its own place in the cache, and a page that was seen before shows at once. `keepPreviousData` keeps the old page on the screen while the new one loads, so the list does not flash empty. |
-| `DeckCard.tsx` | One deck: title, description, number of cards and number of due cards. |
-| `useCreateDeck.ts` | The mutation that creates a deck and then marks every cached page of the decks as out of date. |
-| `DeckForm.tsx` | The form with the title and the description. Its inputs are controlled. |
-| `formErrors.ts` | `describeDeckError` decides where a failed answer is shown: a 409 answer under the title, a 422 answer under the field that it names, everything else in an alert above the form. |
-| `DecksPage.tsx` | The form, the list in a responsive grid, the controls of the pages, and the messages for loading, errors and an empty list. |
+| `DeckCard.tsx` | One deck: title, description, number of cards and number of due cards, and the buttons Edit and Delete. The card only reports a click; the page owns the dialogs. |
+| `useCreateDeck.ts`, `useUpdateDeck.ts`, `useDeleteDeck.ts` | The mutations. Each one marks every cached page of the decks as out of date after a success. |
+| `DeckFields.tsx` | The two controlled inputs of a deck, the title and the description. The form that creates a deck and the dialog that edits one both use them. |
+| `DeckForm.tsx` | The form on top of the page that creates a deck. |
+| `EditDeckModal.tsx` | The dialog that changes the title and the description. Its fields start with the values of the deck. |
+| `DeleteDeckModal.tsx` | The dialog that asks for a confirmation before a delete and says how many cards go with the deck. |
+| `formErrors.ts` | `describeDeckError` decides where a failed answer is shown: a 409 answer under the title, a 422 answer under the field that it names, everything else in an alert above the fields. The create form and the edit dialog share it. |
+| `DecksPage.tsx` | The form, the list in a responsive grid, the controls of the pages, the open dialog, and the messages for loading, errors and an empty list. |
 
 The number of the page is in the address, `/decks?page=2`, and not in the state of the component.
 A reload, the Back button and a copied link then lead to the same page. Page 1 has no `page` in its
@@ -198,6 +202,21 @@ as out of date. The page on the screen is read again at once, and the other page
 when the user opens them. This is safer than adding the deck to the copy by hand, because the
 backend also counts the cards. The form does not copy the error handling of the auth forms: the
 rule of each form is short, and a shared helper waits until a third form needs it.
+
+Each card has the buttons Edit and Delete. A click only tells the page, and the page opens
+`EditDeckModal` or `DeleteDeckModal` for that deck. The page owns the dialog, and not the card,
+because a new read of the list can remove a card (a deck deleted in another tab) while its dialog
+still shows a message. A dialog is mounted only while it is open, so every opening starts from the
+current values of the deck, without an old message.
+
+The edit dialog sends both fields with `PATCH /decks/{id}`. A taken title (409) and an invalid
+value (422) are shown in the dialog, which stays open and keeps the text. A 404 answer means that
+the deck is gone; the dialog shows the message, and the list is read again so that the card
+disappears. A delete cannot be undone and takes the cards of the deck with it, so nothing is sent
+until the user confirms, and the dialog names the number of cards. A 404 answer to a delete counts
+as a success, because the deck is gone, which is what the user wanted. After a delete the list is
+read again. If the deleted deck was the only one on the last page, that page is now empty, and the
+rule for a page after the last one opens the new last page.
 
 The numbers of a deck are counted by the backend at the moment of the request. The query is
 read again when the window gets the focus, so the numbers stay close to the truth after a review.

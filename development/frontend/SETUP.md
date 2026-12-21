@@ -36,18 +36,26 @@ frontend/
 │   │   │   ├── types.ts        # The types of the answers and of the form
 │   │   │   └── useCurrentUser.ts # Asks the backend who the user is
 │   │   └── decks/              # The decks
-│   │       ├── api.ts          # Reads one page of the decks
+│   │       ├── api.ts          # The calls to the backend for the decks
 │   │       ├── DeckCard.test.tsx # Tests of DeckCard
 │   │       ├── DeckCard.tsx    # One deck in the list
+│   │       ├── deckCache.ts    # The query key of the pages and the refresh of the cache
+│   │       ├── DeckFields.tsx  # The title and the description inputs
 │   │       ├── DeckForm.test.tsx # Tests of the form that creates a deck
 │   │       ├── DeckForm.tsx    # The form that creates a deck
 │   │       ├── DecksPage.test.tsx # Tests of the page of the decks
 │   │       ├── DecksPage.tsx   # The form and the list of the decks in numbered pages
+│   │       ├── DeleteDeckModal.test.tsx # Tests of the dialog that confirms a delete
+│   │       ├── DeleteDeckModal.tsx # The dialog that confirms a delete
+│   │       ├── EditDeckModal.test.tsx # Tests of the dialog that edits a deck
+│   │       ├── EditDeckModal.tsx # The dialog that edits a deck
 │   │       ├── formErrors.test.ts # Tests of describeDeckError
 │   │       ├── formErrors.ts   # Where a failed answer of the deck form is shown
 │   │       ├── types.ts        # The types of a deck
 │   │       ├── useCreateDeck.ts # The mutation that creates a deck
-│   │       └── useDeckSummaries.ts # The query that loads one page of the decks
+│   │       ├── useDeckSummaries.ts # The query that loads one page of the decks
+│   │       ├── useDeleteDeck.ts # The mutation that deletes a deck
+│   │       └── useUpdateDeck.ts # The mutation that changes a deck
 │   ├── shared/                 # Code that several features use
 │   │   ├── api/                # The client for the backend
 │   │   │   ├── client.test.ts  # Tests of the client
