@@ -4,8 +4,8 @@ This document describes the frontend as it exists now. The frontend is a single-
 the browser loads one HTML page, and React draws everything else. Today the application has a
 register page, a login page, a page of the decks and a page of the cards of one deck. The last two
 are open only to a logged-in user. The pages call the backend to register, to log in, to check who
-the user is, to read the decks and the cards of a deck, to create a deck, to change a deck and to
-delete it.
+the user is, to read the decks and the cards of a deck, to create a deck, to change a deck, to
+delete it and to create a card.
 
 ## How the application starts
 
@@ -256,17 +256,28 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 
 | File | Holds |
 |:-----|:------|
-| `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state. |
-| `api.ts` | `fetchCards(deckId, page, token)` and `PAGE_SIZE`, which is 10, because the cards are shown one below the other and a side can be long. |
+| `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state, and `CardCreate`, the body of a new card. |
+| `api.ts` | `fetchCards(deckId, page, token)`, `createCard` and `PAGE_SIZE`, which is 10, because the cards are shown one below the other and a side can be long. |
 | `useCards.ts` | The query of one page. The key is `['cards', deckId, page]`, so the cards of two decks never share a place in the cache. `keepPreviousData` keeps the old page on the screen while the new one loads. |
 | `CardItem.tsx` | One card with both sides. The text keeps its line breaks and breaks a very long word. |
-| `CardsPage.tsx` | The link back to the decks, the title, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
+| `cardCache.ts` | The first part of the query key (`CARDS_KEY`) and `invalidateCards`, which marks the pages of one deck as out of date. |
+| `useCreateCard.ts` | The mutation that creates a card. |
+| `CardForm.tsx` | The form on top of the page that creates a card. |
+| `formErrors.ts` | `describeCardError` decides where a failed answer is shown: a 422 answer under the field that it names, everything else in an alert above the fields. |
+| `CardsPage.tsx` | The link back to the decks, the title, the form, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
 
 The title and the cards are two queries that start together. A 404 answer from either of them
 means that the user has no such deck (a foreign deck and an unknown deck give the same answer), and
 the page says so. Any other failure of the title leaves the cards on the screen under the title
 "Cards". The list shows both sides of a card, because a user who manages cards must see both; the
 review page, which comes later, shows the front first.
+
+A card is created with the form above the list. After a success the form clears itself, puts the
+cursor back into the front field, and the page opens page 1, where the new card is first. One new
+card makes two copies in the cache wrong: the pages of the cards of this deck, and the pages of the
+decks, which count the cards and the due cards. `useCreateCard` marks both as out of date. This is
+why `cards` also imports `invalidateDeckSummaries` of `decks`. A 404 answer means that the deck is
+gone, so the cards are read again and the page says that the deck was not found.
 
 ## Styling
 

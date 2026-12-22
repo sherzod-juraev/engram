@@ -310,4 +310,48 @@ describe('CardsPage', () => {
     expect(screen.queryByText('Of the first deck')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Chemistry' })).toBeInTheDocument();
   });
+
+  it('creates a card from a later page and shows it on page 1', async () => {
+    let created = false;
+    respondByPath(fetchMock, {
+      '/decks/d1': [200, deck],
+      '/decks/d1/cards': (url, init) => {
+        if (init?.method === 'POST') {
+          created = true;
+          return [201, makeCard('Newest')];
+        }
+        if (url.searchParams.get('page') === '2') {
+          return [200, makePage([makeCard('Second')], 2, 2)];
+        }
+        return [200, makePage([makeCard(created ? 'Newest' : 'First')], 1, 2)];
+      },
+    });
+    const { router } = renderPage('/decks/d1?page=2');
+    await screen.findByText('Second');
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText('Front'), 'Newest');
+    await user.type(screen.getByLabelText('Back'), 'Answer');
+    await user.click(screen.getByRole('button', { name: 'Create card' }));
+
+    expect(await screen.findByText('Back of Newest')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('says that the deck was not found when it was deleted before the card was sent', async () => {
+    serve({ 1: makePage([makeCard('First')], 1, 1) });
+    renderPage();
+    await screen.findByText('First');
+    respondByPath(fetchMock, {
+      '/decks/d1': [404, { detail: 'The deck was not found' }],
+      '/decks/d1/cards': [404, { detail: 'The deck was not found' }],
+    });
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText('Front'), 'cell');
+    await user.type(screen.getByLabelText('Back'), 'unit of life');
+    await user.click(screen.getByRole('button', { name: 'Create card' }));
+
+    expect(await screen.findByRole('heading', { name: 'Deck not found' })).toBeInTheDocument();
+  });
 });

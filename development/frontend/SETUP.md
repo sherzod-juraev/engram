@@ -36,13 +36,18 @@ frontend/
 │   │   │   ├── types.ts        # The types of the answers and of the form
 │   │   │   └── useCurrentUser.ts # Asks the backend who the user is
 │   │   ├── cards/              # The cards of one deck
-│   │   │   ├── api.ts          # Reads one page of the cards of a deck
+│   │   │   ├── api.ts          # Reads and creates the cards of a deck
+│   │   │   ├── cardCache.ts    # The query key of the pages and the refresh of the cache
+│   │   │   ├── CardForm.test.tsx # Tests of the form that creates a card
+│   │   │   ├── CardForm.tsx    # The form that creates a card
 │   │   │   ├── CardItem.test.tsx # Tests of CardItem
 │   │   │   ├── CardItem.tsx    # One card with both sides
 │   │   │   ├── CardsPage.test.tsx # Tests of the page of the cards
-│   │   │   ├── CardsPage.tsx   # The cards of a deck in numbered pages
+│   │   │   ├── CardsPage.tsx   # The form and the cards of a deck in numbered pages
+│   │   │   ├── formErrors.ts   # Where a failed answer of the card form is shown
 │   │   │   ├── types.ts        # The type of a card
-│   │   │   └── useCards.ts     # The query that loads one page of the cards
+│   │   │   ├── useCards.ts     # The query that loads one page of the cards
+│   │   │   └── useCreateCard.ts # The mutation that creates a card
 │   │   └── decks/              # The decks
 │   │       ├── api.ts          # The calls to the backend for the decks
 │   │       ├── DeckCard.test.tsx # Tests of DeckCard
