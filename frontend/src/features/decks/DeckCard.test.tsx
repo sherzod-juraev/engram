@@ -79,4 +79,17 @@ describe('DeckCard', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
+
+  it('links to the review only when a card is due', () => {
+    const { unmount } = renderCard();
+    expect(screen.getByRole('link', { name: 'Review Biology' })).toHaveAttribute(
+      'href',
+      '/decks/1/review',
+    );
+    unmount();
+
+    renderCard({ due_count: 0 });
+
+    expect(screen.queryByRole('link', { name: 'Review Biology' })).not.toBeInTheDocument();
+  });
 });

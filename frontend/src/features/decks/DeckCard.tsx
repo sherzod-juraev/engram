@@ -11,7 +11,7 @@ interface DeckCardProps {
 
 /**
  * One deck: the title (a link to the cards of the deck), the description, the number of cards and
- * the number of due cards, with buttons to edit and to delete it. The card only reports the click. The page owns the dialogs,
+ * the number of due cards, with a link to the review when a card is due and buttons to edit and to delete it. The card only reports the click. The page owns the dialogs,
  * so a dialog stays open even when a new read of the list removes the card behind it.
  */
 export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
@@ -29,6 +29,15 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
         </Badge>
         <Badge bg={deck.due_count > 0 ? 'primary' : 'secondary'}>{deck.due_count} due</Badge>
         <div className="d-flex gap-2 mt-3">
+          {deck.due_count > 0 && (
+            <Link
+              to={`/decks/${deck.id}/review`}
+              className="btn btn-primary btn-sm"
+              aria-label={`Review ${deck.title}`}
+            >
+              Review
+            </Link>
+          )}
           <Button
             variant="outline-secondary"
             size="sm"
