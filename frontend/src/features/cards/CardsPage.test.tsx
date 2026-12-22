@@ -383,4 +383,15 @@ describe('CardsPage', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('links to the review of the deck', async () => {
+    serve({ 1: makePage([makeCard('First')], 1, 1) });
+
+    renderPage();
+
+    expect(await screen.findByRole('link', { name: 'Review due cards' })).toHaveAttribute(
+      'href',
+      '/decks/d1/review',
+    );
+  });
 });

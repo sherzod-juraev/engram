@@ -1,0 +1,155 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { jsonResponse, mockApi, respondByPath } from '../../shared/testing/mockApi';
+import { renderWithProviders } from '../../shared/testing/renderWithProviders';
+import { AuthProvider } from '../auth/AuthProvider';
+import { saveToken } from '../auth/tokenStorage';
+import type { Card } from '../cards/types';
+import { ReviewPage } from './ReviewPage';
+
+const deck = { id: 'd1', title: 'Biology', description: '', created_at: '2026-12-20T09:30:00Z' };
+
+function makeCard(front: string): Card {
+  return {
+    id: `id-${front}`,
+    deck_id: 'd1',
+    front,
+    back: `Back of ${front}`,
+    created_at: '2026-12-20T09:30:00Z',
+    due: '2026-12-21T09:30:00Z',
+    ease_factor: 2.5,
+    interval_days: 0,
+    repetitions: 0,
+  };
+}
+
+describe('ReviewPage', () => {
+  const fetchMock = mockApi();
+
+  /** A backend with a queue of due cards. A review removes the first card of the queue. */
+  function serve(fronts: string[]) {
+    const queue = fronts.map(makeCard);
+    respondByPath(fetchMock, {
+      '/decks/d1': [200, deck],
+      '/decks/d1/cards/due': () => [200, [...queue]],
+      ...Object.fromEntries(
+        queue.map((card) => [
+          `/cards/${card.id}/reviews`,
+          () => {
+            queue.shift();
+            return [201, card] as const;
+          },
+        ]),
+      ),
+    });
+  }
+
+  function renderPage() {
+    saveToken('tok');
+    return renderWithProviders(
+      [{ path: '/decks/:deckId/review', element: <ReviewPage /> }],
+      '/decks/d1/review',
+      AuthProvider,
+    );
+  }
+
+  it('hides the back and the grades until the user asks for the answer', async () => {
+    serve(['cell']);
+    renderPage();
+    expect(await screen.findByText('cell')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Review: Biology' })).toBeInTheDocument();
+    expect(screen.queryByText('Back of cell')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Show answer' }));
+
+    expect(screen.getByText('Back of cell')).toBeInTheDocument();
+    for (const name of ['Again', 'Hard', 'Good', 'Easy']) {
+      expect(screen.getByRole('button', { name })).toBeEnabled();
+    }
+  });
+
+  it('sends the grade and shows the next card with its answer hidden', async () => {
+    serve(['cell', 'gene']);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+
+    await user.click(screen.getByRole('button', { name: 'Hard' }));
+
+    expect(await screen.findByText('gene')).toBeInTheDocument();
+    expect(screen.queryByText('Back of gene')).not.toBeInTheDocument();
+    const review = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(review?.[0]).toBe('http://api.test/cards/id-cell/reviews');
+    expect(review?.[1]?.body).toBe('{"grade":"hard"}');
+  });
+
+  it('says that no card is due after the last one', async () => {
+    serve(['cell']);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+
+    expect(await screen.findByText('No card of this deck is due now.')).toBeInTheDocument();
+  });
+
+  it('turns the grades off while the request runs', async () => {
+    serve(['cell']);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Good' })).toBeDisabled();
+    });
+    expect(screen.getByRole('button', { name: 'Again' })).toBeDisabled();
+  });
+
+  it('keeps the card and shows a message when the grade is not saved', async () => {
+    serve(['cell']);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The grade was not saved');
+    expect(screen.getByText('Back of cell')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
+  });
+
+  it('hides the graded card when the list cannot be read again', async () => {
+    serve(['cell']);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+    fetchMock.mockImplementation((_input, init) =>
+      Promise.resolve(
+        init?.method === 'POST'
+          ? jsonResponse(201, makeCard('cell'))
+          : jsonResponse(400, { detail: 'Bad request' }),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load the due cards');
+    expect(screen.queryByText('cell')).not.toBeInTheDocument();
+  });
+
+  it('says that the deck was not found', async () => {
+    respondByPath(fetchMock, {});
+
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Deck not found' })).toBeInTheDocument();
+  });
+});

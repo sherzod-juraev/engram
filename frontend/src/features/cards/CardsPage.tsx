@@ -121,6 +121,13 @@ export function CardsPage() {
           }
         }}
       />
+      {data.total > 0 && (
+        <p>
+          <Link to={`/decks/${deckId}/review`} className="btn btn-primary">
+            Review due cards
+          </Link>
+        </p>
+      )}
       {data.items.length === 0 ? (
         <p>This deck has no cards yet.</p>
       ) : (
