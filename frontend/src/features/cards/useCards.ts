@@ -2,9 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { useAuth } from '../auth/AuthContext';
 import { fetchCards } from './api';
-
-/** The first part of the query key of every page of the cards. The deck and the page follow it. */
-export const CARDS_KEY = 'cards';
+import { CARDS_KEY } from './cardCache';
 
 /**
  * Read one page of the cards of a deck.

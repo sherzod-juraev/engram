@@ -1,3 +1,9 @@
+/** The body of POST /decks/{deck_id}/cards. */
+export interface CardCreate {
+  front: string;
+  back: string;
+}
+
 /** One card, as GET /decks/{deck_id}/cards gives it. */
 export interface Card {
   id: string;

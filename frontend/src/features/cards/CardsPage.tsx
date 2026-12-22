@@ -5,6 +5,7 @@ import { ApiError } from '../../shared/api/errors';
 import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 import { useDeck } from '../decks/useDeck';
+import { CardForm } from './CardForm';
 import { CardItem } from './CardItem';
 import { useCards } from './useCards';
 
@@ -13,7 +14,7 @@ function isNotFound(error: Error | null): boolean {
 }
 
 /**
- * The cards of one deck, one page at a time.
+ * The cards of one deck, one page at a time, with a form on top that creates a card.
  *
  * The deck comes from the address (`/decks/:deckId`), and the page number from the query string
  * (`?page=2`), in the same way as on the page of the decks. The title of the deck and its cards
@@ -93,6 +94,17 @@ export function CardsPage() {
     <>
       {backLink}
       <h1 className="mb-4">{deck.data?.title ?? 'Cards'}</h1>
+      {/* The key gives every deck its own form, so typed text never moves to another deck. */}
+      <CardForm
+        key={deckId}
+        deckId={deckId}
+        onCreated={() => {
+          // The new card is the newest, so it is first on page 1.
+          if (page !== 1) {
+            goToPage(1);
+          }
+        }}
+      />
       {data.items.length === 0 ? (
         <p>This deck has no cards yet.</p>
       ) : (
