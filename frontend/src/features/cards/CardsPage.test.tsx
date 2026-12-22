@@ -354,4 +354,33 @@ describe('CardsPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Deck not found' })).toBeInTheDocument();
   });
+
+  it('opens the new last page and no dialog after the only card of a page is deleted', async () => {
+    let deleted = false;
+    respondByPath(fetchMock, {
+      '/decks/d1': [200, deck],
+      '/decks/d1/cards': (url) => {
+        const page = Number(url.searchParams.get('page'));
+        if (page === 2) {
+          return [200, deleted ? makePage([], 2, 1) : makePage([makeCard('Second')], 2, 2)];
+        }
+        return [200, makePage([makeCard('First')], 1, deleted ? 1 : 2)];
+      },
+      '/cards/id-Second': () => {
+        deleted = true;
+        return [204];
+      },
+    });
+    const { router } = renderPage('/decks/d1?page=2');
+    await screen.findByText('Second');
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Delete Second' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText('First')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

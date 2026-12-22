@@ -1,6 +1,6 @@
 import { apiRequest } from '../../shared/api/client';
 import type { Page } from '../../shared/api/types';
-import type { Card, CardCreate } from './types';
+import type { Card, CardCreate, CardUpdate } from './types';
 
 /**
  * The number of cards in one page. The cards are shown one below the other, and both sides of a
@@ -27,4 +27,18 @@ export function createCard(
   token: string | undefined,
 ): Promise<Card> {
   return apiRequest<Card>(`/decks/${deckId}/cards`, { json: card, token });
+}
+
+/** Change the two sides of a card. The answer 404 means that the card does not exist (any more). */
+export function updateCard(
+  id: string,
+  changes: CardUpdate,
+  token: string | undefined,
+): Promise<Card> {
+  return apiRequest<Card>(`/cards/${id}`, { method: 'PATCH', json: changes, token });
+}
+
+/** Delete a card. The backend answers 204 without a body. */
+export async function deleteCard(id: string, token: string | undefined): Promise<void> {
+  await apiRequest<undefined>(`/cards/${id}`, { method: 'DELETE', token });
 }

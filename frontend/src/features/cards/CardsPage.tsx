@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Button, Spinner } from 'react-bootstrap';
 import { Link, Navigate, useParams } from 'react-router';
 
@@ -7,7 +8,16 @@ import { usePageParam } from '../../shared/pagination/usePageParam';
 import { useDeck } from '../decks/useDeck';
 import { CardForm } from './CardForm';
 import { CardItem } from './CardItem';
+import { DeleteCardModal } from './DeleteCardModal';
+import { EditCardModal } from './EditCardModal';
+import type { Card } from './types';
 import { useCards } from './useCards';
+
+/** The dialog that is open, with the card that it is about. */
+interface OpenDialog {
+  kind: 'edit' | 'delete';
+  card: Card;
+}
 
 function isNotFound(error: Error | null): boolean {
   return error instanceof ApiError && error.status === 404;
@@ -28,6 +38,12 @@ export function CardsPage() {
   const [page, goToPage] = usePageParam();
   const deck = useDeck(deckId);
   const cards = useCards(deckId, page);
+  // The page owns the dialog, because a new read of the list can remove the card behind it.
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+
+  function closeDialog() {
+    setDialog(null);
+  }
 
   const backLink = (
     <p>
@@ -111,7 +127,15 @@ export function CardsPage() {
         <ul className="list-unstyled d-grid gap-3">
           {data.items.map((card) => (
             <li key={card.id}>
-              <CardItem card={card} />
+              <CardItem
+                card={card}
+                onEdit={() => {
+                  setDialog({ kind: 'edit', card });
+                }}
+                onDelete={() => {
+                  setDialog({ kind: 'delete', card });
+                }}
+              />
             </li>
           ))}
         </ul>
@@ -125,6 +149,8 @@ export function CardsPage() {
         isLoading={cards.isPlaceholderData}
         onGoToPage={goToPage}
       />
+      {dialog?.kind === 'edit' && <EditCardModal card={dialog.card} onClose={closeDialog} />}
+      {dialog?.kind === 'delete' && <DeleteCardModal card={dialog.card} onClose={closeDialog} />}
     </>
   );
 }
