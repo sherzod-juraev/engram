@@ -55,6 +55,11 @@ updates:
         update-types:
           - "version-update:semver-minor"
           - "version-update:semver-major"
+      # The types of Node must match the major version of Node that the frontend runs on (see
+      # `frontend/.nvmrc`). Raise both by hand together. Minor and patch updates still arrive.
+      - dependency-name: "@types/node"
+        update-types:
+          - "version-update:semver-major"
     # All the updates of the npm packages arrive in one pull request.
     groups:
       npm-dependencies:
