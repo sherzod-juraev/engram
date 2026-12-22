@@ -36,18 +36,25 @@ frontend/
 │   │   │   ├── types.ts        # The types of the answers and of the form
 │   │   │   └── useCurrentUser.ts # Asks the backend who the user is
 │   │   ├── cards/              # The cards of one deck
-│   │   │   ├── api.ts          # Reads and creates the cards of a deck
+│   │   │   ├── api.ts          # The calls to the backend for the cards
 │   │   │   ├── cardCache.ts    # The query key of the pages and the refresh of the cache
+│   │   │   ├── CardFields.tsx  # The front and the back inputs
 │   │   │   ├── CardForm.test.tsx # Tests of the form that creates a card
 │   │   │   ├── CardForm.tsx    # The form that creates a card
 │   │   │   ├── CardItem.test.tsx # Tests of CardItem
 │   │   │   ├── CardItem.tsx    # One card with both sides
 │   │   │   ├── CardsPage.test.tsx # Tests of the page of the cards
 │   │   │   ├── CardsPage.tsx   # The form and the cards of a deck in numbered pages
-│   │   │   ├── formErrors.ts   # Where a failed answer of the card form is shown
+│   │   │   ├── DeleteCardModal.test.tsx # Tests of the dialog that confirms a delete
+│   │   │   ├── DeleteCardModal.tsx # The dialog that confirms a delete
+│   │   │   ├── EditCardModal.test.tsx # Tests of the dialog that edits a card
+│   │   │   ├── EditCardModal.tsx # The dialog that edits a card
+│   │   │   ├── formErrors.ts   # Where a failed answer of a card is shown
 │   │   │   ├── types.ts        # The type of a card
 │   │   │   ├── useCards.ts     # The query that loads one page of the cards
-│   │   │   └── useCreateCard.ts # The mutation that creates a card
+│   │   │   ├── useCreateCard.ts # The mutation that creates a card
+│   │   │   ├── useDeleteCard.ts # The mutation that deletes a card
+│   │   │   └── useUpdateCard.ts # The mutation that changes a card
 │   │   └── decks/              # The decks
 │   │       ├── api.ts          # The calls to the backend for the decks
 │   │       ├── DeckCard.test.tsx # Tests of DeckCard

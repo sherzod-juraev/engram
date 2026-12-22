@@ -5,7 +5,7 @@ the browser loads one HTML page, and React draws everything else. Today the appl
 register page, a login page, a page of the decks and a page of the cards of one deck. The last two
 are open only to a logged-in user. The pages call the backend to register, to log in, to check who
 the user is, to read the decks and the cards of a deck, to create a deck, to change a deck, to
-delete it and to create a card.
+delete it, and to create, change and delete a card.
 
 ## How the application starts
 
@@ -256,13 +256,16 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 
 | File | Holds |
 |:-----|:------|
-| `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state, and `CardCreate`, the body of a new card. |
-| `api.ts` | `fetchCards(deckId, page, token)`, `createCard` and `PAGE_SIZE`, which is 10, because the cards are shown one below the other and a side can be long. |
+| `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state, `CardCreate`, the body of a new card, and `CardUpdate`, the body of a change. |
+| `api.ts` | `fetchCards(deckId, page, token)`, `createCard`, `updateCard`, `deleteCard` and `PAGE_SIZE`, which is 10, because the cards are shown one below the other and a side can be long. |
 | `useCards.ts` | The query of one page. The key is `['cards', deckId, page]`, so the cards of two decks never share a place in the cache. `keepPreviousData` keeps the old page on the screen while the new one loads. |
-| `CardItem.tsx` | One card with both sides. The text keeps its line breaks and breaks a very long word. |
+| `CardItem.tsx` | One card with both sides and the buttons Edit and Delete. The text keeps its line breaks and breaks a very long word. |
 | `cardCache.ts` | The first part of the query key (`CARDS_KEY`) and `invalidateCards`, which marks the pages of one deck as out of date. |
-| `useCreateCard.ts` | The mutation that creates a card. |
+| `useCreateCard.ts`, `useUpdateCard.ts`, `useDeleteCard.ts` | The mutations. |
+| `CardFields.tsx` | The two controlled inputs of a card. The form that creates a card and the dialog that edits one both use them. |
 | `CardForm.tsx` | The form on top of the page that creates a card. |
+| `EditCardModal.tsx` | The dialog that changes the front and the back. |
+| `DeleteCardModal.tsx` | The dialog that asks for a confirmation before a delete. |
 | `formErrors.ts` | `describeCardError` decides where a failed answer is shown: a 422 answer under the field that it names, everything else in an alert above the fields. |
 | `CardsPage.tsx` | The link back to the decks, the title, the form, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
 
@@ -278,6 +281,13 @@ card makes two copies in the cache wrong: the pages of the cards of this deck, a
 decks, which count the cards and the due cards. `useCreateCard` marks both as out of date. This is
 why `cards` also imports `invalidateDeckSummaries` of `decks`. A 404 answer means that the deck is
 gone, so the cards are read again and the page says that the deck was not found.
+
+The buttons of a card open `EditCardModal` or `DeleteCardModal`, and `CardsPage` owns the dialog,
+as on the page of the decks. A change of the text marks only the pages of the cards of the deck as
+out of date, because no number of the decks changes. It does not change the review schedule. A
+delete marks the decks too. A 404 answer to a delete counts as a success, and a 404 answer to a
+change shows the message and reads the list again. If the deleted card was the only one on the last
+page, the rule for a page after the last one opens the new last page.
 
 ## Styling
 
