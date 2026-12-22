@@ -17,10 +17,9 @@ A flashcard web application that schedules reviews with spaced repetition.
 > quality checks run on every pull request, and Dependabot updates the
 > dependencies every week. The application has decks and cards, lists the cards
 > that are due, and grades a card, which schedules its next review and keeps the
-> history of the grades. It counts the cards and the due cards of each deck, and its long lists come in pages. It has no
-> review page yet.
+> history of the grades. It counts the cards and the due cards of each deck, and its long lists come in pages.
 > The repository also contains the start of the frontend: a React and TypeScript
-> application with Bootstrap and routing. It has register and login pages that call the backend, and a page for a logged-in user that lists the decks with their number of cards and due cards, in numbered pages, creates a deck, edits it, and deletes it (a delete asks for a confirmation). A deck opens a page with its cards, with both sides of each card, in numbered pages, creates a card, edits it, and deletes it (a delete asks for a confirmation).
+> application with Bootstrap and routing. It has register and login pages that call the backend, and a page for a logged-in user that lists the decks with their number of cards and due cards, in numbered pages, creates a deck, edits it, and deletes it (a delete asks for a confirmation). A deck opens a page with its cards, with both sides of each card, in numbered pages, creates a card, edits it, and deletes it (a delete asks for a confirmation). A review page shows the due cards of a deck one at a time and records a grade for each.
 > See the [backend architecture](development/backend/ARCHITECTURE.md) and the
 > [frontend architecture](development/frontend/ARCHITECTURE.md) for the structures.
 

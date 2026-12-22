@@ -55,28 +55,36 @@ frontend/
 │   │   │   ├── useCreateCard.ts # The mutation that creates a card
 │   │   │   ├── useDeleteCard.ts # The mutation that deletes a card
 │   │   │   └── useUpdateCard.ts # The mutation that changes a card
-│   │   └── decks/              # The decks
-│   │       ├── api.ts          # The calls to the backend for the decks
-│   │       ├── DeckCard.test.tsx # Tests of DeckCard
-│   │       ├── DeckCard.tsx    # One deck in the list
-│   │       ├── deckCache.ts    # The query key of the pages and the refresh of the cache
-│   │       ├── DeckFields.tsx  # The title and the description inputs
-│   │       ├── DeckForm.test.tsx # Tests of the form that creates a deck
-│   │       ├── DeckForm.tsx    # The form that creates a deck
-│   │       ├── DecksPage.test.tsx # Tests of the page of the decks
-│   │       ├── DecksPage.tsx   # The form and the list of the decks in numbered pages
-│   │       ├── DeleteDeckModal.test.tsx # Tests of the dialog that confirms a delete
-│   │       ├── DeleteDeckModal.tsx # The dialog that confirms a delete
-│   │       ├── EditDeckModal.test.tsx # Tests of the dialog that edits a deck
-│   │       ├── EditDeckModal.tsx # The dialog that edits a deck
-│   │       ├── formErrors.test.ts # Tests of describeDeckError
-│   │       ├── formErrors.ts   # Where a failed answer of the deck form is shown
-│   │       ├── types.ts        # The types of a deck
-│   │       ├── useCreateDeck.ts # The mutation that creates a deck
-│   │       ├── useDeck.ts      # The query that loads one deck
-│   │       ├── useDeckSummaries.ts # The query that loads one page of the decks
-│   │       ├── useDeleteDeck.ts # The mutation that deletes a deck
-│   │       └── useUpdateDeck.ts # The mutation that changes a deck
+│   │   ├── decks/              # The decks
+│   │   │   ├── api.ts          # The calls to the backend for the decks
+│   │   │   ├── DeckCard.test.tsx # Tests of DeckCard
+│   │   │   ├── DeckCard.tsx    # One deck in the list
+│   │   │   ├── deckCache.ts    # The query key of the pages and the refresh of the cache
+│   │   │   ├── DeckFields.tsx  # The title and the description inputs
+│   │   │   ├── DeckForm.test.tsx # Tests of the form that creates a deck
+│   │   │   ├── DeckForm.tsx    # The form that creates a deck
+│   │   │   ├── DecksPage.test.tsx # Tests of the page of the decks
+│   │   │   ├── DecksPage.tsx   # The form and the list of the decks in numbered pages
+│   │   │   ├── DeleteDeckModal.test.tsx # Tests of the dialog that confirms a delete
+│   │   │   ├── DeleteDeckModal.tsx # The dialog that confirms a delete
+│   │   │   ├── EditDeckModal.test.tsx # Tests of the dialog that edits a deck
+│   │   │   ├── EditDeckModal.tsx # The dialog that edits a deck
+│   │   │   ├── formErrors.test.ts # Tests of describeDeckError
+│   │   │   ├── formErrors.ts   # Where a failed answer of the deck form is shown
+│   │   │   ├── types.ts        # The types of a deck
+│   │   │   ├── useCreateDeck.ts # The mutation that creates a deck
+│   │   │   ├── useDeck.ts      # The query that loads one deck
+│   │   │   ├── useDeckSummaries.ts # The query that loads one page of the decks
+│   │   │   ├── useDeleteDeck.ts # The mutation that deletes a deck
+│   │   │   └── useUpdateDeck.ts # The mutation that changes a deck
+│   │   └── reviews/            # The review of the due cards
+│   │       ├── api.ts          # Reads the due cards and sends a grade
+│   │       ├── ReviewCard.tsx  # One card: the front, the answer and the grades
+│   │       ├── ReviewPage.test.tsx # Tests of the review page
+│   │       ├── ReviewPage.tsx  # The due cards of a deck, one at a time
+│   │       ├── types.ts        # The type of a grade
+│   │       ├── useDueCards.ts  # The query that loads the due cards
+│   │       └── useReviewCard.ts # The mutation that grades a card
 │   ├── shared/                 # Code that several features use
 │   │   ├── api/                # The client for the backend
 │   │   │   ├── client.test.ts  # Tests of the client

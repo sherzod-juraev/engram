@@ -2,10 +2,10 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
-register page, a login page, a page of the decks and a page of the cards of one deck. The last two
-are open only to a logged-in user. The pages call the backend to register, to log in, to check who
+register page, a login page, a page of the decks, a page of the cards of one deck and a review
+page. The last three are open only to a logged-in user. The pages call the backend to register, to log in, to check who
 the user is, to read the decks and the cards of a deck, to create a deck, to change a deck, to
-delete it, and to create, change and delete a card.
+delete it, to create, change and delete a card, and to review the due cards of a deck.
 
 ## How the application starts
 
@@ -34,8 +34,8 @@ folder that holds all the API calls.
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
 `features/` holds `auth/` (the register page and the login page), `decks/` (the list of the
-decks) and `cards/` (the cards of one deck); the other features are added together with their
-first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
+decks), `cards/` (the cards of one deck) and `reviews/` (the review of the due cards); the other
+features are added together with their first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
 pages](#pages-of-a-list) and the helpers for tests.
 
 The import rules are the same as in the backend:
@@ -45,9 +45,10 @@ The import rules are the same as in the backend:
   agreed first; two features never import each other.
 - `app/` may import everything.
 
-Today two features import another one. `decks` imports `auth`: its hooks read the token with
+Today three features import another one. `decks` imports `auth`: its hooks read the token with
 `useAuth`. `cards` imports `auth` for the same reason, and `decks` for the title of the deck above
-its cards (`useDeck`). `auth` never imports `decks` or `cards`, and `decks` never imports `cards`:
+its cards (`useDeck`). `reviews` imports `auth`, `decks` and `cards`, and neither of them imports
+`reviews`: they link to the review page with an address. `auth` never imports `decks` or `cards`, and `decks` never imports `cards`:
 the title of a deck links to its cards with an address, not with an import. This is the same
 direction as in the backend, where `cards` imports `decks`. No automatic check enforces these
 rules yet. They are conventions that a review must hold.
@@ -98,6 +99,7 @@ page is not loaded again.
 | `/register` | `RegisterPage` in `features/auth/` |
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
+| `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
 
 All pages are children of `AppLayout`. It draws the bar at the top (`AppNavbar`: the name of the
@@ -273,7 +275,7 @@ The title and the cards are two queries that start together. A 404 answer from e
 means that the user has no such deck (a foreign deck and an unknown deck give the same answer), and
 the page says so. Any other failure of the title leaves the cards on the screen under the title
 "Cards". The list shows both sides of a card, because a user who manages cards must see both; the
-review page, which comes later, shows the front first.
+[review page](#review) shows the front first.
 
 A card is created with the form above the list. After a success the form clears itself, puts the
 cursor back into the front field, and the page opens page 1, where the new card is first. One new
@@ -288,6 +290,31 @@ out of date, because no number of the decks changes. It does not change the revi
 delete marks the decks too. A 404 answer to a delete counts as a success, and a 404 answer to a
 change shows the message and reads the list again. If the deleted card was the only one on the last
 page, the rule for a page after the last one opens the new last page.
+
+## Review
+
+The folder `src/features/reviews/` holds the review page, `/decks/:deckId/review`. The button
+Review of a deck with due cards and the button "Review due cards" of the page of the cards lead to
+it.
+
+| File | Holds |
+|:-----|:------|
+| `types.ts` | `Grade`: `again`, `hard`, `good` or `easy`. |
+| `api.ts` | `fetchDueCards`, which reads `GET /decks/{deck_id}/cards/due`, and `reviewCard`, which sends the grade to `POST /cards/{card_id}/reviews`. |
+| `useDueCards.ts` | The query of the due cards. The list is not kept after the page is left. |
+| `useReviewCard.ts` | The mutation of a grade. |
+| `ReviewCard.tsx` | The front, the button "Show answer", then the back and the four grades. |
+| `ReviewPage.tsx` | The first due card, and the messages for loading, errors, no due card and a deck that was not found. |
+
+The frontend computes no due date and keeps no queue. It sends the grade, the scheduler of the
+backend moves the card, and the due cards are read again, so the next card comes to the front. This
+costs one request for each card and keeps the algorithm in one place. Whether the answer is shown
+is state of the screen only; every card has its own component, so the next one starts hidden.
+
+A grade must not be sent twice. The buttons are off until the due cards are read again. When that
+read fails, the page shows the error instead of the old list, which may still start with the
+graded card. A review also changes the cards of the deck and the number of due cards of the deck,
+so `useReviewCard` marks both as out of date.
 
 ## Styling
 
