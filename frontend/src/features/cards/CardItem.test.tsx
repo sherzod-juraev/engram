@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 import { CardItem } from './CardItem';
 import type { Card } from './types';
@@ -18,7 +19,7 @@ const card: Card = {
 
 describe('CardItem', () => {
   it('shows both sides, each with its label', () => {
-    render(<CardItem card={card} />);
+    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />);
 
     expect(screen.getByText('Front')).toBeInTheDocument();
     expect(screen.getByText('mitochondria')).toBeInTheDocument();
@@ -27,8 +28,23 @@ describe('CardItem', () => {
   });
 
   it('keeps the line breaks of a side', () => {
-    const { container } = render(<CardItem card={{ ...card, back: 'one\ntwo' }} />);
+    const { container } = render(
+      <CardItem card={{ ...card, back: 'one\ntwo' }} onEdit={vi.fn()} onDelete={vi.fn()} />,
+    );
 
     expect(container.querySelector('.card-body')).toHaveStyle({ whiteSpace: 'pre-line' });
+  });
+
+  it('reports a click on Edit and on Delete', async () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    render(<CardItem card={card} onEdit={onEdit} onDelete={onDelete} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit mitochondria' }));
+    await user.click(screen.getByRole('button', { name: 'Delete mitochondria' }));
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 });

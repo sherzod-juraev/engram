@@ -4,6 +4,9 @@ export interface CardCreate {
   back: string;
 }
 
+/** The body of PATCH /cards/{card_id}. */
+export type CardUpdate = CardCreate;
+
 /** One card, as GET /decks/{deck_id}/cards gives it. */
 export interface Card {
   id: string;

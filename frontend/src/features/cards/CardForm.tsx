@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, Form } from 'react-bootstrap';
 
+import { CardFields } from './CardFields';
 import { describeCardError } from './formErrors';
 import { useCreateCard } from './useCreateCard';
 
@@ -41,40 +42,16 @@ export function CardForm({ deckId, onCreated }: { deckId: string; onCreated: () 
       <h2 className="h5">New card</h2>
       {messages.general !== undefined && <Alert variant="danger">{messages.general}</Alert>}
 
-      <Form.Group className="mb-3" controlId="card-front">
-        <Form.Label>Front</Form.Label>
-        <Form.Control
-          ref={frontInput}
-          as="textarea"
-          rows={2}
-          required
-          maxLength={2000}
-          readOnly={mutation.isPending}
-          value={front}
-          onChange={(event) => {
-            setFront(event.target.value);
-          }}
-          isInvalid={messages.front !== undefined}
-        />
-        <Form.Control.Feedback type="invalid">{messages.front}</Form.Control.Feedback>
-      </Form.Group>
-
-      <Form.Group className="mb-3" controlId="card-back">
-        <Form.Label>Back</Form.Label>
-        <Form.Control
-          as="textarea"
-          rows={3}
-          required
-          maxLength={2000}
-          readOnly={mutation.isPending}
-          value={back}
-          onChange={(event) => {
-            setBack(event.target.value);
-          }}
-          isInvalid={messages.back !== undefined}
-        />
-        <Form.Control.Feedback type="invalid">{messages.back}</Form.Control.Feedback>
-      </Form.Group>
+      <CardFields
+        idPrefix="card"
+        front={front}
+        back={back}
+        messages={messages}
+        onFrontChange={setFront}
+        onBackChange={setBack}
+        readOnly={mutation.isPending}
+        frontRef={frontInput}
+      />
 
       <Button type="submit" disabled={mutation.isPending}>
         {mutation.isPending ? 'Creating...' : 'Create card'}
