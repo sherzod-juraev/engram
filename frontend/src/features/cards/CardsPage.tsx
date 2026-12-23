@@ -1,8 +1,10 @@
+import { Play, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, Button, Spinner } from 'react-bootstrap';
 import { Link, Navigate, useParams } from 'react-router';
 
 import { ApiError } from '../../shared/api/errors';
+import { Breadcrumbs } from '../../shared/components/Breadcrumbs';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
@@ -47,27 +49,27 @@ export function CardsPage() {
     setDialog(null);
   }
 
-  const backLink = (
-    <p>
-      <Link to="/decks">&larr; Decks</Link>
-    </p>
-  );
-
   // A foreign deck and an unknown deck give the same 404, and so does the list of its cards.
   if (isNotFound(deck.error) || isNotFound(cards.error)) {
     return (
       <>
-        {backLink}
+        <Breadcrumbs items={[{ label: 'Decks', to: '/decks' }, { label: 'Deck not found' }]} />
         <h1 className="mb-4">Deck not found</h1>
         <p>The deck was not found. It may have been deleted.</p>
       </>
     );
   }
 
+  const breadcrumbs = (
+    <Breadcrumbs
+      items={[{ label: 'Decks', to: '/decks' }, { label: deck.data?.title ?? 'Cards' }]}
+    />
+  );
+
   if (deck.isPending || cards.isPending) {
     return (
       <>
-        {backLink}
+        {breadcrumbs}
         <Spinner animation="border" role="status">
           <span className="visually-hidden">Loading cards...</span>
         </Spinner>
@@ -78,7 +80,7 @@ export function CardsPage() {
   if (cards.data === undefined) {
     return (
       <>
-        {backLink}
+        {breadcrumbs}
         <h1 className="mb-4">{deck.data?.title ?? 'Cards'}</h1>
         <Alert variant="danger">
           <p>We could not load the cards: {cards.error?.message ?? 'unknown error'}.</p>
@@ -110,12 +112,19 @@ export function CardsPage() {
 
   return (
     <>
-      {backLink}
+      {breadcrumbs}
       <h1 className="mb-3">{deck.data?.title ?? 'Cards'}</h1>
       <div className="d-flex flex-wrap gap-2 mb-4">
-        <Button onClick={openCreateDialog}>New card</Button>
+        <Button className="d-inline-flex align-items-center gap-1" onClick={openCreateDialog}>
+          <Plus size={16} aria-hidden="true" />
+          New card
+        </Button>
         {data.total > 0 && (
-          <Link to={`/decks/${deckId}/review`} className="btn btn-outline-primary">
+          <Link
+            to={`/decks/${deckId}/review`}
+            className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
+          >
+            <Play size={16} aria-hidden="true" />
             Review due cards
           </Link>
         )}
@@ -128,7 +137,7 @@ export function CardsPage() {
           </Button>
         </EmptyState>
       ) : (
-        <ul className="list-unstyled d-grid gap-3">
+        <ul className="list-unstyled d-grid gap-3" aria-label="Cards of the deck">
           {data.items.map((card) => (
             <li key={card.id}>
               <CardItem

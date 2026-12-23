@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
 import { Navigate } from 'react-router';
@@ -82,7 +83,10 @@ export function DecksPage() {
     <>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h1 className="mb-0">Decks</h1>
-        <Button onClick={openCreateDialog}>New deck</Button>
+        <Button className="d-inline-flex align-items-center gap-1" onClick={openCreateDialog}>
+          <Plus size={16} aria-hidden="true" />
+          New deck
+        </Button>
       </div>
       {data.items.length === 0 ? (
         <EmptyState title="You have no decks yet.">

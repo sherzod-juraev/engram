@@ -1,3 +1,4 @@
+import { LogOut } from 'lucide-react';
 import { Button, Container, Navbar } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router';
 
@@ -33,7 +34,13 @@ export function AppNavbar() {
           )}
           <ThemeMenu />
           {token !== null && (
-            <Button variant="outline-secondary" size="sm" onClick={handleLogout}>
+            <Button
+              variant="outline-secondary"
+              size="sm"
+              className="d-inline-flex align-items-center gap-1"
+              onClick={handleLogout}
+            >
+              <LogOut size={16} aria-hidden="true" />
               Log out
             </Button>
           )}

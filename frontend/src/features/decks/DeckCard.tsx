@@ -1,6 +1,8 @@
+import { Pencil, Play, Trash2 } from 'lucide-react';
 import { Badge, Button, Card } from 'react-bootstrap';
 import { Link } from 'react-router';
 
+import styles from './DeckCard.module.css';
 import type { DeckSummary } from './types';
 
 interface DeckCardProps {
@@ -19,7 +21,7 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
     <Card className="h-100">
       <Card.Body>
         <Card.Title as="h2" className="h5">
-          <Link to={`/decks/${deck.id}`} className="text-reset">
+          <Link to={`/decks/${deck.id}`} className={`text-reset ${styles.title ?? ''}`}>
             {deck.title}
           </Link>
         </Card.Title>
@@ -32,9 +34,10 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
           {deck.due_count > 0 && (
             <Link
               to={`/decks/${deck.id}/review`}
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
               aria-label={`Review ${deck.title}`}
             >
+              <Play size={16} aria-hidden="true" />
               Review
             </Link>
           )}
@@ -42,17 +45,19 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
             variant="outline-secondary"
             size="sm"
             aria-label={`Edit ${deck.title}`}
+            title="Edit"
             onClick={onEdit}
           >
-            Edit
+            <Pencil size={16} aria-hidden="true" />
           </Button>
           <Button
             variant="outline-danger"
             size="sm"
             aria-label={`Delete ${deck.title}`}
+            title="Delete"
             onClick={onDelete}
           >
-            Delete
+            <Trash2 size={16} aria-hidden="true" />
           </Button>
         </div>
       </Card.Body>

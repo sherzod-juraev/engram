@@ -37,7 +37,8 @@ folder that holds all the API calls.
 decks), `cards/` (the cards of one deck) and `reviews/` (the review of the due cards); the other
 features are added together with their first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
 pages](#pages-of-a-list), the [theme](#styling), the block of an empty list
-(`components/EmptyState.tsx`) and the helpers for tests.
+(`components/EmptyState.tsx`), the
+breadcrumbs and the helpers for tests.
 
 The import rules are the same as in the backend:
 
@@ -273,7 +274,7 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 | `EditCardModal.tsx` | The dialog that changes the front and the back. |
 | `DeleteCardModal.tsx` | The dialog that asks for a confirmation before a delete. |
 | `formErrors.ts` | `describeCardError` decides where a failed answer is shown: a 422 answer under the field that it names, everything else in an alert above the fields. |
-| `CardsPage.tsx` | The link back to the decks, the title, the buttons New card and Review due cards, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
+| `CardsPage.tsx` | The breadcrumbs, the title, the buttons New card and Review due cards, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
 
 The title and the cards are two queries that start together. A 404 answer from either of them
 means that the user has no such deck (a foreign deck and an unknown deck give the same answer), and
@@ -355,7 +356,19 @@ render.
 
 A part that Bootstrap cannot express is styled with a CSS Module: a file named `*.module.css` that
 sits next to its component. Vite gives the classes of such a file unique names, so they cannot
-clash with other classes. No CSS Module exists yet.
+clash with other classes. The only one is `DeckCard.module.css`: the title of a deck is underlined
+only on hover and on keyboard focus.
+
+### Icons and breadcrumbs
+
+The icons come from [lucide-react](https://lucide.dev/). Each icon is imported by its name, so the
+build holds only the used ones. The main actions show an icon with a text. The Edit and Delete
+buttons of a list and the theme menu show only an icon, and each has an `aria-label` for screen
+readers and a `title` as a tooltip. An icon itself is `aria-hidden`. The buttons of a dialog show
+only text, because a confirmation must be clear.
+
+The cards page and the review page show breadcrumbs (`shared/components/Breadcrumbs.tsx`), which
+name the current page and link to the pages above it.
 
 ## TypeScript and files
 
@@ -396,5 +409,5 @@ method or by the body.
 ## Dependencies
 
 The packages of the application are `react`, `react-dom`, `react-router`,
-`@tanstack/react-query`, `bootstrap` and `react-bootstrap`. All other packages are tools for
+`@tanstack/react-query`, `bootstrap`, `react-bootstrap` and `lucide-react`. All other packages are tools for
 building, checking and testing, and they never reach the browser.

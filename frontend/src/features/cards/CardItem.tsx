@@ -1,3 +1,4 @@
+import { Pencil, Trash2 } from 'lucide-react';
 import { Button, Card as BootstrapCard } from 'react-bootstrap';
 
 import type { Card } from './types';
@@ -33,17 +34,19 @@ export function CardItem({ card, onEdit, onDelete }: CardItemProps) {
             variant="outline-secondary"
             size="sm"
             aria-label={`Edit ${name}`}
+            title="Edit"
             onClick={onEdit}
           >
-            Edit
+            <Pencil size={16} aria-hidden="true" />
           </Button>
           <Button
             variant="outline-danger"
             size="sm"
             aria-label={`Delete ${name}`}
+            title="Delete"
             onClick={onDelete}
           >
-            Delete
+            <Trash2 size={16} aria-hidden="true" />
           </Button>
         </div>
       </BootstrapCard.Body>
