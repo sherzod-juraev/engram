@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -15,17 +15,36 @@ const routes = [
   { path: '/decks', element: <h1>Decks stub</h1> },
 ];
 
+function documents(version: string) {
+  const document = (title: string) => ({
+    title,
+    sections: [{ heading: `${title} heading`, paragraphs: [`${title} text.`] }],
+  });
+  return { version, terms: document('Terms of Service'), privacy: document('Privacy Policy') };
+}
+
 describe('RegisterPage', () => {
   const fetchMock = mockApi();
+  const box = () => screen.getByRole('checkbox', { name: /I accept/ });
+
+  /** Answer GET /legal with the documents, and the other paths as given. */
+  function answer(others: Parameters<typeof respondByPath>[1] = {}) {
+    respondByPath(fetchMock, { '/legal': [200, documents('2026-01-01')], ...others });
+  }
 
   async function fillAndSubmit(email: string, password: string) {
     const user = userEvent.setup();
+    await waitFor(() => {
+      expect(box()).toBeEnabled();
+    });
+    await user.click(box());
     await user.type(screen.getByLabelText('Email'), email);
     await user.type(screen.getByLabelText('Password'), password);
     await user.click(screen.getByRole('button', { name: 'Register' }));
   }
 
   it('shows the fields and the button', () => {
+    answer();
     renderWithProviders(routes, '/register', AuthProvider);
 
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
@@ -34,7 +53,7 @@ describe('RegisterPage', () => {
   });
 
   it('creates the account, logs in with it and opens the decks', async () => {
-    respondByPath(fetchMock, {
+    answer({
       '/auth/register': [201, { id: '1', email: 'a@b.com' }],
       '/auth/login': [200, { access_token: 'tok', token_type: 'bearer' }],
     });
@@ -45,13 +64,15 @@ describe('RegisterPage', () => {
     expect(await screen.findByRole('heading', { name: 'Decks stub' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/decks');
     expect(readToken()).toBe('tok');
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test/auth/register');
-    expect(init?.body).toBe('{"email":"a@b.com","password":"secret123"}');
+    const [, init] =
+      fetchMock.mock.calls.find(([url]) => url === 'http://api.test/auth/register') ?? [];
+    expect(init?.body).toBe(
+      '{"email":"a@b.com","password":"secret123","terms_version":"2026-01-01"}',
+    );
   });
 
   it('shows the login page with a message when the log in fails after registration', async () => {
-    respondByPath(fetchMock, {
+    answer({
       '/auth/register': [201, { id: '1', email: 'a@b.com' }],
       '/auth/login': [500, {}],
     });
@@ -67,23 +88,99 @@ describe('RegisterPage', () => {
   });
 
   it('states the minimum length of the password before the form is sent', () => {
+    answer();
     renderWithProviders(routes, '/register', AuthProvider);
 
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('At least 8 characters.');
   });
 
+  it('sends nothing while the terms are not accepted', async () => {
+    answer();
+    renderWithProviders(routes, '/register', AuthProvider);
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(box()).toBeEnabled();
+    });
+    expect(box()).not.toBeChecked();
+
+    await user.type(screen.getByLabelText('Email'), 'a@b.com');
+    await user.type(screen.getByLabelText('Password'), 'secret123');
+    await user.click(screen.getByRole('button', { name: 'Register' }));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a document over the page and keeps the typed email', async () => {
+    answer();
+    const { router } = renderWithProviders(routes, '/register', AuthProvider);
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(box()).toBeEnabled();
+    });
+    await user.type(screen.getByLabelText('Email'), 'a@b.com');
+
+    await user.click(screen.getByRole('link', { name: 'Privacy Policy' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Privacy Policy' });
+    expect(within(dialog).getByText('Privacy Policy text.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/register');
+
+    await user.click(within(dialog).getByText('Close', { selector: '.btn-secondary' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Email')).toHaveValue('a@b.com');
+    expect(box()).not.toBeChecked();
+  });
+
+  it('empties the box and loads the documents again when the terms are outdated', async () => {
+    let version = '2026-01-01';
+    answer({
+      '/legal': () => [200, documents(version)],
+      '/auth/register': () => {
+        version = '2026-02-02';
+        return [
+          422,
+          { detail: [{ loc: ['body', 'terms_version'], msg: 'The terms have changed.' }] },
+        ];
+      },
+    });
+    renderWithProviders(routes, '/register', AuthProvider);
+
+    await fillAndSubmit('a@b.com', 'secret123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The terms have changed.');
+    await waitFor(() => {
+      expect(box()).not.toBeChecked();
+    });
+  });
+
+  it('says that an account cannot be created when the terms do not load', async () => {
+    answer({ '/legal': [400, {}] });
+
+    renderWithProviders(routes, '/register', AuthProvider);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not load the terms');
+  });
+
   it('disables the button while the request runs', async () => {
-    fetchMock.mockReturnValue(new Promise(() => undefined));
+    // The documents arrive, and the registration never answers.
+    fetchMock.mockImplementation((url) =>
+      url === 'http://api.test/legal'
+        ? Promise.resolve(jsonResponse(200, documents('2026-01-01')))
+        : new Promise(() => undefined),
+    );
     renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
 
     expect(await screen.findByRole('button', { name: 'Please wait...' })).toBeDisabled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('shows a 409 answer under the email field', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(409, { detail: 'The email is already registered' }));
+    answer({ '/auth/register': [409, { detail: 'The email is already registered' }] });
     renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
@@ -94,13 +191,16 @@ describe('RegisterPage', () => {
   });
 
   it('shows a 422 answer under the password field', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse(422, {
-        detail: [
-          { type: 'string_too_long', loc: ['body', 'password'], msg: 'Password is too long' },
-        ],
-      }),
-    );
+    answer({
+      '/auth/register': [
+        422,
+        {
+          detail: [
+            { type: 'string_too_long', loc: ['body', 'password'], msg: 'Password is too long' },
+          ],
+        },
+      ],
+    });
     renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
@@ -111,7 +211,11 @@ describe('RegisterPage', () => {
   });
 
   it('shows an alert when the server cannot be reached', async () => {
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    answer({
+      '/auth/register': () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
     renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');

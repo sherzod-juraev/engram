@@ -1,5 +1,6 @@
 import { Alert, Button, Spinner } from 'react-bootstrap';
 
+import { LegalContent } from './LegalContent';
 import type { LegalKind } from './types';
 import { useLegalDocuments } from './useLegalDocuments';
 
@@ -44,23 +45,13 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
     );
   }
 
-  const { title, sections } = data[kind];
+  const document = data[kind];
 
   return (
     // A narrow column, because long lines are hard to read.
     <article className="col-lg-9 col-xl-8">
-      <h1 className="mb-2">{title}</h1>
-      <p className="text-body-secondary">
-        Version <time dateTime={data.version}>{data.version}</time>
-      </p>
-      {sections.map((section) => (
-        <section key={section.heading} className="mt-4">
-          <h2 className="h5">{section.heading}</h2>
-          {section.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </section>
-      ))}
+      <h1 className="mb-2">{document.title}</h1>
+      <LegalContent document={document} version={data.version} />
     </article>
   );
 }

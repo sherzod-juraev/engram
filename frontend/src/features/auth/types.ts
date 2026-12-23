@@ -4,6 +4,11 @@ export interface Credentials {
   password: string;
 }
 
+/** What registration sends: the credentials and the version of the terms that the user accepted. */
+export interface Registration extends Credentials {
+  terms_version: string;
+}
+
 /** The answer of POST /auth/register and GET /users/me. */
 export interface UserRead {
   id: string;
