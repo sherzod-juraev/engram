@@ -10,6 +10,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +22,7 @@ from engram.features.users.models import User
 from engram.features.users.schemas import TokenRead, UserCreate, UserRead
 from engram.features.users.service import (
     EmailAlreadyRegisteredError,
+    OutdatedTermsError,
     authenticate,
     create_user,
     get_user,
@@ -38,7 +40,7 @@ async def register(data: UserCreate, session: _SessionDep) -> User:
     Parameters
     ----------
     data : UserCreate
-        The email and the password of the new user.
+        The email, the password and the accepted version of the legal documents.
     session : AsyncSession
         The database session of the request.
 
@@ -51,9 +53,22 @@ async def register(data: UserCreate, session: _SessionDep) -> User:
     ------
     HTTPException
         With status 409 if the email is already registered.
+    RequestValidationError
+        Answered with status 422 if ``terms_version`` is not the current version. The body has
+        the shape of every validation error, so the client finds the field in ``loc``.
     """
     try:
-        return await create_user(session, data.email, data.password)
+        return await create_user(session, data.email, data.password, data.terms_version)
+    except OutdatedTermsError as error:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "outdated_terms",
+                    "loc": ("body", "terms_version"),
+                    "msg": "The terms have changed. Read them and accept them again.",
+                }
+            ]
+        ) from error
     except EmailAlreadyRegisteredError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="The email is already registered"

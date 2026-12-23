@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import pytest
 from fastapi import status
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from engram.core.config import get_auth_settings
 from engram.core.security import decode_access_token
+from engram.features.legal.service import current_version
 from engram.features.users.models import User
 from tests.helpers import PASSWORD, new_email
 
@@ -16,7 +17,8 @@ pytestmark = pytest.mark.anyio
 
 async def register(client, email: str, password: str = PASSWORD):
     """Send a registration request."""
-    return await client.post("/auth/register", json={"email": email, "password": password})
+    body = {"email": email, "password": password, "terms_version": current_version()}
+    return await client.post("/auth/register", json=body)
 
 
 async def login(client, email: str, password: str = PASSWORD):
@@ -34,6 +36,37 @@ async def test_register_creates_a_user_without_the_hash(client) -> None:
     assert set(response.json()) == {"id", "email"}
     assert response.json()["email"] == email
     assert "argon2" not in response.text
+
+
+async def test_register_records_the_accepted_version_and_the_time(client, session) -> None:
+    """The row holds the version of the request and a time of acceptance."""
+    email = new_email()
+
+    await register(client, email)
+
+    user = await session.scalar(select(User).where(User.email == email))
+    assert user.terms_version == current_version()
+    assert user.terms_accepted_at is not None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{}, {"terms_version": "2000-01-01"}],
+    ids=["missing", "outdated"],
+)
+async def test_register_refuses_a_request_without_the_current_terms(
+    client, session, change: dict[str, str]
+) -> None:
+    """The answer is 422, names the field and stores no user."""
+    email = new_email()
+
+    response = await client.post(
+        "/auth/register", json={"email": email, "password": PASSWORD, **change}
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert response.json()["detail"][0]["loc"] == ["body", "terms_version"]
+    assert await session.scalar(select(User).where(User.email == email)) is None
 
 
 async def test_register_refuses_a_duplicate_email_in_any_case(client) -> None:
@@ -64,7 +97,12 @@ async def test_register_refuses_invalid_input(client, email: str, password: str)
 
 async def test_register_refuses_an_unknown_field(client) -> None:
     """The answer is 422, so a field such as ``is_admin`` is not ignored in silence."""
-    body = {"email": new_email(), "password": PASSWORD, "is_admin": True}
+    body = {
+        "email": new_email(),
+        "password": PASSWORD,
+        "terms_version": current_version(),
+        "is_admin": True,
+    }
 
     response = await client.post("/auth/register", json=body)
 

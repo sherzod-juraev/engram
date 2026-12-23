@@ -32,6 +32,9 @@ export function describeError(error: Error | null): FormMessages {
         messages.email ??= message;
       } else if (field === 'password') {
         messages.password ??= message;
+      } else if (field === 'terms_version') {
+        // The checkbox has no place for a message, so it goes above the form.
+        messages.general ??= message;
       }
     }
     // A field that the form does not know would otherwise leave the user without any message.

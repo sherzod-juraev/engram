@@ -90,8 +90,10 @@ frontend/
 │   │   │   └── HomePage.tsx        # The landing page
 │   │   ├── legal/              # The Terms of Service and the Privacy Policy
 │   │   │   ├── api.ts          # The call of GET /legal
+│   │   │   ├── LegalContent.tsx # The version date and the sections of a document
 │   │   │   ├── LegalPage.test.tsx # Tests of the legal pages
 │   │   │   ├── LegalPage.tsx   # One document with its version date
+│   │   │   ├── TermsConsent.tsx # The checkbox of the register page and its dialog
 │   │   │   ├── types.ts        # The types of the documents
 │   │   │   └── useLegalDocuments.ts # The query that loads both documents
 │   │   └── reviews/            # The review of the due cards

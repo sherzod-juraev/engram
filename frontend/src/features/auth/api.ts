@@ -1,9 +1,9 @@
 import { apiRequest } from '../../shared/api/client';
-import type { Credentials, TokenRead, UserRead } from './types';
+import type { Credentials, Registration, TokenRead, UserRead } from './types';
 
 /** Create an account. The answer holds no token, so a log in follows. */
-export function register({ email, password }: Credentials): Promise<UserRead> {
-  return apiRequest<UserRead>('/auth/register', { json: { email, password } });
+export function register(registration: Registration): Promise<UserRead> {
+  return apiRequest<UserRead>('/auth/register', { json: registration });
 }
 
 /**

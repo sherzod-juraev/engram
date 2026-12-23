@@ -22,12 +22,16 @@ class UserCreate(BaseModel):
     password : str
         The password in plain text, from 8 to 128 characters. The upper limit keeps the size of
         a request small. It is not a rule for good passwords.
+    terms_version : str
+        The version of the legal documents that the user was shown and accepted, as
+        ``GET /legal`` gave it.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    terms_version: str = Field(max_length=10)
 
 
 class UserRead(BaseModel):

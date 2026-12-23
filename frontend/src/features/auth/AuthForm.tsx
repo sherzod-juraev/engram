@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Lock, LogIn, Mail, UserPlus } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Alert, Button, Form, InputGroup, Spinner } from 'react-bootstrap';
 
 import type { FormMessages } from './formErrors';
@@ -11,6 +11,8 @@ interface AuthFormProps {
   isPending: boolean;
   messages: FormMessages;
   onSubmit: (email: string, password: string) => void;
+  /** Further fields of one of the pages, shown above the button. */
+  children?: ReactNode;
 }
 
 /**
@@ -19,7 +21,7 @@ interface AuthFormProps {
  * Both inputs are controlled: the text that the user sees comes from state, and every key press
  * changes the state. The page that uses the form sends the request.
  */
-export function AuthForm({ mode, isPending, messages, onSubmit }: AuthFormProps) {
+export function AuthForm({ mode, isPending, messages, onSubmit, children }: AuthFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -93,6 +95,8 @@ export function AuthForm({ mode, isPending, messages, onSubmit }: AuthFormProps)
         </InputGroup>
         {isRegister && <Form.Text id="password-hint">At least 8 characters.</Form.Text>}
       </Form.Group>
+
+      {children}
 
       <Button
         type="submit"
