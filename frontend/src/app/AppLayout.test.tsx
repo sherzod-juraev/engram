@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { readToken, saveToken } from '../features/auth/tokenStorage';
@@ -28,6 +28,19 @@ describe('AppLayout', () => {
     expect(screen.getByRole('heading', { name: 'A page' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('starts a new page at the top', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    const { router } = renderWithProviders(routes, '/page', AuthProvider);
+    scrollTo.mockClear();
+
+    await router.navigate('/page?page=2');
+
+    await vi.waitFor(() => {
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+    scrollTo.mockRestore();
   });
 
   it('shows the email and the logout button of a logged-in user', async () => {

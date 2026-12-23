@@ -1,5 +1,5 @@
 import { Container } from 'react-bootstrap';
-import { Outlet } from 'react-router';
+import { Outlet, ScrollRestoration } from 'react-router';
 
 import { AppNavbar } from './AppNavbar';
 
@@ -11,6 +11,8 @@ export function AppLayout() {
       <Container as="main" className="py-4">
         <Outlet />
       </Container>
+      {/* A new page starts at the top; Back returns to the old position. */}
+      <ScrollRestoration />
     </>
   );
 }
