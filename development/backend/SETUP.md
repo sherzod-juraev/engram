@@ -45,7 +45,7 @@ backend/
 │   │   │   └── service.py      # DeckSummary and list_deck_summaries
 │   │   ├── users/              # Registration, login and the current user
 │   │   │   ├── models.py       # The model User
-│   │   │   ├── router.py       # POST /auth/register, POST /auth/login and GET /users/me
+│   │   │   ├── router.py       # The endpoints of /auth and /users/me
 │   │   │   ├── schemas.py      # UserCreate, UserRead and TokenRead
 │   │   │   └── service.py      # create_user, authenticate and get_user
 │   │   ├── api.py              # api_router: includes the router of every feature

@@ -19,18 +19,28 @@ from engram.core.database import get_session
 from engram.core.dependencies import get_current_user_id
 from engram.core.security import create_access_token
 from engram.features.users.models import User
-from engram.features.users.schemas import TokenRead, UserCreate, UserRead
+from engram.features.users.schemas import TokenRead, UserCreate, UserRead, UserUpdate
 from engram.features.users.service import (
     EmailAlreadyRegisteredError,
     OutdatedTermsError,
     authenticate,
     create_user,
     get_user,
+    update_names,
 )
 
 router = APIRouter(tags=["users"])
 
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+
+def _user_is_gone() -> HTTPException:
+    """Build the answer for a valid token whose user was deleted."""
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="The user no longer exists",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=UserRead)
@@ -138,9 +148,39 @@ async def read_me(
     """
     user = await get_user(session, user_id)
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="The user no longer exists",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise _user_is_gone()
+    return user
+
+
+@router.patch("/users/me", response_model=UserRead)
+async def change_me(
+    data: UserUpdate,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    session: _SessionDep,
+) -> User:
+    """Change the names of the current user.
+
+    Parameters
+    ----------
+    data : UserUpdate
+        The names to change. A field that the client did not send stays as it is.
+    user_id : UUID
+        The id from the token, supplied by ``get_current_user_id``.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    User
+        The changed user, shown as ``UserRead``.
+
+    Raises
+    ------
+    HTTPException
+        With status 401 if the token is valid but its user was deleted after the token was
+        issued.
+    """
+    user = await update_names(session, user_id, data.model_dump(exclude_unset=True))
+    if user is None:
+        raise _user_is_gone()
     return user

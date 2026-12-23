@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-23",
+  "version": "2026-12-24",
   "terms": {
     "title": "Terms of Service",
     "sections": [
@@ -59,7 +59,7 @@
       {
         "heading": "What engram stores",
         "paragraphs": [
-          "For your account: your email address, a hash of your password, the time of registration, and the version of these documents that you accepted with the time of acceptance. The password itself is not stored.",
+          "For your account: your email address, your first and last name if you give them, a hash of your password, the time of registration, and the version of these documents that you accepted with the time of acceptance. The password itself is not stored.",
           "For the appearance: the theme, the accent color and the choice about animations, if you change them.",
           "For your study: your decks and cards, the schedule of each card and the history of your reviews, with the grade and the time of each review.",
           "The server keeps technical logs of requests, which can contain your IP address, the address that was requested and the time."
