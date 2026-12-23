@@ -290,7 +290,7 @@ To add a feature:
 
 ### Users
 
-The feature `users` registers a user, logs a user in and shows the current user. The table `users`
+The feature `users` registers a user, logs a user in, shows the current user and changes the names. The table `users`
 has these columns:
 
 | Column | Type | Rule |
@@ -301,14 +301,17 @@ has these columns:
 | `created_at` | `timestamptz` | The moment of registration; the database sets it |
 | `terms_version` | `varchar(10)` | The accepted version of the legal documents; empty for older accounts |
 | `terms_accepted_at` | `timestamptz` | When it was accepted; the check constraint `ck_users_terms_both_or_neither` fills both columns or neither |
+| `first_name` | `varchar(100)` | Optional; empty until the user gives it |
+| `last_name` | `varchar(100)` | Optional; empty until the user gives it |
 
 The endpoints are the contract between the backend and the frontend:
 
 | Method and path | Authentication | Request | Success | Errors |
 |:----------------|:---------------|:--------|:--------|:-------|
-| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email` | 409: the email is registered; 422: invalid input, or `terms_version` is not current |
+| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email`, `first_name`, `last_name` | 409: the email is registered; 422: invalid input, or `terms_version` is not current |
 | `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong |
-| `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email` | 401: no token, an invalid token, or a deleted user |
+| `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email`, `first_name`, `last_name` | 401: no token, an invalid token, or a deleted user |
+| `PATCH /users/me` | `Authorization: Bearer <token>` | JSON: `first_name`, `last_name` (both optional, at most 100 characters) | 200: as above | 401: as above; 422: invalid input |
 
 The decisions behind them:
 
@@ -327,6 +330,10 @@ The decisions behind them:
   401, so the answer does not tell which of the two is wrong.
 - **The login is an OAuth2 form.** The field `username` holds the email, as the standard names it,
   so the Authorize button of the interactive documentation works.
+- **Names change separately from the email and the password.** Only the fields that the client
+  sends change, and `null` or an empty text removes a name. The names have no rule about letters,
+  because apostrophes, spaces and every alphabet are normal in names. The email and the password
+  are refused by this endpoint, because changing them needs the current password.
 - **One access token.** The token lives for `access_token_expire_minutes`. There is no refresh
   token and no revocation in this version, so a token stays valid until it expires. The endpoint
   `/users/me` still checks that the user exists.
@@ -662,7 +669,8 @@ index to cards`, replaces that index by one over `deck_id` and `due`, for the qu
 cards. The fifth, `create reviews table`, creates the table `reviews` and its index, and it needs
 `cards`. The sixth, `add accepted terms to users`, adds the accepted version of the legal
 documents and its time to `users`. The seventh, `create user settings table`, creates the
-table `user_settings`, which needs `users`.
+table `user_settings`, which needs `users`. The eighth, `add names to users`, adds the
+optional first and last name to `users`.
 
 ## Scheduler
 

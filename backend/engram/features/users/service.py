@@ -139,3 +139,33 @@ async def get_user(session: AsyncSession, user_id: UUID) -> User | None:
         The user, or ``None`` if no user has this id.
     """
     return await session.get(User, user_id)
+
+
+async def update_names(
+    session: AsyncSession, user_id: UUID, changes: dict[str, str | None]
+) -> User | None:
+    """Change the names of a user and commit.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the user is changed and committed.
+    user_id : UUID
+        The id of the user.
+    changes : dict[str, str | None]
+        The new values by field name, ``first_name`` or ``last_name``. A missing field stays as
+        it is and ``None`` removes the name. A dictionary keeps these two cases apart, which two
+        optional parameters could not.
+
+    Returns
+    -------
+    User | None
+        The changed user, or ``None`` if no user has this id.
+    """
+    user = await session.get(User, user_id)
+    if user is None:
+        return None
+    for field, value in changes.items():
+        setattr(user, field, value)
+    await session.commit()
+    return user

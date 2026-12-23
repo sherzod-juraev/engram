@@ -31,6 +31,10 @@ class User(Base):
     terms_version : str | None
         The version of the legal documents that the user accepted, written as ``YYYY-MM-DD``.
         ``None`` for an account that is older than the acceptance.
+    first_name : str | None
+        The first name, at most 100 characters. ``None`` if the user gave none.
+    last_name : str | None
+        The last name, at most 100 characters. ``None`` if the user gave none.
     terms_accepted_at : datetime | None
         The moment of the acceptance, with time zone. ``None`` exactly when ``terms_version`` is.
     """
@@ -52,3 +56,5 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     terms_version: Mapped[str | None] = mapped_column(String(10))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_name: Mapped[str | None] = mapped_column(String(100))
+    last_name: Mapped[str | None] = mapped_column(String(100))

@@ -27,13 +27,13 @@ async def login(client, email: str, password: str = PASSWORD):
 
 
 async def test_register_creates_a_user_without_the_hash(client) -> None:
-    """The answer is 201 and shows only the id and the email."""
+    """The answer is 201 and shows the id, the email and the empty names."""
     email = new_email()
 
     response = await register(client, email)
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert set(response.json()) == {"id", "email"}
+    assert set(response.json()) == {"id", "email", "first_name", "last_name"}
     assert response.json()["email"] == email
     assert "argon2" not in response.text
 
@@ -148,7 +148,7 @@ async def test_me_gives_the_current_user(client) -> None:
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["email"] == email
-    assert set(response.json()) == {"id", "email"}
+    assert set(response.json()) == {"id", "email", "first_name", "last_name"}
 
 
 @pytest.mark.parametrize(
@@ -173,3 +173,74 @@ async def test_me_refuses_the_token_of_a_deleted_user(client, session) -> None:
     response = await client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+async def sign_in(client) -> dict[str, str]:
+    """Register a new user and return the header that identifies it."""
+    email = new_email()
+    await register(client, email)
+    token = (await login(client, email)).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def change(client, headers: dict[str, str], body: dict[str, str | None]):
+    """Send a request that changes the current user."""
+    return await client.patch("/users/me", headers=headers, json=body)
+
+
+async def test_a_new_user_has_no_names(client) -> None:
+    """Registration does not ask for a name."""
+    headers = await sign_in(client)
+
+    body = (await client.get("/users/me", headers=headers)).json()
+
+    assert (body["first_name"], body["last_name"]) == (None, None)
+
+
+async def test_change_me_stores_the_trimmed_names(client) -> None:
+    """The names are stored without the outer whitespace, with apostrophes and any alphabet."""
+    headers = await sign_in(client)
+
+    response = await change(client, headers, {"first_name": "  O'g'iloy ", "last_name": "Юсупова"})
+
+    assert response.status_code == status.HTTP_200_OK
+    body = (await client.get("/users/me", headers=headers)).json()
+    assert (body["first_name"], body["last_name"]) == ("O'g'iloy", "Юсупова")
+
+
+@pytest.mark.parametrize("empty", [None, "", "   "])
+async def test_change_me_keeps_a_missing_name_and_removes_an_empty_one(client, empty) -> None:
+    """A field that is not sent stays, and an empty value removes the name."""
+    headers = await sign_in(client)
+    await change(client, headers, {"first_name": "Ada", "last_name": "Lovelace"})
+
+    body = (await change(client, headers, {"last_name": empty})).json()
+
+    assert (body["first_name"], body["last_name"]) == ("Ada", None)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"first_name": "a" * 101}, {"last_name": "a\x00b"}, {"email": "other@example.com"}],
+    ids=["too long", "null character", "unknown field"],
+)
+async def test_change_me_refuses_invalid_input(client, body: dict[str, str | None]) -> None:
+    """The answer is 422, and the email cannot be changed here."""
+    headers = await sign_in(client)
+
+    response = await change(client, headers, body)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+async def test_change_me_refuses_a_missing_token_and_a_deleted_user(client, session) -> None:
+    """The answer is 401 in both cases."""
+    missing = await change(client, {}, {"first_name": "Ada"})
+    headers = await sign_in(client)
+    user_id = (await client.get("/users/me", headers=headers)).json()["id"]
+    await session.execute(delete(User).where(User.id == user_id))
+
+    deleted = await change(client, headers, {"first_name": "Ada"})
+
+    assert missing.status_code == status.HTTP_401_UNAUTHORIZED
+    assert deleted.status_code == status.HTTP_401_UNAUTHORIZED
