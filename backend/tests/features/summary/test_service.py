@@ -12,7 +12,7 @@ from engram.core.pagination import PageParams
 from engram.features.cards.models import Card
 from engram.features.decks.models import Deck
 from engram.features.decks.service import list_decks
-from engram.features.summary.service import list_deck_summaries
+from engram.features.summary.service import DueTotals, count_due, list_deck_summaries
 from engram.features.users.models import User
 from tests.helpers import new_email
 
@@ -267,3 +267,57 @@ async def test_the_number_of_queries_does_not_depend_on_the_page_size(session, c
         event.remove(connection.sync_connection, "before_cursor_execute", record)
 
     assert queries_for_a_small_page == len(statements) == 2
+
+
+async def test_due_only_keeps_the_decks_with_a_due_card_and_all_their_cards(session) -> None:
+    """A deck without a due card is left out. ``card_count`` still counts the other cards."""
+    owner_id = await make_user(session)
+    english = await make_deck(session, owner_id, "English")
+    later = await make_deck(session, owner_id, "Later")
+    await make_deck(session, owner_id, "Empty")
+    await add_cards(session, english, NOW, NOW + timedelta(days=1))
+    await add_cards(session, later, NOW + timedelta(days=1))
+
+    items, total = await list_deck_summaries(session, owner_id, ALL, due_only=True, now=NOW)
+
+    assert [(s.title, s.card_count, s.due_count) for s in items] == [("English", 2, 1)]
+    assert total == 1
+
+
+async def test_due_only_filters_before_the_page_is_cut(session) -> None:
+    """A due deck that is old is on the first page, although newer decks have nothing due."""
+    owner_id = await make_user(session)
+    old = await make_deck(session, owner_id, "old", NOW - timedelta(days=2))
+    await make_deck(session, owner_id, "new", NOW)
+    await add_cards(session, old, NOW)
+
+    items, total = await list_deck_summaries(
+        session, owner_id, PageParams(page=1, page_size=1), due_only=True, now=NOW
+    )
+
+    assert [s.title for s in items] == ["old"]
+    assert total == 1
+
+
+async def test_counts_the_due_cards_over_the_decks_of_the_user_only(session) -> None:
+    """The boundary is included, and the cards of another user are not counted."""
+    alice = await make_user(session)
+    bob = await make_user(session)
+    first = await make_deck(session, alice, "one")
+    second = await make_deck(session, alice, "two")
+    later = await make_deck(session, alice, "later")
+    await add_cards(session, first, NOW, NOW - timedelta(days=1))
+    await add_cards(session, second, NOW)
+    await add_cards(session, later, NOW + timedelta(microseconds=1))
+    await add_cards(session, await make_deck(session, bob, "bob"), NOW)
+
+    assert await count_due(session, alice, now=NOW) == DueTotals(due_count=3, deck_count=2)
+
+
+async def test_a_user_without_due_cards_has_zeros(session) -> None:
+    """Nothing due is not an error."""
+    owner_id = await make_user(session)
+    await make_deck(session, owner_id, "Empty")
+
+    assert await count_due(session, owner_id, now=NOW) == DueTotals(due_count=0, deck_count=0)
+    assert await list_deck_summaries(session, owner_id, ALL, due_only=True, now=NOW) == ([], 0)

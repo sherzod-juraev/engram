@@ -1,4 +1,4 @@
-"""Count the cards of the decks of a user.
+"""Count the cards of the decks of a user, and the cards that are due.
 
 The functions work with an ``AsyncSession`` and know nothing about HTTP. They read from the tables
 of ``decks`` and ``cards`` and never write.
@@ -56,8 +56,67 @@ class DeckSummary:
     due_count: int
 
 
+@dataclass(frozen=True)
+class DueTotals:
+    """The numbers of the due cards of a user over all the decks.
+
+    Attributes
+    ----------
+    due_count : int
+        The number of cards that are due.
+    deck_count : int
+        The number of decks that have at least one due card.
+    """
+
+    due_count: int
+    deck_count: int
+
+
+async def count_due(
+    session: AsyncSession, owner_id: UUID, *, now: datetime | None = None
+) -> DueTotals:
+    """Count the due cards of a user and the decks that hold them.
+
+    One query gives both numbers. The cards are joined to their decks, because the owner is a
+    column of the deck. A card is due when its due date is not after ``now``.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the cards are counted.
+    owner_id : UUID
+        The id of the user who owns the decks.
+    now : datetime, optional
+        The moment that decides which cards are due, which must be timezone-aware. The default is
+        the current time.
+
+    Returns
+    -------
+    DueTotals
+        The number of due cards and the number of decks with a due card. Both are 0 if nothing is
+        due.
+    """
+    moment = now or datetime.now(UTC)
+    row = (
+        await session.execute(
+            select(
+                func.count(Card.id).label("due_count"),
+                func.count(Card.deck_id.distinct()).label("deck_count"),
+            )
+            .join(Deck, Card.deck_id == Deck.id)
+            .where(Deck.owner_id == owner_id, Card.due <= moment)
+        )
+    ).one()
+    return DueTotals(due_count=row.due_count, deck_count=row.deck_count)
+
+
 async def list_deck_summaries(
-    session: AsyncSession, owner_id: UUID, params: PageParams, *, now: datetime | None = None
+    session: AsyncSession,
+    owner_id: UUID,
+    params: PageParams,
+    *,
+    due_only: bool = False,
+    now: datetime | None = None,
 ) -> tuple[Sequence[DeckSummary], int]:
     """List the decks of a user with the number of their cards and of their due cards.
 
@@ -76,6 +135,9 @@ async def list_deck_summaries(
         The id of the user who owns the decks.
     params : PageParams
         The page that is asked for.
+    due_only : bool, optional
+        Keep only the decks that have a due card. The filter is applied before the page is cut,
+        and the total counts the same decks.
     now : datetime, optional
         The moment that decides which cards are due, which must be timezone-aware. The default is
         the current time. A test passes a fixed moment, so it does not depend on the clock.
@@ -84,19 +146,21 @@ async def list_deck_summaries(
     -------
     tuple[Sequence[DeckSummary], int]
         The decks of the page, from the newest to the oldest, and the number of all the decks of
-        the user, which is the same number as in ``list_decks``. The decks are empty after the
+        the user, which is the same number as in ``list_decks``, or with ``due_only`` the number
+        of the decks that have a due card. The decks are empty after the
         last page, or if the user has no deck. The total counts the decks and not the rows of the
         join.
     """
     moment = now or datetime.now(UTC)
-    rows = await session.execute(
+    due_cards = func.count(Card.id).filter(Card.due <= moment)
+    query = (
         select(
             Deck.id,
             Deck.title,
             Deck.description,
             Deck.created_at,
             func.count(Card.id).label("card_count"),
-            func.count(Card.id).filter(Card.due <= moment).label("due_count"),
+            due_cards.label("due_count"),
         )
         .select_from(Deck)
         .outerjoin(Card, Card.deck_id == Deck.id)
@@ -106,6 +170,11 @@ async def list_deck_summaries(
         .limit(params.limit)
         .offset(params.offset)
     )
+    if due_only:
+        # HAVING filters the groups, so it can ask about the count of a deck. WHERE filters rows
+        # before they are grouped, and card_count would then count only the due cards.
+        query = query.having(due_cards > 0)
+    rows = await session.execute(query)
     summaries = [
         DeckSummary(
             id=row.id,
@@ -117,4 +186,8 @@ async def list_deck_summaries(
         )
         for row in rows
     ]
+    if due_only:
+        # The same moment, so the total and the page agree about which cards are due.
+        totals = await count_due(session, owner_id, now=moment)
+        return summaries, totals.deck_count
     return summaries, await count_decks(session, owner_id)

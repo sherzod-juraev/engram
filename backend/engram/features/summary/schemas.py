@@ -1,10 +1,12 @@
 """Define the response bodies of the summary feature.
 
-The schema extends the public view of a deck with two numbers. It is a response only, so it does
-not forbid extra fields.
+One schema extends the public view of a deck with two numbers, and one holds the totals of the
+due cards. Both are responses only, so they do not forbid extra fields.
 """
 
 from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict
 
 from engram.features.decks.schemas import DeckRead
 
@@ -30,3 +32,20 @@ class DeckSummaryRead(DeckRead):
 
     card_count: int
     due_count: int
+
+
+class DueSummaryRead(BaseModel):
+    """The numbers of the due cards of a user over all the decks.
+
+    Attributes
+    ----------
+    due_count : int
+        The number of cards that are due now.
+    deck_count : int
+        The number of decks that have at least one due card.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    due_count: int
+    deck_count: int
