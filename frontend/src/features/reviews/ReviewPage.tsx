@@ -80,7 +80,8 @@ export function ReviewPage() {
   const card = due.data[0];
 
   return (
-    <>
+    // A narrow column in the middle, so the eyes and the mouse travel less.
+    <div className="mx-auto" style={{ maxWidth: '42rem' }}>
       {backLink}
       {heading}
       {card === undefined ? (
@@ -93,6 +94,6 @@ export function ReviewPage() {
       ) : (
         <ReviewCard key={`${card.id}:${card.due}`} card={card} />
       )}
-    </>
+    </div>
   );
 }

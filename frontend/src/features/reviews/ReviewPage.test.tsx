@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -143,6 +143,89 @@ describe('ReviewPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('We could not load the due cards');
     expect(screen.queryByText('cell')).not.toBeInTheDocument();
+  });
+
+  /** The bodies of the reviews that reached the backend. */
+  function sentGrades() {
+    return fetchMock.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([, init]) => init?.body);
+  }
+
+  it('shows the answer with Space and grades with a number key', async () => {
+    serve(['cell', 'gene']);
+    renderPage();
+    const user = userEvent.setup();
+    await screen.findByText('cell');
+
+    await user.keyboard(' ');
+    expect(screen.getByText('Back of cell')).toBeInTheDocument();
+    await user.keyboard('4');
+
+    expect(await screen.findByText('gene')).toBeInTheDocument();
+    expect(sentGrades()).toEqual(['{"grade":"easy"}']);
+  });
+
+  it('ignores a number key before the answer and a shortcut of the browser', async () => {
+    serve(['cell']);
+    renderPage();
+    const user = userEvent.setup();
+    await screen.findByText('cell');
+
+    await user.keyboard('3');
+    await user.keyboard(' ');
+    await user.keyboard('{Control>}1{/Control}{Alt>}2{/Alt}{Meta>}3{/Meta}5');
+
+    expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
+    expect(sentGrades()).toEqual([]);
+  });
+
+  it('sends one grade for two quick key presses', async () => {
+    serve(['cell']);
+    renderPage();
+    const user = userEvent.setup();
+    await screen.findByText('cell');
+    await user.keyboard(' ');
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+
+    fireEvent.keyDown(window, { key: '1' });
+    fireEvent.keyDown(window, { key: '2' });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Good' })).toBeDisabled();
+    });
+    expect(sentGrades()).toEqual(['{"grade":"again"}']);
+  });
+
+  it('ignores a key that is held down', async () => {
+    serve(['cell']);
+    renderPage();
+    await screen.findByText('cell');
+
+    fireEvent.keyDown(window, { key: ' ', repeat: true });
+    expect(screen.queryByText('Back of cell')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.keyDown(window, { key: '1', repeat: true });
+
+    expect(screen.getByText('Back of cell')).toBeInTheDocument();
+    expect(sentGrades()).toEqual([]);
+  });
+
+  it('lets a grade be sent again after a failure', async () => {
+    serve(['cell']);
+    renderPage();
+    const user = userEvent.setup();
+    await screen.findByText('cell');
+    await user.keyboard(' ');
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await user.keyboard('3');
+    await screen.findByRole('alert');
+    await user.keyboard('3');
+
+    await waitFor(() => {
+      expect(sentGrades()).toHaveLength(2);
+    });
   });
 
   it('says that the deck was not found', async () => {
