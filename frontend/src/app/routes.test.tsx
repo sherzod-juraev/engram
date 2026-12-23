@@ -132,6 +132,17 @@ describe('routes', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
+  it.each([
+    ['/terms', 'Terms of Service'],
+    ['/privacy', 'Privacy Policy'],
+  ])('shows the page at %s to a visitor without a token', async (path, title) => {
+    respondByPath(fetchMock, {});
+
+    renderWithProviders(routes, path, AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+  });
+
   it('asks the backend once, although the navbar and the guard both need the user', async () => {
     saveToken('tok');
     answerAsLoggedInUser();

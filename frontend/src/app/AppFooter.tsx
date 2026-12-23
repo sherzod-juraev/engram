@@ -1,4 +1,4 @@
-import { Info, Scale, User } from 'lucide-react';
+import { FileText, Info, Scale, ShieldCheck, User } from 'lucide-react';
 import { Container } from 'react-bootstrap';
 import { Link } from 'react-router';
 
@@ -7,7 +7,7 @@ import site from '../shared/content/site.json';
 
 const LINK_CLASS = 'd-inline-flex align-items-center gap-1';
 
-/** The bar at the bottom of every page: who builds the application and where its code is. */
+/** The bar at the bottom of every page: who builds the application, its terms and where its code is. */
 export function AppFooter() {
   const { author, project } = site;
 
@@ -19,6 +19,14 @@ export function AppFooter() {
           <Link to="/about" className={LINK_CLASS}>
             <Info size={16} aria-hidden="true" />
             About
+          </Link>
+          <Link to="/terms" className={LINK_CLASS}>
+            <FileText size={16} aria-hidden="true" />
+            Terms
+          </Link>
+          <Link to="/privacy" className={LINK_CLASS}>
+            <ShieldCheck size={16} aria-hidden="true" />
+            Privacy
           </Link>
           <a href={project.repository} className={LINK_CLASS}>
             <GitHubIcon />
