@@ -110,7 +110,9 @@ page is not loaded again.
 | any other address | `NotFoundPage` |
 
 All pages are children of `AppLayout`. It draws the header (`AppNavbar`), the Bootstrap
-`Container` with the page of the current address in its `Outlet`, and the footer (`AppFooter`). A
+`Container` with the page of the current address in its `Outlet`, and the footer (`AppFooter`). Between
+the header and the page, `PrototypeNotice` warns that the application is a prototype; it scrolls
+with the page and cannot be closed. A
 short page still has its footer at the bottom of the window. The header holds the name of the
 application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the theme menu and the link "Log in" or, for a
 logged-in user, the email and the button "Log out". It stays in view while the page scrolls, and
@@ -126,8 +128,8 @@ it renders, every render would start with a new router and an empty cache.
 ## Personal texts and links
 
 `shared/content/site.json` holds what changes with the author or the project and not with the code:
-the name of the author, the links to the profile, the repository and the license, and the texts of
-the about page. The about page and the footer import the file, so it is part of the build, and a
+the name of the author, the links to the profile, the repository and the license, the prototype
+notice and the texts of the about page. The about page, the footer and the notice import the file, so it is part of the build, and a
 change needs a new build. TypeScript reads the shape of the file, so a removed or misspelled field
 fails the type check. Headings and names of buttons stay in the components. The file is public.
 

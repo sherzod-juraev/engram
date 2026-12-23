@@ -3,6 +3,7 @@ import { Outlet, ScrollRestoration } from 'react-router';
 
 import { AppFooter } from './AppFooter';
 import { AppNavbar } from './AppNavbar';
+import { PrototypeNotice } from './PrototypeNotice';
 
 /** The frame of every page: the page of the current address is drawn in place of the Outlet. */
 export function AppLayout() {
@@ -10,6 +11,7 @@ export function AppLayout() {
     // The column is at least as high as the window, so the footer of a short page is at the bottom.
     <div className="d-flex flex-column min-vh-100">
       <AppNavbar />
+      <PrototypeNotice />
       <Container as="main" className="py-4 flex-grow-1">
         <Outlet />
       </Container>
