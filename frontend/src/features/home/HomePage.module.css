@@ -1,0 +1,59 @@
+/*
+ * The animations of the landing page. Every element is complete without them, so a browser that
+ * does not support one, or a user who prefers reduced motion, sees the finished page.
+ */
+
+.headline {
+  font-size: clamp(2.25rem, 6vw, 3.25rem);
+}
+
+.number {
+  color: var(--bs-link-color);
+}
+
+/* The blocks take one column on a narrow screen and share the row on a wide one. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A path has pathLength="1", so one dash covers it, and the offset hides it. */
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 0.8s ease-in-out backwards;
+  }
+
+  .show {
+    animation: show 0.3s ease-out backwards;
+  }
+
+  /* The progress of this animation follows the scroll position, not the time. */
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(3rem) scale(0.96);
+  }
+}

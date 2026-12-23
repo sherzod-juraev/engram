@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 
 describe('App', () => {
-  it('opens the login page at the address of the browser', async () => {
+  it('opens the home page at the address of the browser', async () => {
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Remember what you learn.' }),
+    ).toBeInTheDocument();
   });
 });
