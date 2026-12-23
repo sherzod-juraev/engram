@@ -12,9 +12,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
-from engram.core.dependencies import get_current_user_id
 from engram.features.settings.schemas import SettingsRead, SettingsUpdate
 from engram.features.settings.service import get_settings, reset_settings, update_settings
+from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 

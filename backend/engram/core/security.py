@@ -1,13 +1,14 @@
 """Hash passwords and create and check access tokens.
 
 A password is stored only as an Argon2id hash. An access token is a signed JWT, and its subject
-is the id of the user. The module knows no database and no user model.
+is the id of the user, and the claim ``ver`` is the version of the tokens of that user. The
+module knows no database and no user model.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 from uuid import UUID
 
 import jwt
@@ -29,6 +30,21 @@ class InvalidAccessTokenError(Exception):
     required claim. The cause of the failure is kept in ``__cause__`` for the logs, but the caller
     answers every case in the same way.
     """
+
+
+class TokenClaims(NamedTuple):
+    """What a valid access token says.
+
+    Attributes
+    ----------
+    user_id : UUID
+        The id of the user, from the claim ``sub``.
+    version : int
+        The version of the tokens of the user when this token was issued, from the claim ``ver``.
+    """
+
+    user_id: UUID
+    version: int
 
 
 async def hash_password(password: str) -> str:
@@ -81,7 +97,7 @@ async def verify_password(password: str, password_hash: str) -> bool:
 
 
 def create_access_token(
-    user_id: UUID, settings: AuthSettings, *, now: datetime | None = None
+    user_id: UUID, version: int, settings: AuthSettings, *, now: datetime | None = None
 ) -> str:
     """Create a signed access token for a user.
 
@@ -89,6 +105,8 @@ def create_access_token(
     ----------
     user_id : UUID
         The id of the user. It becomes the claim ``sub``.
+    version : int
+        The current version of the tokens of the user. It becomes the claim ``ver``.
     settings : AuthSettings
         The key, the algorithm and the lifetime of the token.
     now : datetime, optional
@@ -98,19 +116,20 @@ def create_access_token(
     Returns
     -------
     str
-        The encoded token with the claims ``sub``, ``iat`` and ``exp``.
+        The encoded token with the claims ``sub``, ``ver``, ``iat`` and ``exp``.
     """
     issued_at = now or datetime.now(UTC)
     claims = {
         "sub": str(user_id),
+        "ver": version,
         "iat": issued_at,
         "exp": issued_at + timedelta(minutes=settings.access_token_expire_minutes),
     }
     return jwt.encode(claims, settings.secret_key.get_secret_value(), algorithm=settings.algorithm)
 
 
-def decode_access_token(token: str, settings: AuthSettings) -> UUID:
-    """Check an access token and return the id of its user.
+def decode_access_token(token: str, settings: AuthSettings) -> TokenClaims:
+    """Check an access token and return what it says.
 
     Parameters
     ----------
@@ -121,14 +140,16 @@ def decode_access_token(token: str, settings: AuthSettings) -> UUID:
 
     Returns
     -------
-    UUID
-        The id of the user, from the claim ``sub``.
+    TokenClaims
+        The id of the user and the version of the token. A token without ``ver``, issued before
+        the versions existed, has the version 0, so that its user stays logged in. Whether the
+        version is still current is not checked here, because that needs the database.
 
     Raises
     ------
     InvalidAccessTokenError
         If the signature is wrong, the token is expired or malformed, the claim ``exp`` or
-        ``sub`` is missing, or ``sub`` is not a UUID.
+        ``sub`` is missing, ``sub`` is not a UUID, or ``ver`` is not a whole number.
     """
     try:
         claims = jwt.decode(
@@ -138,6 +159,9 @@ def decode_access_token(token: str, settings: AuthSettings) -> UUID:
             algorithms=[settings.algorithm],
             options={"require": ["exp", "sub"]},
         )
-        return UUID(claims["sub"])
+        version = claims.get("ver", 0)
+        if type(version) is not int:
+            raise InvalidAccessTokenError
+        return TokenClaims(UUID(claims["sub"]), version)
     except (jwt.PyJWTError, ValueError) as error:
         raise InvalidAccessTokenError from error

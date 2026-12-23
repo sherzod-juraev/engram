@@ -35,9 +35,10 @@ The imports follow six rules, and the arrows of the diagram show the allowed dir
 
 - `main` imports `core` to start the application and `features/api.py` to include the endpoints.
 - `features/api.py` imports the router of every feature.
-- A feature imports `core` when it needs the settings, a database session or the current user.
+- A feature imports `core` when it needs the settings, a database session or a token function.
 - A feature imports another feature only when the list `ALLOWED` of `tests/features/test_dependencies.py`
-  allows it, and the dependency goes in one direction. At present there are five: `cards` to `decks`, `reviews` to `cards`, `summary` to `cards`
+  allows it, and the dependency goes in one direction. Every feature that needs the current user imports `users`.
+  Besides that there are five: `cards` to `decks`, `reviews` to `cards`, `summary` to `cards`
   and `decks`, and `users` to `legal`.
   A feature may also import the scheduler.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
@@ -56,6 +57,11 @@ flowchart LR
     summary["summary"] --> cards
     summary --> decks
     users["users"] --> legal["legal"]
+    decks --> users
+    cards --> users
+    reviews --> users
+    summary --> users
+    settings["settings"] --> users
     migrations["migrations/env.py"] --> core
     migrations --> models["features/models.py"]
     models --> feature
@@ -111,27 +117,21 @@ The URL of the engine is built from its parts, so a special character in the pas
 ### Security
 
 [`core/security.py`](../../backend/engram/core/security.py) holds the building blocks of
-authentication. It knows no database and no user model.
+authentication. It knows no database and no user model. The dependencies that need them are in
+the feature [`users`](#users).
 
 | Function | Result |
 |:---------|:-------|
 | `hash_password(password)` | An Argon2id hash, computed in a thread pool |
 | `verify_password(password, password_hash)` | `True` or `False`, computed in a thread pool |
-| `create_access_token(user_id, settings)` | A signed JWT with the claims `sub`, `iat` and `exp` |
-| `decode_access_token(token, settings)` | The user id, or `InvalidAccessTokenError` |
+| `create_access_token(user_id, version, settings)` | A signed JWT with the claims `sub`, `ver`, `iat` and `exp` |
+| `decode_access_token(token, settings)` | The user id and the version, or `InvalidAccessTokenError` |
 
 Hashing is slow and uses much memory on purpose, because that makes guessing passwords expensive.
 In the event loop it would block every other request, so both functions run it in a thread pool.
 `decode_access_token` accepts only the algorithm of the settings and never the one that the header
 of the token names, and it requires the claims `exp` and `sub`. Every kind of invalid token raises
 the same exception.
-
-[`core/dependencies.py`](../../backend/engram/core/dependencies.py) defines
-`get_current_user_id`. It reads the bearer token of the request and returns the user id, or
-answers 401 with the header `WWW-Authenticate: Bearer`. The id comes from the token alone, without
-a query to the database. So a feature needs only the id, for example as the owner of a deck, and
-`core` needs no `User` model. The consequence is that a token stays valid until it expires, even
-if its user was deleted meanwhile.
 
 ### CORS
 
@@ -290,7 +290,8 @@ To add a feature:
 
 ### Users
 
-The feature `users` registers a user, logs a user in, shows the current user and changes the names. The table `users`
+The feature `users` registers a user, logs a user in, shows the current user and changes the names, the email
+and the password. The table `users`
 has these columns:
 
 | Column | Type | Rule |
@@ -303,6 +304,7 @@ has these columns:
 | `terms_accepted_at` | `timestamptz` | When it was accepted; the check constraint `ck_users_terms_both_or_neither` fills both columns or neither |
 | `first_name` | `varchar(100)` | Optional; empty until the user gives it |
 | `last_name` | `varchar(100)` | Optional; empty until the user gives it |
+| `token_version` | `integer` | The version that a token must carry; a change of the password raises it |
 
 The endpoints are the contract between the backend and the frontend:
 
@@ -312,6 +314,8 @@ The endpoints are the contract between the backend and the frontend:
 | `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong |
 | `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email`, `first_name`, `last_name` | 401: no token, an invalid token, or a deleted user |
 | `PATCH /users/me` | `Authorization: Bearer <token>` | JSON: `first_name`, `last_name` (both optional, at most 100 characters) | 200: as above | 401: as above; 422: invalid input |
+| `PUT /users/me/email` | `Authorization: Bearer <token>` | JSON: `new_email`, `current_password` | 200: as above | 401; 409: the email is registered; 422: invalid input or a wrong password |
+| `PUT /users/me/password` | `Authorization: Bearer <token>` | JSON: `current_password`, `new_password` (8 to 128 characters) | 200: a new `access_token`, `token_type` | 401; 422: invalid input or a wrong password |
 
 The decisions behind them:
 
@@ -335,11 +339,20 @@ The decisions behind them:
   because apostrophes, spaces and every alphabet are normal in names. The email and the password
   are refused by this endpoint, because changing them needs the current password.
 - **One access token.** The token lives for `access_token_expire_minutes`. There is no refresh
-  token and no revocation in this version, so a token stays valid until it expires. The endpoint
-  `/users/me` still checks that the user exists.
+  token.
+- **Every request looks up the user.** `get_current_user` in `dependencies.py` accepts a token only
+  if its user exists and `ver` equals `token_version`. This costs one query for each request. In
+  return a deleted user is refused at once, and a new password ends every earlier token. A token
+  that has no `ver` counts as version 0. Other features use `get_current_user_id`.
+- **A new password returns a new token.** The old token of the same request is ended too, so
+  without the new one the user would be logged out by changing the password.
+- **A change needs the current password.** An open browser is then not enough to take over an
+  account. A wrong password is a 422 on the field and not a 401, which would tell the client to
+  log out. There is no confirmation by email, so a mistyped new email can lock the user out.
 
 The registration answers 409 for a known email, so a client can find out whether an address is
-registered. Rate limiting and email verification are not part of this version.
+registered. Rate limiting and email verification are not part of this version,
+so the number of guesses of a password is not limited.
 
 ### Decks
 
@@ -391,10 +404,6 @@ The decisions behind them:
   asynchronous code with `MissingGreenlet`.
 - **The frontend warns before a delete.** The backend deletes the deck and its cards at once. The
   dialog that asks for a confirmation belongs to the frontend.
-- **A deleted user keeps a valid token until it expires.** The decks feature does not look up the
-  user, so the token of a deleted user fails at the foreign key and not with 401. This is a known
-  limit of the single access token (see [Users](#users)). A check of the user belongs with the
-  deletion of users or the revocation of tokens.
 
 ### Cards
 
@@ -456,9 +465,6 @@ The decisions behind them:
   (404, whatever the page), and a page with no items and the total 0 when the deck is the user's
   and has no cards (200).
 - **The text is stripped.** A front or a back of spaces only is refused with 422.
-- **A deleted user cannot create a card.** The service looks up the deck of the user first, and the
-  decks of a deleted user are gone, so the token of a deleted user gets 404 and not a database
-  error.
 - **A card is due when its `due` is not after now.** `list_due_cards` compares `due` with the
   current moment, so a card due exactly now is included. The moment is a parameter of the
   service, and the default is the clock of the server. The endpoint does not take it from the
@@ -670,7 +676,8 @@ cards. The fifth, `create reviews table`, creates the table `reviews` and its in
 `cards`. The sixth, `add accepted terms to users`, adds the accepted version of the legal
 documents and its time to `users`. The seventh, `create user settings table`, creates the
 table `user_settings`, which needs `users`. The eighth, `add names to users`, adds the
-optional first and last name to `users`.
+optional first and last name to `users`. The ninth, `add token version
+to users`, adds the version of the tokens to `users`.
 
 ## Scheduler
 
@@ -765,7 +772,7 @@ The [CI](SETUP.md#continuous-integration) runs these checks on every pull reques
 | Only the listed origins, methods and headers get CORS headers, credentials are not allowed, and every method of the API is allowed | `tests/core/test_cors.py` |
 | Passwords are hashed and verified in a thread pool | `tests/core/test_security.py` |
 | A token is accepted only with the right signature, algorithm, expiry and claims | `tests/core/test_security.py` |
-| A request without a valid token gets 401 | `tests/core/test_dependencies.py` |
+| A request without a valid token gets 401 | `tests/features/users/test_dependencies.py` |
 | The start-up stops on an invalid file, and every settings function is checked | `tests/core/test_startup.py`, `tests/test_lifespan.py` |
 | The engine and the sessions are built correctly | `tests/core/test_database.py` |
 | The engine and a session connect to a real PostgreSQL server | `tests/core/test_database_connection.py`, with a service container in the CI |
@@ -775,7 +782,7 @@ The [CI](SETUP.md#continuous-integration) runs these checks on every pull reques
 | Every feature is registered in `features/api.py` and `features/models.py`, and its endpoints are served | `tests/features/test_aggregators.py` |
 | The table `users` refuses a duplicate email and an email in uppercase | `tests/features/users/test_models.py`, with a real database |
 | Registration stores a hash, normalizes the email and refuses a duplicate; the login checks the password | `tests/features/users/test_service.py` |
-| The endpoints follow the contract: the status codes, no hash in a response, the same 401 for an unknown email and a wrong password, and 401 for a deleted user | `tests/features/users/test_router.py` |
+| The endpoints follow the contract: the status codes, no hash in a response, the same 401 for an unknown email and a wrong password, 401 for a deleted user and an old token version, and the changes of the email and the password | `tests/features/users/test_router.py` |
 | The tables `decks` and `cards` refuse what their constraints forbid, and a delete cascades from the user to the cards | `tests/features/decks/test_models.py`, `tests/features/cards/test_models.py`, with a real database |
 | The scheduling columns of `cards` have no default in the database | `tests/features/cards/test_models.py`: a row is inserted with plain SQL, because an ORM object would send NULL and hide a default |
 | The cards of a deck are created, listed, read, changed and deleted by the owner only; the client cannot send the state | `tests/features/cards/test_service.py`, `tests/features/cards/test_router.py`, with two users |

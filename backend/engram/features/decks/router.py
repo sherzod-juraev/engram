@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
-from engram.core.dependencies import get_current_user_id
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.decks.models import Deck
 from engram.features.decks.schemas import DeckCreate, DeckRead, DeckUpdate
@@ -25,6 +24,7 @@ from engram.features.decks.service import (
     list_decks,
     update_deck,
 )
+from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(prefix="/decks", tags=["decks"])
 

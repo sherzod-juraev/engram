@@ -83,15 +83,15 @@ async def test_hashing_and_verifying_run_in_a_thread_pool() -> None:
 def test_token_gives_back_the_user_id() -> None:
     user_id = uuid4()
 
-    token = create_access_token(user_id, make_settings())
+    token = create_access_token(user_id, 0, make_settings())
 
-    assert decode_access_token(token, make_settings()) == user_id
+    assert decode_access_token(token, make_settings()) == (user_id, 0)
 
 
-def test_token_has_the_claims_sub_iat_and_exp() -> None:
+def test_token_has_the_claims_sub_ver_iat_and_exp() -> None:
     user_id = uuid4()
 
-    token = create_access_token(user_id, make_settings(minutes=30))
+    token = create_access_token(user_id, 0, make_settings(minutes=30))
     claims = jwt.decode(token, KEY, algorithms=["HS256"])
 
     assert UUID(claims["sub"]) == user_id
@@ -100,7 +100,7 @@ def test_token_has_the_claims_sub_iat_and_exp() -> None:
 
 def test_expired_token_is_refused() -> None:
     long_ago = datetime.now(UTC) - timedelta(hours=2)
-    token = create_access_token(uuid4(), make_settings(minutes=60), now=long_ago)
+    token = create_access_token(uuid4(), 0, make_settings(minutes=60), now=long_ago)
 
     with pytest.raises(InvalidAccessTokenError) as error:
         decode_access_token(token, make_settings())
@@ -146,5 +146,21 @@ def test_token_whose_sub_is_not_a_uuid_is_refused() -> None:
 
 @pytest.mark.parametrize("token", ["", "not-a-token", "a.b.c"])
 def test_malformed_token_is_refused(token: str) -> None:
+    with pytest.raises(InvalidAccessTokenError):
+        decode_access_token(token, make_settings())
+
+
+def test_token_without_ver_has_the_version_zero() -> None:
+    user_id = uuid4()
+
+    token = encode({"sub": str(user_id), "exp": FUTURE})
+
+    assert decode_access_token(token, make_settings()) == (user_id, 0)
+
+
+@pytest.mark.parametrize("version", ["1", 1.5, True, None])
+def test_token_whose_ver_is_not_a_whole_number_is_refused(version: object) -> None:
+    token = encode({"sub": str(uuid4()), "ver": version, "exp": FUTURE})
+
     with pytest.raises(InvalidAccessTokenError):
         decode_access_token(token, make_settings())

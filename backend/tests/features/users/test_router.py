@@ -119,7 +119,7 @@ async def test_login_gives_a_token_of_the_user(client) -> None:
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["token_type"] == "bearer"
     token = response.json()["access_token"]
-    assert str(decode_access_token(token, get_auth_settings())) == user_id
+    assert str(decode_access_token(token, get_auth_settings()).user_id) == user_id
 
 
 async def test_login_gives_the_same_answer_for_a_wrong_password_and_an_unknown_email(
@@ -164,7 +164,7 @@ async def test_me_refuses_a_missing_or_invalid_token(client, headers: dict[str, 
 
 
 async def test_me_refuses_the_token_of_a_deleted_user(client, session) -> None:
-    """A token stays valid until it expires, but its user must still exist."""
+    """A token is refused when its user does not exist."""
     email = new_email()
     user_id = (await register(client, email)).json()["id"]
     token = (await login(client, email)).json()["access_token"]
@@ -244,3 +244,101 @@ async def test_change_me_refuses_a_missing_token_and_a_deleted_user(client, sess
 
     assert missing.status_code == status.HTTP_401_UNAUTHORIZED
     assert deleted.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+async def account(client) -> tuple[str, dict[str, str]]:
+    """Register a new user and return the email and the header that identifies it."""
+    email = new_email()
+    await register(client, email)
+    token = (await login(client, email)).json()["access_token"]
+    return email, {"Authorization": f"Bearer {token}"}
+
+
+async def put(client, headers: dict[str, str], name: str, body: dict[str, str]):
+    """Send a request that changes the email or the password."""
+    return await client.put(f"/users/me/{name}", headers=headers, json=body)
+
+
+async def test_change_password_ends_the_old_tokens_and_gives_a_new_one(client) -> None:
+    """Every earlier token is refused, the returned one works, and so does the new password."""
+    email, headers = await account(client)
+    other = (await login(client, email)).json()["access_token"]
+    body = {"current_password": PASSWORD, "new_password": "another good password"}
+
+    response = await put(client, headers, "password", body)
+
+    assert response.status_code == status.HTTP_200_OK
+    new = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    for old in (headers, {"Authorization": f"Bearer {other}"}):
+        refused = await client.get("/users/me", headers=old)
+        assert refused.status_code == status.HTTP_401_UNAUTHORIZED
+    assert (await client.get("/decks", headers=headers)).status_code == status.HTTP_401_UNAUTHORIZED
+    assert (await client.get("/users/me", headers=new)).status_code == status.HTTP_200_OK
+    assert (await login(client, email)).status_code == status.HTTP_401_UNAUTHORIZED
+    changed = await login(client, email, "another good password")
+    assert changed.status_code == status.HTTP_200_OK
+
+
+async def test_change_email_moves_the_login_and_keeps_the_token(client) -> None:
+    """The new address is stored in lowercase, and the old one does not work any more."""
+    email, headers = await account(client)
+    new = new_email()
+    body = {"new_email": new.upper(), "current_password": PASSWORD}
+
+    response = await put(client, headers, "email", body)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["email"] == new
+    assert (await client.get("/users/me", headers=headers)).status_code == status.HTTP_200_OK
+    assert (await login(client, new)).status_code == status.HTTP_200_OK
+    assert (await login(client, email)).status_code == status.HTTP_401_UNAUTHORIZED
+
+
+async def test_change_email_refuses_the_email_of_another_account(client) -> None:
+    """The answer is 409, also for another spelling of the address."""
+    taken, _ = await account(client)
+    _, headers = await account(client)
+    body = {"new_email": taken.upper(), "current_password": PASSWORD}
+
+    response = await put(client, headers, "email", body)
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("email", {"new_email": "new@example.com"}),
+        ("password", {"new_password": "another good password"}),
+    ],
+)
+async def test_a_change_with_a_wrong_password_changes_nothing(
+    client, name: str, body: dict[str, str]
+) -> None:
+    """The answer is 422 on the field, not 401, and the account stays as it was."""
+    email, headers = await account(client)
+
+    response = await put(client, headers, name, {**body, "current_password": "wrong password"})
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert response.json()["detail"][0]["loc"] == ["body", "current_password"]
+    assert (await client.get("/users/me", headers=headers)).json()["email"] == email
+    assert (await login(client, email)).status_code == status.HTTP_200_OK
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("email", {"new_email": "not-an-email", "current_password": PASSWORD}),
+        ("password", {"new_password": "short", "current_password": PASSWORD}),
+        ("password", {"new_password": "another good password"}),
+    ],
+    ids=["invalid email", "short password", "no current password"],
+)
+async def test_a_change_refuses_invalid_input(client, name: str, body: dict[str, str]) -> None:
+    """The answer is 422."""
+    _, headers = await account(client)
+
+    response = await put(client, headers, name, body)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

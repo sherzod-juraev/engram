@@ -79,6 +79,42 @@ class UserUpdate(BaseModel):
     last_name: _Name | None = None
 
 
+class EmailChange(BaseModel):
+    """The body of a request that changes the email of the current user.
+
+    Attributes
+    ----------
+    new_email : EmailStr
+        A valid email address. The service converts it to lowercase before it is stored.
+    current_password : str
+        The password of the account, so that an open browser is not enough to take it over.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    new_email: EmailStr
+    current_password: str = Field(max_length=128)
+
+
+class PasswordChange(BaseModel):
+    """The body of a request that changes the password of the current user.
+
+    The client asks the user to type the new password twice and sends it once.
+
+    Attributes
+    ----------
+    current_password : str
+        The password of the account.
+    new_password : str
+        The new password, with the same limits as at registration.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserRead(BaseModel):
     """The public view of a user.
 

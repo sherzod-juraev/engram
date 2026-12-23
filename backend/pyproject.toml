@@ -140,7 +140,7 @@ extend-immutable-calls = [
 # FastAPI reads the type hints of the parameters of routes and dependencies at run time, so their
 # imports cannot move under `TYPE_CHECKING`. The rules TC001 to TC003 are off in these files.
 "engram/core/database.py" = ["TC001", "TC002", "TC003"]
-"engram/core/dependencies.py" = ["TC001", "TC002", "TC003"]
+"engram/features/*/dependencies.py" = ["TC001", "TC002", "TC003"]
 "engram/features/*/router.py" = ["TC001", "TC002", "TC003"]
 # A test function is named by what it checks, so it does not need a docstring.
 "tests/**" = ["D"]

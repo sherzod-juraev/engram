@@ -11,7 +11,6 @@ import uuid
 import pytest
 from fastapi import status
 from sqlalchemy import delete
-from sqlalchemy.exc import IntegrityError
 
 from engram.features.users.models import User
 
@@ -297,12 +296,9 @@ async def test_every_endpoint_refuses_a_request_without_a_token(
 
 
 async def test_the_token_of_a_deleted_user_cannot_create_a_deck(client, session, alice) -> None:
-    """The foreign key refuses the deck, and the error is not reported as a taken title.
-
-    A token stays valid until it expires, and the decks feature does not look up the user. This
-    test records that choice. If the lookup is added later, this test changes to expect 401.
-    """
+    """The user of a token is looked up, so the answer is 401."""
     await session.execute(delete(User).where(User.id == alice.id))
 
-    with pytest.raises(IntegrityError, match="fk_decks_owner_id_users"):
-        await create(client, alice)
+    response = await create(client, alice)
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
