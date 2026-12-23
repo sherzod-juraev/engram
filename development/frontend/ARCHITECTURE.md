@@ -149,6 +149,7 @@ The folder `src/features/auth/` holds the register page, the login page and what
 | `types.ts` | `UserRead` and `TokenRead`, the answers of the backend, and `Credentials`, what the form sends. They follow the backend contract and are not checked at run time. |
 | `api.ts` | `register` and `login`. Login sends a form whose email field is named `username`, because the endpoint follows OAuth2. |
 | `AuthForm.tsx` | The form of both pages. Its two inputs are controlled: the text on the screen comes from state, and every key press changes the state. The page that uses the form sends the request. |
+| `AuthCard.tsx` | The frame of both pages: a small card in the middle with an icon and the title. Its short animation is skipped for a user who prefers reduced motion. |
 | `formErrors.ts` | `describeError` decides where a failed answer is shown. A 422 answer goes under the fields that it names (the field `username` of the login endpoint is the email field), a 409 answer goes under the email field, and everything else goes into an alert above the form. |
 | `RegisterPage.tsx`, `LoginPage.tsx` | Send the request with `useMutation` and show the messages. |
 | `tokenStorage.ts` | Saves, reads and deletes the access token in `localStorage` under the key `engram.token`. Only `AuthProvider` uses it. |
@@ -156,10 +157,11 @@ The folder `src/features/auth/` holds the register page, the login page and what
 | `useCurrentUser.ts` | Asks `GET /users/me` with `useQuery`. Without a token the query does not run. |
 | `RequireAuth.tsx` | A route wrapper that shows its pages only to a user whom the backend knows. |
 
-The path of a new user: the register page sends the account to the backend and opens `/login` with
-a message that the account is created. The login page sends the email and the password, gives the
-token to `AuthProvider` and opens `/decks`. While a request runs, the button of the form is
-disabled.
+The path of a new user: the register page sends the account to the backend, logs in with the same
+email and password, gives the token to `AuthProvider` and opens `/decks`. If only the log in fails,
+it opens `/login` with a message that the account is created, because a second registration would
+answer that the email is taken. The login page sends the email and the password and opens `/decks`
+in the same way. While a request runs, the button of the form is disabled.
 
 The token lives in state, because React redraws the screen only when state changes, and
 `localStorage` keeps a copy so that a reload does not log the user out. `AuthProvider` reads the
