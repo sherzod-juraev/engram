@@ -225,7 +225,7 @@ gives each deck with `card_count` and `due_count`, newest first, in numbered pag
 | `deckCache.ts` | The first part of the query key of the pages (`DECK_SUMMARIES_KEY`) and `invalidateDeckSummaries`, which marks every cached page as out of date. The query and the three mutations share them, so the key is written once. |
 | `useDeckSummaries.ts` | The query of one page. The number of the page is part of the query key, so each page has its own place in the cache, and a page that was seen before shows at once. `keepPreviousData` keeps the old page on the screen while the new one loads, so the list does not flash empty. |
 | `useDeck.ts` | The query of one deck, with the key `['deck', id]`. The page of the cards uses it for the title. |
-| `DeckCard.tsx` | One deck: the title, which is a link to the cards of the deck, the description, number of cards and number of due cards, and the buttons Edit and Delete. The card only reports a click; the page owns the dialogs. |
+| `DeckCard.tsx` | One deck: the title, which is a link to the cards of the deck, the description, number of cards and number of due cards, the Review link and the menu with View, Edit and Delete. The card only reports a click; the page owns the dialogs. |
 | `useCreateDeck.ts`, `useUpdateDeck.ts`, `useDeleteDeck.ts` | The mutations. Each one marks every cached page of the decks as out of date after a success. |
 | `DeckFields.tsx` | The two controlled inputs of a deck, the title and the description. The dialogs that create and edit a deck both use them. |
 | `CreateDeckModal.tsx` | The dialog that creates a deck. |
@@ -303,7 +303,7 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 | `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state, `CardCreate`, the body of a new card, and `CardUpdate`, the body of a change. |
 | `api.ts` | `fetchCards(deckId, page, token)`, `createCard`, `updateCard`, `deleteCard` and `PAGE_SIZE`, which is 10, because the cards are shown one below the other and a side can be long. |
 | `useCards.ts` | The query of one page. The key is `['cards', deckId, page]`, so the cards of two decks never share a place in the cache. `keepPreviousData` keeps the old page on the screen while the new one loads. |
-| `CardItem.tsx` | One card with both sides and the buttons Edit and Delete. The text keeps its line breaks and breaks a very long word. |
+| `CardItem.tsx` | One card with both sides and the menu with Edit and Delete. The text keeps its line breaks and breaks a very long word. |
 | `cardCache.ts` | The first part of the query key (`CARDS_KEY`) and `invalidateCards`, which marks the pages of one deck as out of date. |
 | `useCreateCard.ts`, `useUpdateCard.ts`, `useDeleteCard.ts` | The mutations. |
 | `CardFields.tsx` | The two controlled inputs of a card. The dialogs that create and edit a card both use them. |
@@ -441,6 +441,10 @@ build holds only the used ones. The main actions show an icon with a text. The E
 buttons of a list and the theme menu show only an icon, and each has an `aria-label` for screen
 readers and a `title` as a tooltip. An icon itself is `aria-hidden`. The buttons of a dialog show
 only text, because a confirmation must be clear.
+
+Each deck and each card has a menu of actions behind a button with three dots
+(`shared/components/ActionsMenu.tsx`). The Review link of a deck stays outside it, because it is
+the action that is used most.
 
 The cards page and the review page show breadcrumbs (`shared/components/Breadcrumbs.tsx`), which
 name the current page and link to the pages above it.

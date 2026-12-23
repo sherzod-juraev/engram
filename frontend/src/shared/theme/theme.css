@@ -314,3 +314,15 @@ a.title-link:focus-visible {
   outline-offset: 2px;
   box-shadow: none;
 }
+
+/* The button of a menu of actions shows its three dots only, without the arrow of a dropdown. */
+.actions-toggle {
+  --bs-btn-color: var(--bs-secondary-color);
+  --bs-btn-hover-color: var(--bs-link-color);
+  --bs-btn-active-color: var(--bs-link-color);
+  padding: 0.125rem 0.25rem;
+}
+
+.actions-toggle::after {
+  display: none;
+}
