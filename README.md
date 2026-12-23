@@ -68,10 +68,7 @@ origin in its `[cors]` table; see the [frontend setup](development/frontend/SETU
 To run the quality checks of the frontend:
 
 ```bash
-npm run typecheck
-npm run lint
-npm run format:check
-npm run test
+npm run check
 ```
 
 The [frontend setup](development/frontend/SETUP.md) describes every script.

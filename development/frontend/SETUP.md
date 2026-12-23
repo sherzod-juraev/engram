@@ -159,8 +159,10 @@ file changes. It never uses another port: when 5173 is taken, it stops with an e
 | `npm run format`       | Rewrites the files in the style of Prettier                           |
 | `npm run format:check` | Fails when a file is not in the style of Prettier                     |
 | `npm run test`         | Runs the tests once with Vitest                                       |
+| `npm run check`        | Runs `typecheck`, `lint`, `format:check`, `test` and `build`          |
 
-Run `typecheck`, `lint`, `format:check` and `test` before a pull request. Each of them must pass.
+Run `npm run check` before a pull request. It runs the five checks in the order of the CI and
+stops at the first one that fails.
 
 ## Continuous integration
 
