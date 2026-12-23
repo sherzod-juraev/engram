@@ -11,6 +11,7 @@ from fastapi import APIRouter
 
 from engram.features.cards.router import router as cards_router
 from engram.features.decks.router import router as decks_router
+from engram.features.legal.router import router as legal_router
 from engram.features.reviews.router import router as reviews_router
 from engram.features.summary.router import router as summary_router
 from engram.features.users.router import router as users_router
@@ -18,6 +19,7 @@ from engram.features.users.router import router as users_router
 api_router = APIRouter()
 api_router.include_router(cards_router)
 api_router.include_router(decks_router)
+api_router.include_router(legal_router)
 api_router.include_router(reviews_router)
 api_router.include_router(summary_router)
 api_router.include_router(users_router)
