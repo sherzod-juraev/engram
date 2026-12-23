@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
 import { Navigate } from 'react-router';
 
+import { EmptyState } from '../../shared/components/EmptyState';
 import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 
@@ -86,7 +87,9 @@ export function DecksPage() {
         }}
       />
       {data.items.length === 0 ? (
-        <p>You have no decks yet.</p>
+        <EmptyState title="You have no decks yet.">
+          Create your first deck with the form above. A deck holds the cards of one subject.
+        </EmptyState>
       ) : (
         <Row as="ul" xs={1} md={2} lg={3} className="g-3 list-unstyled">
           {data.items.map((deck) => (
