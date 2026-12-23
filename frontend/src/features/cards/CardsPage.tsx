@@ -7,25 +7,22 @@ import { EmptyState } from '../../shared/components/EmptyState';
 import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 import { useDeck } from '../decks/useDeck';
-import { CardForm } from './CardForm';
 import { CardItem } from './CardItem';
+import { CreateCardModal } from './CreateCardModal';
 import { DeleteCardModal } from './DeleteCardModal';
 import { EditCardModal } from './EditCardModal';
 import type { Card } from './types';
 import { useCards } from './useCards';
 
-/** The dialog that is open, with the card that it is about. */
-interface OpenDialog {
-  kind: 'edit' | 'delete';
-  card: Card;
-}
+/** The dialog that is open, with the card that it is about, if it is about one. */
+type OpenDialog = { kind: 'create' } | { kind: 'edit' | 'delete'; card: Card };
 
 function isNotFound(error: Error | null): boolean {
   return error instanceof ApiError && error.status === 404;
 }
 
 /**
- * The cards of one deck, one page at a time, with a form on top that creates a card.
+ * The cards of one deck, one page at a time, with a button that opens the dialog for new cards.
  *
  * The deck comes from the address (`/decks/:deckId`), and the page number from the query string
  * (`?page=2`), in the same way as on the page of the decks. The title of the deck and its cards
@@ -41,6 +38,10 @@ export function CardsPage() {
   const cards = useCards(deckId, page);
   // The page owns the dialog, because a new read of the list can remove the card behind it.
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+
+  function openCreateDialog() {
+    setDialog({ kind: 'create' });
+  }
 
   function closeDialog() {
     setDialog(null);
@@ -110,29 +111,21 @@ export function CardsPage() {
   return (
     <>
       {backLink}
-      <h1 className="mb-4">{deck.data?.title ?? 'Cards'}</h1>
-      {/* The key gives every deck its own form, so typed text never moves to another deck. */}
-      <CardForm
-        key={deckId}
-        deckId={deckId}
-        onCreated={() => {
-          // The new card is the newest, so it is first on page 1.
-          if (page !== 1) {
-            goToPage(1);
-          }
-        }}
-      />
-      {data.total > 0 && (
-        <p>
-          <Link to={`/decks/${deckId}/review`} className="btn btn-primary">
+      <h1 className="mb-3">{deck.data?.title ?? 'Cards'}</h1>
+      <div className="d-flex flex-wrap gap-2 mb-4">
+        <Button onClick={openCreateDialog}>New card</Button>
+        {data.total > 0 && (
+          <Link to={`/decks/${deckId}/review`} className="btn btn-outline-primary">
             Review due cards
           </Link>
-        </p>
-      )}
+        )}
+      </div>
       {data.items.length === 0 ? (
         <EmptyState title="This deck has no cards yet.">
-          Add the first card with the form above: a question on the front and the answer on the
-          back.
+          <p>A card has a question on the front and the answer on the back.</p>
+          <Button variant="outline-primary" onClick={openCreateDialog}>
+            Add the first card
+          </Button>
         </EmptyState>
       ) : (
         <ul className="list-unstyled d-grid gap-3">
@@ -160,6 +153,20 @@ export function CardsPage() {
         isLoading={cards.isPlaceholderData}
         onGoToPage={goToPage}
       />
+      {dialog?.kind === 'create' && (
+        // The key gives every deck its own dialog, so typed text never moves to another deck.
+        <CreateCardModal
+          key={deckId}
+          deckId={deckId}
+          onClose={closeDialog}
+          onCreated={() => {
+            // The new card is the newest, so it is first on page 1.
+            if (page !== 1) {
+              goToPage(1);
+            }
+          }}
+        />
+      )}
       {dialog?.kind === 'edit' && <EditCardModal card={dialog.card} onClose={closeDialog} />}
       {dialog?.kind === 'delete' && <DeleteCardModal card={dialog.card} onClose={closeDialog} />}
     </>

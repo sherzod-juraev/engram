@@ -329,6 +329,7 @@ describe('CardsPage', () => {
     const { router } = renderPage('/decks/d1?page=2');
     await screen.findByText('Second');
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'New card' }));
 
     await user.type(screen.getByLabelText('Front'), 'Newest');
     await user.type(screen.getByLabelText('Back'), 'Answer');
@@ -347,6 +348,7 @@ describe('CardsPage', () => {
       '/decks/d1/cards': [404, { detail: 'The deck was not found' }],
     });
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'New card' }));
 
     await user.type(screen.getByLabelText('Front'), 'cell');
     await user.type(screen.getByLabelText('Back'), 'unit of life');

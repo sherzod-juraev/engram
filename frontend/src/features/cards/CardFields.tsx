@@ -15,6 +15,8 @@ interface CardFieldsProps {
   readOnly?: boolean;
   /** A handle to the front field, for a form that moves the cursor to it. */
   frontRef?: Ref<HTMLTextAreaElement>;
+  /** Puts the cursor into the first field when the fields appear. */
+  autoFocus?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export function CardFields({
   onBackChange,
   readOnly = false,
   frontRef,
+  autoFocus = false,
 }: CardFieldsProps) {
   return (
     <>
@@ -42,6 +45,7 @@ export function CardFields({
           as="textarea"
           rows={2}
           required
+          autoFocus={autoFocus}
           maxLength={2000}
           readOnly={readOnly}
           value={front}
