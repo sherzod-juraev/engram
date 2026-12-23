@@ -104,13 +104,16 @@ frontend/
 │   │       └── renderWithProviders.tsx # Renders routes inside the providers for a test
 │   ├── main.tsx                # The entry point: loads Bootstrap and renders App
 │   └── test-setup.ts           # Runs before every test file: matchers and clean-up
+├── .dockerignore               # Files that stay out of the image
 ├── .env.development            # The address of the API for npm run dev
 ├── .gitignore                  # Git ignore rules of the frontend
 ├── .nvmrc                      # The major version of Node.js
 ├── .prettierignore             # Files that Prettier skips
 ├── .prettierrc.json            # Prettier settings
+├── Dockerfile                  # The image: builds the files and serves them with nginx
 ├── eslint.config.js            # ESLint settings
 ├── index.html                  # The only HTML page; it loads src/main.tsx
+├── nginx.conf                  # nginx in the image: the files and the way to the API
 ├── package-lock.json           # The exact version of every package
 ├── package.json                # Scripts, required Node.js version and packages
 ├── tsconfig.json               # TypeScript settings
@@ -147,6 +150,21 @@ npm run dev
 `npm install` creates `node_modules/` from `package-lock.json`, so every computer gets the same
 versions. The development server listens on `http://localhost:5173` and reloads the page when a
 file changes. It never uses another port: when 5173 is taken, it stops with an error.
+
+## Run with Docker
+
+The application can run without Node.js. Run in the root folder:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:8080`. The [`Dockerfile`](../../frontend/Dockerfile) builds the files with
+Node.js and copies them into an image of nginx. [`nginx.conf`](../../frontend/nginx.conf) serves
+them, forwards the requests under `/api` to the backend, and gives `index.html` for every other
+address, so a reload of any page works. The build sets `VITE_API_URL` to `/api`, so the pages and
+the API share one origin. Use `--build` after a change of the code, because the image holds a copy
+of it. For work on the code, `npm run dev` is faster.
 
 ## Scripts
 

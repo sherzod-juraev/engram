@@ -149,14 +149,16 @@ cp config.example.toml config.toml    # in the backend/ folder; then edit config
 
 ## The backend with Docker
 
-The same `compose.yaml` can run the backend too. Run in the root folder:
+The same `compose.yaml` can run the whole application. Run in the root folder:
 
 ```bash
 docker compose up --build
 ```
 
-Three services start in this order. `db` is the database. `migrate` applies the migrations and
-stops. `backend` serves the API on `http://127.0.0.1:8000`. Use `--build` after a change of the
+Four services start in this order. `db` is the database. `migrate` applies the migrations and
+stops. `backend` serves the API on `http://127.0.0.1:8000`. `frontend` serves the
+[application](../frontend/SETUP.md#run-with-docker) on `http://localhost:8080`. To start the
+backend without the frontend, run `docker compose up --build backend`. Use `--build` after a change of the
 code, because the image holds a copy of it. Stop a local `fastapi dev` first, because both use
 the port 8000.
 
