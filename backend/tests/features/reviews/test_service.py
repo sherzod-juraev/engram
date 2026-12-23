@@ -198,7 +198,10 @@ async def test_review_card_is_none_for_a_foreign_or_unknown_card_and_writes_noth
     assert await review_card(session, owner_id, uuid.uuid4(), Grade.GOOD, now=NOW) is None
 
     assert (card.ease_factor, card.interval_days, card.repetitions, card.due) == state
-    assert await session.scalar(select(func.count()).select_from(Review)) == 0
+    # Only the reviews of this card are counted: the database may hold other rows, for example the
+    # ones that were written by hand during development.
+    written = select(func.count()).select_from(Review).where(Review.card_id == card.id)
+    assert await session.scalar(written) == 0
 
 
 async def test_a_failed_review_changes_neither_the_card_nor_the_history(

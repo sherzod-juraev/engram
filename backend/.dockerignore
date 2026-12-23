@@ -1,0 +1,13 @@
+# Only what the Dockerfile copies is needed. These files stay out of the build context.
+
+# Configuration with secrets
+config*.toml
+
+# The local environment, the caches and the tests
+.venv/
+.nox/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+tests/
