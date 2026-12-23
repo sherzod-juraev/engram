@@ -114,10 +114,17 @@ All pages are children of `AppLayout`. It draws the header (`AppNavbar`), the Bo
 the header and the page, `PrototypeNotice` warns that the application is a prototype; it scrolls
 with the page and cannot be closed. A
 short page still has its footer at the bottom of the window. The header holds the name of the
-application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the theme menu and the link "Log in" or, for a
-logged-in user, the email and the button "Log out". It stays in view while the page scrolls, and
-the page shows through its blurred background. A narrow screen hides the email and puts the links
-into a menu that a button opens. The `ScrollRestoration` of React Router opens a new page at the
+application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the
+theme menu and the link "Log in" or, for a logged-in user, the email and the button "Log out". It
+stays in view while the page scrolls, and the page shows through its blurred background. The blur
+is on a pseudo-element of the header, because a filter on the header itself would keep the side
+panel inside it.
+
+On a narrow screen, below the breakpoint `sm`, the links, the email, the theme menu and the logout
+are in a side panel that the menu button opens (`Navbar.Offcanvas`). The same elements are drawn
+inside the bar on a wide screen, so there is one list of links. The panel closes on a click beside
+it, on Escape, on its close button, on a link and when the window becomes wide. The menu button has
+a dot when cards are due, because the closed panel hides their number. The `ScrollRestoration` of React Router opens a new page at the
 top, also another page of a list, and Back returns to the old position.
 
 `App` creates the router with `createBrowserRouter` and the query client once, when the module is

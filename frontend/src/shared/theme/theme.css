@@ -82,10 +82,37 @@
 }
 
 /* The header lets the page show through it, and the blur keeps its own text readable. */
-.app-header {
+.app-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background-color: rgba(var(--bs-tertiary-bg-rgb), 0.72);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+
+/* The side panel of a narrow screen. */
+@media (max-width: 575.98px) {
+  .offcanvas.app-menu {
+    --bs-offcanvas-width: min(18rem, 85vw);
+  }
+
+  .app-menu .nav-link {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--bs-border-radius);
+  }
+
+  .app-menu .nav-link.active {
+    background-color: var(--bs-secondary-bg);
+    font-weight: 600;
+  }
+
+  /* The theme menu is at the bottom of the panel, so it opens upwards. */
+  .app-menu .dropdown-menu {
+    top: auto;
+    bottom: 100%;
+  }
 }
 
 /* A link is underlined only on hover and on keyboard focus. */

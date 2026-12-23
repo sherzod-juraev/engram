@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -60,16 +60,65 @@ describe('AppLayout', () => {
     );
   });
 
-  it('opens the menu of a narrow screen and closes it after a link', async () => {
+  it('opens the side panel and closes it after a link', async () => {
     renderWithProviders(routes, '/page', AuthProvider);
     const user = userEvent.setup();
-    const toggle = screen.getByRole('button', { name: 'Toggle navigation' });
 
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: 'Open the menu' }));
+    const panel = screen.getByRole('dialog', { name: 'Menu' });
+    expect(within(panel).getByRole('button', { name: 'Theme' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Decks' }));
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(within(panel).getByRole('link', { name: 'Decks' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { name: 'Decks stub' })).toBeInTheDocument();
+  });
+
+  it('closes the side panel on Escape, on its button and on a click beside it', async () => {
+    renderWithProviders(routes, '/page', AuthProvider);
+    const user = userEvent.setup();
+    const closes = [
+      () => user.keyboard('{Escape}'),
+      () => user.click(screen.getByRole('button', { name: 'Close' })),
+      () => user.click(document.querySelector('.offcanvas-backdrop') as Element),
+    ];
+
+    for (const close of closes) {
+      await user.click(screen.getByRole('button', { name: 'Open the menu' }));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      await close();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+    }
+  });
+
+  it('closes the side panel when the window becomes wide', async () => {
+    const listeners: (() => void)[] = [];
+    const query = {
+      matches: false,
+      addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+    };
+    const spy = vi.spyOn(window, 'matchMedia').mockReturnValue(query as unknown as MediaQueryList);
+    renderWithProviders(routes, '/page', AuthProvider);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open the menu' }));
+
+    query.matches = true;
+    act(() => {
+      listeners.forEach((listener) => {
+        listener();
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    spy.mockRestore();
   });
 
   it('starts a new page at the top', async () => {
@@ -108,6 +157,10 @@ describe('AppLayout', () => {
       'href',
       '/reviews',
     );
+    // The closed panel hides the number, so the menu button says that cards are due.
+    expect(
+      screen.getByRole('button', { name: 'Open the menu, cards are due' }),
+    ).toBeInTheDocument();
   });
 
   it('logs out, deletes the token and opens the login page', async () => {
