@@ -210,6 +210,7 @@ The decisions behind it:
   returns the next cards, and an offset would skip some. It keeps `limit` only.
 
 The lists that use it are `GET /decks`, `GET /decks/{deck_id}/cards` and `GET /summary/decks`.
+`GET /summary/due` returns two numbers and no list, so it has no pages.
 The answer of each changed from a list to the object `Page`.
 
 ### Start-up check
@@ -536,11 +537,16 @@ read-only feature that imports both, and neither of them knows it. It owns no ta
 `models.py`, so it appears only in `features/api.py`. The numbers are counted at each request and
 never stored, so a review, a new card or a delete cannot leave them stale.
 
-The endpoint needs the header `Authorization: Bearer <token>`.
+Both endpoints need the header `Authorization: Bearer <token>`.
 
 | Method and path | Request | Success | Errors |
 |:----------------|:--------|:--------|:-------|
-| `GET /summary/decks` | query: `page`, `page_size` (optional) | 200: a page of the decks of the user, newest first | 401; 422: `page` or `page_size` |
+| `GET /summary/due` | none | 200: `due_count` and `deck_count`, the due cards of the user and the decks that hold them | 401 |
+| `GET /summary/decks` | query: `page`, `page_size`, `due_only` (optional) | 200: a page of the decks of the user, newest first | 401; 422: `page` or `page_size` |
+
+With `due_only=true` the list keeps only the decks with a due card, and `total` counts only these
+decks. The filter is applied in the database before the page is cut, so a due deck is never hidden
+on a later page. The default is `false`.
 
 Each item has the fields of a deck and two numbers:
 
