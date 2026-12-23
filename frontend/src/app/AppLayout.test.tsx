@@ -28,7 +28,7 @@ describe('AppLayout', () => {
 
     expect(screen.getByText('engram')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'A page' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -43,7 +43,8 @@ describe('AppLayout', () => {
 
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Decks' })).toHaveAttribute('href', '/decks');
-    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/register');
     const footer = within(screen.getByRole('contentinfo'));
     expect(footer.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/about');
     expect(footer.getByRole('link', { name: 'Source code' })).toHaveAttribute(
@@ -141,7 +142,7 @@ describe('AppLayout', () => {
     renderWithProviders(routes, '/page', AuthProvider);
 
     expect(await screen.findByText('a@b.com')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     // The theme is on the settings page now, so the menu of the header is for visitors only.
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(screen.queryByRole('button', { name: 'Theme' })).not.toBeInTheDocument();
@@ -172,12 +173,12 @@ describe('AppLayout', () => {
     const { router } = renderWithProviders(routes, '/page', AuthProvider);
     await screen.findByText('a@b.com');
 
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Log out' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(await screen.findByRole('heading', { name: 'Login stub' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(readToken()).toBeNull();
     expect(screen.queryByText('a@b.com')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   });
 });

@@ -33,13 +33,13 @@ describe('routes', () => {
   it('shows the login page at /login', async () => {
     renderWithProviders(routes, '/login', AuthProvider);
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('shows the register page at /register', async () => {
     renderWithProviders(routes, '/register', AuthProvider);
 
-    expect(await screen.findByRole('heading', { name: 'Register' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign up' })).toBeInTheDocument();
   });
 
   it('shows the about page at /about without a token', async () => {
@@ -84,14 +84,14 @@ describe('routes', () => {
   it('sends a user without a token from /decks/:deckId to /login', async () => {
     const { router } = renderWithProviders(routes, '/decks/abc', AuthProvider);
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
   });
 
   it('sends a user without a token from /decks to /login', async () => {
     const { router } = renderWithProviders(routes, '/decks', AuthProvider);
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
   });
 
@@ -128,7 +128,7 @@ describe('routes', () => {
   it('sends a user without a token from /reviews to /login', async () => {
     const { router } = renderWithProviders(routes, '/reviews', AuthProvider);
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
   });
 

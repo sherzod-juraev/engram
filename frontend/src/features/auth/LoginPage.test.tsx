@@ -20,7 +20,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Email'), email);
     await user.type(screen.getByLabelText('Password'), password);
-    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
   }
 
   it('sends a form, saves the token and opens the decks', async () => {
@@ -49,7 +49,7 @@ describe('LoginPage', () => {
       'The email or the password is wrong',
     );
     expect(readToken()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 
   it('shows a 422 answer about the field username under the email field', async () => {
@@ -70,7 +70,7 @@ describe('LoginPage', () => {
     renderWithProviders(routes, '/login', AuthProvider);
 
     expect(
-      screen.queryByText('Your account is created. Log in to continue.'),
+      screen.queryByText('Your account is created. Sign in to continue.'),
     ).not.toBeInTheDocument();
   });
 });

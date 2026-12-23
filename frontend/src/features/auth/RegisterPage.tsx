@@ -51,7 +51,7 @@ export function RegisterPage() {
   });
 
   return (
-    <AuthCard title="Register" icon={UserPlus}>
+    <AuthCard title="Sign up" icon={UserPlus}>
       <AuthForm
         mode="register"
         isPending={mutation.isPending}
@@ -67,7 +67,7 @@ export function RegisterPage() {
         <TermsConsent acceptedVersion={acceptedVersion} onChange={setAcceptedVersion} />
       </AuthForm>
       <p className="mt-3 mb-0 text-center">
-        Already have an account? <Link to="/login">Log in</Link>
+        Already have an account? <Link to="/login">Sign in</Link>
       </p>
     </AuthCard>
   );

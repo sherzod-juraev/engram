@@ -46,14 +46,14 @@ describe('AuthForm', () => {
 
     await user.type(screen.getByLabelText('Email'), 'a@b.com');
     await user.type(screen.getByLabelText('Password'), 'secret123');
-    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith('a@b.com', 'secret123');
   });
 
   it('stops the browser from sending the form and loading the page again', () => {
     renderForm('login');
-    const form = screen.getByRole('button', { name: 'Log in' }).closest('form');
+    const form = screen.getByRole('button', { name: 'Sign in' }).closest('form');
     if (form === null) {
       throw new Error('The button is not inside a form.');
     }

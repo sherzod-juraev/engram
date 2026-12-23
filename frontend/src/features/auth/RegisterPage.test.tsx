@@ -40,7 +40,7 @@ describe('RegisterPage', () => {
     await user.click(box());
     await user.type(screen.getByLabelText('Email'), email);
     await user.type(screen.getByLabelText('Password'), password);
-    await user.click(screen.getByRole('button', { name: 'Register' }));
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
   }
 
   it('shows the fields and the button', () => {
@@ -49,7 +49,7 @@ describe('RegisterPage', () => {
 
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Register' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeEnabled();
   });
 
   it('creates the account, logs in with it and opens the decks', async () => {
@@ -81,7 +81,7 @@ describe('RegisterPage', () => {
     await fillAndSubmit('a@b.com', 'secret123');
 
     expect(
-      await screen.findByText('Your account is created. Log in to continue.'),
+      await screen.findByText('Your account is created. Sign in to continue.'),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(readToken()).toBeNull();
@@ -105,7 +105,7 @@ describe('RegisterPage', () => {
 
     await user.type(screen.getByLabelText('Email'), 'a@b.com');
     await user.type(screen.getByLabelText('Password'), 'secret123');
-    await user.click(screen.getByRole('button', { name: 'Register' }));
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -221,6 +221,6 @@ describe('RegisterPage', () => {
     await fillAndSubmit('a@b.com', 'secret123');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The server cannot be reached');
-    expect(screen.getByRole('button', { name: 'Register' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeEnabled();
   });
 });
