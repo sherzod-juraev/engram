@@ -16,6 +16,19 @@ describe('AuthForm', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
   });
 
+  it('shows and hides the password with the button', async () => {
+    renderForm('login');
+    const user = userEvent.setup();
+    const button = screen.getByRole('button', { name: 'Show password' });
+
+    await user.click(button);
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(button);
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+  });
+
   it('asks the register form for at least eight characters', () => {
     renderForm('register');
     expect(screen.getByLabelText('Password')).toHaveAttribute('minlength', '8');

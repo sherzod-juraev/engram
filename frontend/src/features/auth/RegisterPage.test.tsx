@@ -2,15 +2,17 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { jsonResponse, mockApi } from '../../shared/testing/mockApi';
+import { jsonResponse, mockApi, respondByPath } from '../../shared/testing/mockApi';
 import { renderWithProviders } from '../../shared/testing/renderWithProviders';
 import { AuthProvider } from './AuthProvider';
 import { LoginPage } from './LoginPage';
 import { RegisterPage } from './RegisterPage';
+import { readToken } from './tokenStorage';
 
 const routes = [
   { path: '/register', element: <RegisterPage /> },
   { path: '/login', element: <LoginPage /> },
+  { path: '/decks', element: <h1>Decks stub</h1> },
 ];
 
 describe('RegisterPage', () => {
@@ -31,8 +33,28 @@ describe('RegisterPage', () => {
     expect(screen.getByRole('button', { name: 'Register' })).toBeEnabled();
   });
 
-  it('sends the typed values and then shows the login page with a message', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(201, { id: '1', email: 'a@b.com' }));
+  it('creates the account, logs in with it and opens the decks', async () => {
+    respondByPath(fetchMock, {
+      '/auth/register': [201, { id: '1', email: 'a@b.com' }],
+      '/auth/login': [200, { access_token: 'tok', token_type: 'bearer' }],
+    });
+    const { router } = renderWithProviders(routes, '/register', AuthProvider);
+
+    await fillAndSubmit('a@b.com', 'secret123');
+
+    expect(await screen.findByRole('heading', { name: 'Decks stub' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/decks');
+    expect(readToken()).toBe('tok');
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('http://api.test/auth/register');
+    expect(init?.body).toBe('{"email":"a@b.com","password":"secret123"}');
+  });
+
+  it('shows the login page with a message when the log in fails after registration', async () => {
+    respondByPath(fetchMock, {
+      '/auth/register': [201, { id: '1', email: 'a@b.com' }],
+      '/auth/login': [500, {}],
+    });
     const { router } = renderWithProviders(routes, '/register', AuthProvider);
 
     await fillAndSubmit('a@b.com', 'secret123');
@@ -41,9 +63,13 @@ describe('RegisterPage', () => {
       await screen.findByText('Your account is created. Log in to continue.'),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test/auth/register');
-    expect(init?.body).toBe('{"email":"a@b.com","password":"secret123"}');
+    expect(readToken()).toBeNull();
+  });
+
+  it('states the minimum length of the password before the form is sent', () => {
+    renderWithProviders(routes, '/register', AuthProvider);
+
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('At least 8 characters.');
   });
 
   it('disables the button while the request runs', async () => {

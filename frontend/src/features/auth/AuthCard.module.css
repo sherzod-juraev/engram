@@ -1,0 +1,30 @@
+.card {
+  max-width: 25rem;
+}
+
+/* The card is complete without the animations, so a user who prefers reduced motion sees it at
+   once. */
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: rise 0.4s ease-out backwards;
+  }
+
+  /* The icon arrives after the card, with a small overshoot. */
+  .icon {
+    animation: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s backwards;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
