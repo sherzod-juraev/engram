@@ -32,9 +32,9 @@ export function LoginPage() {
   });
 
   return (
-    <AuthCard title="Log in" icon={LogIn}>
+    <AuthCard title="Sign in" icon={LogIn}>
       {cameFromRegistration(location.state) && (
-        <Alert variant="success">Your account is created. Log in to continue.</Alert>
+        <Alert variant="success">Your account is created. Sign in to continue.</Alert>
       )}
       <AuthForm
         mode="login"
@@ -45,7 +45,7 @@ export function LoginPage() {
         }}
       />
       <p className="mt-3 mb-0 text-center">
-        No account yet? <Link to="/register">Register</Link>
+        No account yet? <Link to="/register">Sign up</Link>
       </p>
     </AuthCard>
   );

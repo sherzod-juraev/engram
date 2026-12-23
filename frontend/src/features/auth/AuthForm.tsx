@@ -111,7 +111,7 @@ export function AuthForm({ mode, isPending, messages, onSubmit, children }: Auth
         ) : (
           <>
             <SubmitIcon size={18} aria-hidden="true" />
-            {isRegister ? 'Register' : 'Log in'}
+            {isRegister ? 'Sign up' : 'Sign in'}
           </>
         )}
       </Button>

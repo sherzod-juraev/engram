@@ -34,7 +34,7 @@ export function RequireAuth() {
   if (data === undefined) {
     return (
       <Alert variant="danger">
-        We could not check your login: {error?.message ?? 'unknown error'}. Try again later.
+        We could not check your sign-in: {error?.message ?? 'unknown error'}. Try again later.
       </Alert>
     );
   }

@@ -116,8 +116,8 @@ the header and the page, `PrototypeNotice` warns that the application is a proto
 with the page and cannot be closed. A
 short page still has its footer at the bottom of the window. The header holds the name of the
 application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the
-controls of the account. A visitor gets the theme menu and the link "Log in". A logged-in user gets
-the email, the link to the settings and the button "Log out"; the theme is chosen on the settings page. The header
+controls of the account. A visitor gets the theme menu and the links "Sign in" and "Sign up". A logged-in user gets
+the email, the link to the settings and the button "Sign out"; the theme is chosen on the settings page. The header
 stays in view while the page scrolls, and the page shows through its blurred background. The blur
 is on a pseudo-element of the header, because a filter on the header itself would keep the side
 panel inside it.

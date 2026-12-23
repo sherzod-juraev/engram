@@ -20,7 +20,7 @@ const WIDE_QUERY = '(min-width: 576px)';
 
 /**
  * The bar at the top: the name of the application, the links to the pages, the theme menu and
- * the login or, for a logged-in user, the email and the logout. The bar stays in view while the
+ * the links to sign in and sign up or, for a logged-in user, the email and the sign out button. The bar stays in view while the
  * page scrolls. On a narrow screen the links and the account controls are in a side panel
  * that a button opens. A wide screen shows the content of the same panel inside the bar.
  */
@@ -60,15 +60,21 @@ export function AppNavbar() {
       onToggle={setExpanded}
     >
       <Container>
-        <Navbar.Brand as={Link} to="/" className="fw-bold">
+        <Navbar.Brand as={Link} to="/" className="fw-bold me-2 me-sm-3">
           engram
         </Navbar.Brand>
         {/* These stay in the bar on every screen; a wide screen puts them after the links. */}
-        <div className="d-flex align-items-center gap-2 ms-auto ms-sm-2 order-sm-last">
+        <div className="d-flex align-items-center gap-1 gap-sm-2 ms-auto ms-sm-2 order-sm-last">
           {token === null && (
-            <Link to="/login" className="btn btn-outline-primary btn-sm">
-              Log in
-            </Link>
+            <>
+              <Link to="/login" className="nav-link px-1 px-sm-2">
+                Sign in
+              </Link>
+              {/* A new visitor needs this one, so it is the filled button. */}
+              <Link to="/register" className="btn btn-primary btn-sm">
+                Sign up
+              </Link>
+            </>
           )}
           <Navbar.Toggle
             aria-controls="app-menu"
@@ -148,12 +154,12 @@ export function AppNavbar() {
                     variant="outline-secondary"
                     size="sm"
                     className="account-button"
-                    aria-label="Log out"
-                    title="Log out"
+                    aria-label="Sign out"
+                    title="Sign out"
                     onClick={handleLogout}
                   >
                     <LogOut size={16} aria-hidden="true" />
-                    <span className="d-sm-none">Log out</span>
+                    <span className="d-sm-none">Sign out</span>
                   </Button>
                 )}
               </div>
