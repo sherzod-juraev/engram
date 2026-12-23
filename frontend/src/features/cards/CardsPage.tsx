@@ -3,6 +3,7 @@ import { Alert, Button, Spinner } from 'react-bootstrap';
 import { Link, Navigate, useParams } from 'react-router';
 
 import { ApiError } from '../../shared/api/errors';
+import { EmptyState } from '../../shared/components/EmptyState';
 import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 import { useDeck } from '../decks/useDeck';
@@ -129,7 +130,10 @@ export function CardsPage() {
         </p>
       )}
       {data.items.length === 0 ? (
-        <p>This deck has no cards yet.</p>
+        <EmptyState title="This deck has no cards yet.">
+          Add the first card with the form above: a question on the front and the answer on the
+          back.
+        </EmptyState>
       ) : (
         <ul className="list-unstyled d-grid gap-3">
           {data.items.map((card) => (

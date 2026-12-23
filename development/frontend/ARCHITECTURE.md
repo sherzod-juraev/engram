@@ -36,7 +36,8 @@ folder that holds all the API calls.
 `features/` holds `auth/` (the register page and the login page), `decks/` (the list of the
 decks), `cards/` (the cards of one deck) and `reviews/` (the review of the due cards); the other
 features are added together with their first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
-pages](#pages-of-a-list) and the helpers for tests.
+pages](#pages-of-a-list), the [theme](#styling), the block of an empty list
+(`components/EmptyState.tsx`) and the helpers for tests.
 
 The import rules are the same as in the backend:
 
@@ -103,8 +104,11 @@ page is not loaded again.
 | any other address | `NotFoundPage` |
 
 All pages are children of `AppLayout`. It draws the bar at the top (`AppNavbar`: the name of the
-application and, for a logged-in user, the email and the button "Log out"), then the Bootstrap
-`Container` with the page of the current address in its `Outlet`.
+application, the theme menu and, for a logged-in user, the email and the button "Log out"), then
+the Bootstrap `Container` with the page of the current address in its `Outlet`. The bar stays in
+view while the page scrolls, and a narrow screen hides the email. The `ScrollRestoration` of React
+Router opens a new page at the top, also another page of a list, and Back returns to the old
+position.
 
 `App` creates the router with `createBrowserRouter` and the query client once, when the module is
 loaded, and gives them to `RouterProvider` and `QueryClientProvider`. `AuthProvider` sits between
@@ -323,6 +327,24 @@ elements. `main.tsx` imports its stylesheet once. The components come from
 [react-bootstrap](https://react-bootstrap.github.io/), for example `Container` and `Button` in
 `App`. The JavaScript of Bootstrap is not used, because react-bootstrap provides the behavior of
 the components and Bootstrap would otherwise change the page behind the back of React.
+
+### Theme
+
+The primary color is indigo, and there is a light and a dark mode. `shared/theme/` holds all of
+it.
+
+| File | Holds |
+|:-----|:------|
+| `theme.css` | The colors. The stylesheet of Bootstrap is compiled, so the file overrides its variables and the few rules that hold a fixed blue. It also raises the contrast of some outline buttons. |
+| `theme.ts` | The choice (`system`, `light` or `dark`), its storage in `localStorage` under the key `engram.theme`, and `applyTheme`, which sets `data-bs-theme` on `<html>`. |
+| `useTheme.ts` | The choice as state. With `system` it also follows a change of the operating system. |
+| `ThemeMenu.tsx` | The menu in the navigation bar. |
+
+The choice belongs to the browser and not to the account: it works before a login and needs no
+backend, but it does not follow the user to another device. `main.tsx` applies it before the first
+render.
+
+### Other styles
 
 A part that Bootstrap cannot express is styled with a CSS Module: a file named `*.module.css` that
 sits next to its component. Vite gives the classes of such a file unique names, so they cannot

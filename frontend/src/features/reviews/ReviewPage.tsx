@@ -2,6 +2,7 @@ import { Alert, Button, Spinner } from 'react-bootstrap';
 import { Link, useParams } from 'react-router';
 
 import { ApiError } from '../../shared/api/errors';
+import { EmptyState } from '../../shared/components/EmptyState';
 import { useDeck } from '../decks/useDeck';
 import { ReviewCard } from './ReviewCard';
 import { useDueCards } from './useDueCards';
@@ -83,7 +84,12 @@ export function ReviewPage() {
       {backLink}
       {heading}
       {card === undefined ? (
-        <p>No card of this deck is due now.</p>
+        <EmptyState title="No card of this deck is due now.">
+          <p>Come back later, or add new cards to this deck.</p>
+          <Link to={`/decks/${deckId}`} className="btn btn-primary">
+            Back to the deck
+          </Link>
+        </EmptyState>
       ) : (
         <ReviewCard key={`${card.id}:${card.due}`} card={card} />
       )}
