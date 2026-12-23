@@ -2,6 +2,7 @@ import { Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, Button, Card, Spinner, ToggleButton, ToggleButtonGroup } from 'react-bootstrap';
 
+import { PageColumn } from '../../shared/components/PageColumn';
 import { ACCENTS, THEMES, type Appearance } from '../../shared/theme/appearance';
 import { useChangeSettings } from './useChangeSettings';
 import { useSettings } from './useSettings';
@@ -59,16 +60,6 @@ function Choice<T extends string>({ title, hint, name, value, options, onChange 
   );
 }
 
-/** A column in the middle of the page: the controls are short and would be lost on a wide screen. */
-function Column({ children }: { children: ReactNode }) {
-  return (
-    <div className="mx-auto" style={{ maxWidth: '36rem' }}>
-      <h1 className="mb-4">Settings</h1>
-      {children}
-    </div>
-  );
-}
-
 /** The settings of the appearance. Every choice is saved at once. */
 export function SettingsPage() {
   const { data, error, isPending, refetch } = useSettings();
@@ -76,29 +67,29 @@ export function SettingsPage() {
 
   if (isPending) {
     return (
-      <Column>
+      <PageColumn title="Settings">
         <Spinner animation="border" role="status">
           <span className="visually-hidden">Loading settings...</span>
         </Spinner>
-      </Column>
+      </PageColumn>
     );
   }
 
   if (data === undefined) {
     return (
-      <Column>
+      <PageColumn title="Settings">
         <Alert variant="danger">
           <p>We could not load your settings: {error?.message ?? 'unknown error'}.</p>
           <Button variant="outline-danger" onClick={() => void refetch()}>
             Try again
           </Button>
         </Alert>
-      </Column>
+      </PageColumn>
     );
   }
 
   return (
-    <Column>
+    <PageColumn title="Settings">
       {change.isError && (
         <Alert variant="danger">We could not save your choice: {change.error.message}.</Alert>
       )}
@@ -164,6 +155,6 @@ export function SettingsPage() {
         <RotateCcw size={16} aria-hidden="true" />
         Set default
       </Button>
-    </Column>
+    </PageColumn>
   );
 }

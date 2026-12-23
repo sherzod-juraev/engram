@@ -1,9 +1,10 @@
-import { House, Info, Layers, LogOut, Repeat, Settings } from 'lucide-react';
+import { House, Info, Layers, LogOut, Repeat, Settings, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Container, Nav, Navbar, Offcanvas } from 'react-bootstrap';
 import { Link, NavLink, useNavigate } from 'react-router';
 
 import { useAuth } from '../features/auth/AuthContext';
+import { displayName } from '../features/auth/displayName';
 import { useCurrentUser } from '../features/auth/useCurrentUser';
 import { useDueTotals } from '../features/reviews/useDueTotals';
 import { ThemeMenu } from '../shared/theme/ThemeMenu';
@@ -20,7 +21,7 @@ const WIDE_QUERY = '(min-width: 576px)';
 
 /**
  * The bar at the top: the name of the application, the links to the pages, the theme menu and
- * the links to sign in and sign up or, for a logged-in user, the email and the sign out button. The bar stays in view while the
+ * the links to sign in and sign up or, for a logged-in user, the name, the links to the profile and the settings and the sign out button. The bar stays in view while the
  * page scrolls. On a narrow screen the links and the account controls are in a side panel
  * that a button opens. A wide screen shows the content of the same panel inside the bar.
  */
@@ -125,16 +126,30 @@ export function AppNavbar() {
             </Nav>
             {/* The account: at the bottom of the panel, or at the right end of a wide bar. */}
             <div className="d-flex flex-column flex-sm-row align-items-end align-items-sm-center gap-2 mt-auto mt-sm-0 ms-sm-auto ps-sm-2">
-              {/* The panel has room for the email; the bar only on a much wider screen. */}
+              {/* The panel has room for the name; the bar only on a much wider screen. */}
               {token !== null && user !== undefined && (
                 <span className="d-sm-none d-lg-inline small text-body-secondary text-break">
-                  {user.email}
+                  {displayName(user)}
                 </span>
               )}
               {/* In the panel the buttons share the width; in the bar they are equal squares. */}
               <div className="d-flex align-items-stretch gap-2 account-actions">
                 {/* A logged-in user chooses the theme on the settings page. */}
                 {token === null && <ThemeMenu />}
+                {token !== null && (
+                  <Link
+                    to="/profile"
+                    className="btn btn-outline-secondary btn-sm account-button"
+                    aria-label="Profile"
+                    title="Profile"
+                    onClick={() => {
+                      setExpanded(false);
+                    }}
+                  >
+                    <UserRound size={16} aria-hidden="true" />
+                    <span className="d-sm-none">Profile</span>
+                  </Link>
+                )}
                 {token !== null && (
                   <Link
                     to="/settings"

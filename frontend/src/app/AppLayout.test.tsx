@@ -144,8 +144,19 @@ describe('AppLayout', () => {
     expect(await screen.findByText('a@b.com')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     // The theme is on the settings page now, so the menu of the header is for visitors only.
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(screen.queryByRole('button', { name: 'Theme' })).not.toBeInTheDocument();
+  });
+
+  it('calls a user with a name by the name', async () => {
+    saveToken('tok');
+    respondWith(fetchMock, 200, { id: '1', email: 'a@b.com', first_name: 'Ada', last_name: null });
+
+    renderWithProviders(routes, '/page', AuthProvider);
+
+    expect(await screen.findByText('Ada')).toBeInTheDocument();
+    expect(screen.queryByText('a@b.com')).not.toBeInTheDocument();
   });
 
   it('shows the number of due cards beside the Reviews link', async () => {

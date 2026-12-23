@@ -30,6 +30,7 @@ frontend/
 │   │   │   ├── AuthProvider.test.tsx # Tests of AuthProvider
 │   │   │   ├── AuthProvider.tsx # The token for the whole application
 │   │   │   ├── formErrors.test.ts # Tests of describeError
+│   │   │   ├── displayName.ts  # The name of the user, or the email
 │   │   │   ├── formErrors.ts   # Where a failed answer is shown
 │   │   │   ├── LoginPage.test.tsx # Tests of the login page
 │   │   │   ├── LoginPage.tsx   # The login page
@@ -96,6 +97,16 @@ frontend/
 │   │   │   ├── TermsConsent.tsx # The checkbox of the register page and its dialog
 │   │   │   ├── types.ts        # The types of the documents
 │   │   │   └── useLegalDocuments.ts # The query that loads both documents
+│   │   ├── profile/            # The account of the user
+│   │   │   ├── api.ts              # The calls that change the account
+│   │   │   ├── EmailForm.tsx       # Changes the email
+│   │   │   ├── errors.ts           # Puts the messages beside the fields
+│   │   │   ├── NameForm.tsx        # Changes the names
+│   │   │   ├── PasswordForm.tsx    # Changes the password
+│   │   │   ├── ProfileForm.tsx     # The card of a form
+│   │   │   ├── ProfilePage.test.tsx # Tests of the page
+│   │   │   ├── ProfilePage.tsx     # The page /profile
+│   │   │   └── TextField.tsx       # A labelled input
 │   │   ├── settings/           # The appearance that the account keeps
 │   │   │   ├── api.ts          # The calls of /settings
 │   │   │   ├── SettingsPage.test.tsx # Tests of the page
@@ -129,7 +140,8 @@ frontend/
 │   │   ├── components/         # Components that several features use
 │   │   │   ├── Breadcrumbs.tsx     # The path to the current page
 │   │   │   ├── EmptyState.tsx      # The block of an empty list
-│   │   │   └── GitHubIcon.tsx      # The GitHub mark
+│   │   │   ├── GitHubIcon.tsx      # The GitHub mark
+│   │   │   └── PageColumn.tsx      # A page as a centred column
 │   │   ├── content/            # Texts that change without the code
 │   │   │   └── site.json           # The personal texts and the project links
 │   │   ├── pagination/         # The page number and the buttons of numbered pages
