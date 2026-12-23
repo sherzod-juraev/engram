@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.config import get_database_settings
 from engram.core.database import create_engine, get_session
+from engram.features.legal.service import current_version
 from engram.main import app
 from tests.helpers import PASSWORD, new_email
 
@@ -88,7 +89,8 @@ class Account:
 async def _register_and_login(client: AsyncClient) -> Account:
     """Register a new user through the API and log in, as a real client does."""
     email = new_email()
-    registered = await client.post("/auth/register", json={"email": email, "password": PASSWORD})
+    body = {"email": email, "password": PASSWORD, "terms_version": current_version()}
+    registered = await client.post("/auth/register", json=body)
     logged_in = await client.post("/auth/login", data={"username": email, "password": PASSWORD})
     token = logged_in.json()["access_token"]
     return Account(id=registered.json()["id"], headers={"Authorization": f"Bearer {token}"})

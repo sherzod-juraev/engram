@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from engram.core.security import hash_password, verify_password
+from engram.features.legal.service import current_version
 from engram.features.users.models import User
 
 if TYPE_CHECKING:
@@ -23,6 +24,10 @@ if TYPE_CHECKING:
 
 class EmailAlreadyRegisteredError(Exception):
     """A user with the same email already exists."""
+
+
+class OutdatedTermsError(Exception):
+    """The accepted version of the legal documents is not the one in force."""
 
 
 def normalize_email(email: str) -> str:
@@ -44,7 +49,7 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-async def create_user(session: AsyncSession, email: str, password: str) -> User:
+async def create_user(session: AsyncSession, email: str, password: str, terms_version: str) -> User:
     """Register a new user and commit.
 
     The function does not check first whether the email exists. It inserts the row and lets the
@@ -58,6 +63,9 @@ async def create_user(session: AsyncSession, email: str, password: str) -> User:
         The email of the new user. It is normalized before it is stored.
     password : str
         The password in plain text. Only its Argon2id hash is stored.
+    terms_version : str
+        The version of the legal documents that the user accepted. It is stored with the time of
+        the database.
 
     Returns
     -------
@@ -66,10 +74,19 @@ async def create_user(session: AsyncSession, email: str, password: str) -> User:
 
     Raises
     ------
+    OutdatedTermsError
+        If ``terms_version`` is not the current version. No user is stored.
     EmailAlreadyRegisteredError
         If a user with the same email exists. The session is rolled back and can be used again.
     """
-    user = User(email=normalize_email(email), password_hash=await hash_password(password))
+    if terms_version != current_version():
+        raise OutdatedTermsError
+    user = User(
+        email=normalize_email(email),
+        password_hash=await hash_password(password),
+        terms_version=terms_version,
+        terms_accepted_at=func.now(),
+    )
     session.add(user)
     try:
         await session.commit()

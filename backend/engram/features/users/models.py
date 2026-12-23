@@ -28,14 +28,27 @@ class User(Base):
         The encoded Argon2id hash of the password. The password itself is never stored.
     created_at : datetime
         The moment of registration, with time zone. The database sets it.
+    terms_version : str | None
+        The version of the legal documents that the user accepted, written as ``YYYY-MM-DD``.
+        ``None`` for an account that is older than the acceptance.
+    terms_accepted_at : datetime | None
+        The moment of the acceptance, with time zone. ``None`` exactly when ``terms_version`` is.
     """
 
     __tablename__ = "users"
     # The service converts an email to lowercase. This constraint makes the database refuse any
     # other value, so `A@x.com` and `a@x.com` can never be two accounts.
-    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+    # A version without a time, or a time without a version, would not prove an acceptance.
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint(
+            "(terms_version IS NULL) = (terms_accepted_at IS NULL)", name="terms_both_or_neither"
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    terms_version: Mapped[str | None] = mapped_column(String(10))
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
