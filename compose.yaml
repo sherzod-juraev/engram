@@ -1,0 +1,73 @@
+# The database and the backend of engram for local use.
+#
+#   docker compose up --build    the database, the migrations and the backend
+#   docker compose up -d db      only the database, for work on the backend without Docker
+#
+# The data stays in the volume `engram-db` when the containers are removed. `docker compose down -v`
+# removes the volume too, which gives a clean server. The scripts in `backend/docker/initdb/` run
+# only when the volume is empty, so a change to a script needs `docker compose down -v` once.
+#
+# This file is not a deployment. The password below is for this local server only, and the ports are
+# published on 127.0.0.1, so no other computer can reach them. The database uses the port 5433, so
+# that it does not meet a PostgreSQL that is installed on the computer and listens on 5432.
+
+name: engram
+
+# What the services that run the backend share: one image and the address of the database.
+x-backend: &backend
+  image: engram-backend
+  environment:
+    ENGRAM_DATABASE_HOST: db
+    ENGRAM_DATABASE_PASSWORD: engram-dev
+
+services:
+  db:
+    # The same major version as the continuous integration.
+    image: postgres:16
+    environment:
+      POSTGRES_USER: engram
+      POSTGRES_PASSWORD: engram-dev
+      POSTGRES_DB: engram
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - engram-db:/var/lib/postgresql/data
+      - ./backend/docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # The check uses TCP. While the server prepares an empty volume it listens on its socket only,
+      # so a check over the socket would report it as ready too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U engram -d engram"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Brings the schema up to date and stops. The backend starts only after it has succeeded.
+  migrate:
+    <<: *backend
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    # The image that `migrate` builds is used here too.
+    pull_policy: never
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  engram-db:

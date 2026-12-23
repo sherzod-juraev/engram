@@ -13,6 +13,8 @@ _SOURCE_PATHS = ["engram", "tests"]
 # The paths that only Ruff checks: the Alembic folder, where mypy and interrogate are not needed,
 # and this file.
 _RUFF_ONLY_PATHS = ["migrations", "noxfile.py"]
+# The script that starts a container. mypy and interrogate check it too.
+_CONTAINER_PATH = "docker"
 
 # The sessions that ``nox`` runs without arguments.
 nox.options.sessions = ["lint", "types", "docstrings", "tests"]
@@ -52,8 +54,8 @@ def sync(session: nox.Session, *flags: str) -> None:
 def lint(session: nox.Session) -> None:
     """Check the code style and the formatting with Ruff."""
     sync(session, "--only-group", "dev-lint")
-    session.run("ruff", "check", *_SOURCE_PATHS, *_RUFF_ONLY_PATHS)
-    session.run("ruff", "format", "--check", *_SOURCE_PATHS, *_RUFF_ONLY_PATHS)
+    session.run("ruff", "check", *_SOURCE_PATHS, *_RUFF_ONLY_PATHS, _CONTAINER_PATH)
+    session.run("ruff", "format", "--check", *_SOURCE_PATHS, *_RUFF_ONLY_PATHS, _CONTAINER_PATH)
 
 
 @nox.session(python=PYTHON)
@@ -63,13 +65,14 @@ def types(session: nox.Session) -> None:
     sync(session, "--group", "dev-types", "--group", "dev-test")
     session.run("mypy", "engram")
     session.run("mypy", "tests")
+    session.run("mypy", _CONTAINER_PATH)
 
 
 @nox.session(python=PYTHON)
 def docstrings(session: nox.Session) -> None:
     """Check with interrogate that every object has a docstring."""
     sync(session, "--only-group", "dev-docstring")
-    session.run("interrogate", "engram")
+    session.run("interrogate", "engram", _CONTAINER_PATH)
 
 
 @nox.session(python=PYTHON)
