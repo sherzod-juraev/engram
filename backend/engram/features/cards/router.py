@@ -15,7 +15,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
-from engram.core.dependencies import get_current_user_id
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.cards.models import Card
 from engram.features.cards.schemas import CardCreate, CardRead, CardUpdate
@@ -27,6 +26,7 @@ from engram.features.cards.service import (
     list_due_cards,
     update_card,
 )
+from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(tags=["cards"])
 

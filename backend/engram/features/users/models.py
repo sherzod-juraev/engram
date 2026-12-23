@@ -35,6 +35,9 @@ class User(Base):
         The first name, at most 100 characters. ``None`` if the user gave none.
     last_name : str | None
         The last name, at most 100 characters. ``None`` if the user gave none.
+    token_version : int
+        The version that an access token must carry. A change of the password raises it, which
+        ends every token that was issued before.
     terms_accepted_at : datetime | None
         The moment of the acceptance, with time zone. ``None`` exactly when ``terms_version`` is.
     """
@@ -58,3 +61,5 @@ class User(Base):
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_name: Mapped[str | None] = mapped_column(String(100))
     last_name: Mapped[str | None] = mapped_column(String(100))
+    # The server default gives the existing rows their value when the column is added.
+    token_version: Mapped[int] = mapped_column(default=0, server_default="0")

@@ -7,7 +7,6 @@ responses. The rules about users are in ``service.py``.
 from __future__ import annotations
 
 from typing import Annotated
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.exceptions import RequestValidationError
@@ -16,16 +15,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.config import get_auth_settings
 from engram.core.database import get_session
-from engram.core.dependencies import get_current_user_id
 from engram.core.security import create_access_token
+from engram.features.users.dependencies import get_current_user
 from engram.features.users.models import User
-from engram.features.users.schemas import TokenRead, UserCreate, UserRead, UserUpdate
+from engram.features.users.schemas import (
+    EmailChange,
+    PasswordChange,
+    TokenRead,
+    UserCreate,
+    UserRead,
+    UserUpdate,
+)
 from engram.features.users.service import (
     EmailAlreadyRegisteredError,
     OutdatedTermsError,
+    WrongPasswordError,
     authenticate,
+    change_email,
+    change_password,
     create_user,
-    get_user,
     update_names,
 )
 
@@ -34,12 +42,36 @@ router = APIRouter(tags=["users"])
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
-def _user_is_gone() -> HTTPException:
-    """Build the answer for a valid token whose user was deleted."""
+_CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+def _wrong_password() -> RequestValidationError:
+    """Build the answer for a wrong current password.
+
+    It is a validation error of the field and not a 401, because a 401 tells the client that the
+    token is not good any more.
+    """
+    return RequestValidationError(
+        [
+            {
+                "type": "wrong_password",
+                "loc": ("body", "current_password"),
+                "msg": "The current password is wrong.",
+            }
+        ]
+    )
+
+
+def _token_for(user: User) -> TokenRead:
+    """Build the answer with a new token of the user."""
+    token = create_access_token(user.id, user.token_version, get_auth_settings())
+    return TokenRead(access_token=token)
+
+
+def _email_taken() -> HTTPException:
+    """Build the answer for an email that another account has."""
     return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="The user no longer exists",
-        headers={"WWW-Authenticate": "Bearer"},
+        status_code=status.HTTP_409_CONFLICT, detail="The email is already registered"
     )
 
 
@@ -80,9 +112,7 @@ async def register(data: UserCreate, session: _SessionDep) -> User:
             ]
         ) from error
     except EmailAlreadyRegisteredError as error:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="The email is already registered"
-        ) from error
+        raise _email_taken() from error
 
 
 @router.post("/auth/login", response_model=TokenRead)
@@ -119,53 +149,36 @@ async def login(
             detail="The email or the password is wrong",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return TokenRead(access_token=create_access_token(user.id, get_auth_settings()))
+    return _token_for(user)
 
 
 @router.get("/users/me", response_model=UserRead)
-async def read_me(
-    user_id: Annotated[UUID, Depends(get_current_user_id)], session: _SessionDep
-) -> User:
+async def read_me(user: _CurrentUserDep) -> User:
     """Return the user who owns the access token of the request.
 
     Parameters
     ----------
-    user_id : UUID
-        The id from the token, supplied by ``get_current_user_id``.
-    session : AsyncSession
-        The database session of the request.
+    user : User
+        The user of the token, supplied by ``get_current_user``, which answers 401 otherwise.
 
     Returns
     -------
     User
         The current user, shown as ``UserRead``.
-
-    Raises
-    ------
-    HTTPException
-        With status 401 if the token is valid but its user was deleted after the token was
-        issued.
     """
-    user = await get_user(session, user_id)
-    if user is None:
-        raise _user_is_gone()
     return user
 
 
 @router.patch("/users/me", response_model=UserRead)
-async def change_me(
-    data: UserUpdate,
-    user_id: Annotated[UUID, Depends(get_current_user_id)],
-    session: _SessionDep,
-) -> User:
+async def change_me(data: UserUpdate, user: _CurrentUserDep, session: _SessionDep) -> User:
     """Change the names of the current user.
 
     Parameters
     ----------
     data : UserUpdate
         The names to change. A field that the client did not send stays as it is.
-    user_id : UUID
-        The id from the token, supplied by ``get_current_user_id``.
+    user : User
+        The current user.
     session : AsyncSession
         The database session of the request.
 
@@ -173,14 +186,73 @@ async def change_me(
     -------
     User
         The changed user, shown as ``UserRead``.
+    """
+    return await update_names(session, user, data.model_dump(exclude_unset=True))
+
+
+@router.put("/users/me/email", response_model=UserRead)
+async def put_email(data: EmailChange, user: _CurrentUserDep, session: _SessionDep) -> User:
+    """Change the email of the current user.
+
+    Parameters
+    ----------
+    data : EmailChange
+        The new email and the current password.
+    user : User
+        The current user.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    User
+        The changed user, shown as ``UserRead``. The token of the request stays good.
 
     Raises
     ------
     HTTPException
-        With status 401 if the token is valid but its user was deleted after the token was
-        issued.
+        With status 409 if another account has the email.
+    RequestValidationError
+        Answered with status 422 if the current password is wrong.
     """
-    user = await update_names(session, user_id, data.model_dump(exclude_unset=True))
-    if user is None:
-        raise _user_is_gone()
-    return user
+    try:
+        return await change_email(session, user, data.new_email, data.current_password)
+    except WrongPasswordError as error:
+        raise _wrong_password() from error
+    except EmailAlreadyRegisteredError as error:
+        raise _email_taken() from error
+
+
+@router.put("/users/me/password", response_model=TokenRead)
+async def put_password(
+    data: PasswordChange, user: _CurrentUserDep, session: _SessionDep
+) -> TokenRead:
+    """Change the password of the current user and end the other sessions.
+
+    Every token that was issued before is refused from now on, the one of this request too. The
+    answer holds a new token, so the user who changes the password stays logged in.
+
+    Parameters
+    ----------
+    data : PasswordChange
+        The current and the new password.
+    user : User
+        The current user.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    TokenRead
+        A new access token.
+
+    Raises
+    ------
+    RequestValidationError
+        Answered with status 422 if the current password is wrong.
+    """
+    try:
+        user = await change_password(session, user, data.current_password, data.new_password)
+    except WrongPasswordError as error:
+        raise _wrong_password() from error
+    return _token_for(user)

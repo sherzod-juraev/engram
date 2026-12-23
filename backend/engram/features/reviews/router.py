@@ -14,11 +14,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
-from engram.core.dependencies import get_current_user_id
 from engram.features.cards.models import Card
 from engram.features.cards.schemas import CardRead
 from engram.features.reviews.schemas import ReviewCreate
 from engram.features.reviews.service import review_card
+from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(tags=["reviews"])
 

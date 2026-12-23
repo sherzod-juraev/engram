@@ -9,7 +9,6 @@ backend/
 │   │   ├── config.py           # Settings models and the reader of the TOML file
 │   │   ├── cors.py             # The CORS middleware: the origins come from the configuration
 │   │   ├── database.py         # Engine, session factory and the get_session dependency
-│   │   ├── dependencies.py     # get_current_user_id: the user id from the bearer token
 │   │   ├── pagination.py       # Page parameters, the Page schema and the numbers of a page
 │   │   ├── security.py         # Password hashing and access tokens
 │   │   └── startup.py          # check_startup: validates all the settings at start-up
@@ -45,9 +44,10 @@ backend/
 │   │   │   └── service.py      # DeckSummary and list_deck_summaries
 │   │   ├── users/              # Registration, login and the current user
 │   │   │   ├── models.py       # The model User
+│   │   │   ├── dependencies.py # get_current_user and get_current_user_id
 │   │   │   ├── router.py       # The endpoints of /auth and /users/me
-│   │   │   ├── schemas.py      # UserCreate, UserRead and TokenRead
-│   │   │   └── service.py      # create_user, authenticate and get_user
+│   │   │   ├── schemas.py      # The request and response bodies
+│   │   │   └── service.py      # Create, find and change users
 │   │   ├── api.py              # api_router: includes the router of every feature
 │   │   └── models.py           # Imports the model module of every feature, for Alembic
 │   ├── scheduler/              # The SM-2 scheduler: pure Python, no other dependencies

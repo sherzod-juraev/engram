@@ -380,18 +380,13 @@ async def test_every_endpoint_refuses_a_request_without_a_token(
 
 
 async def test_the_token_of_a_deleted_user_cannot_create_a_card(client, session, alice) -> None:
-    """The decks of a deleted user are gone, so the answer is 404 and not a server error.
-
-    A token stays valid until it expires. Here the lookup of the deck is enough, because the
-    database deleted the decks of the user together with the user.
-    """
+    """The user of a token is looked up, so the answer is 401."""
     deck_id = await make_deck(client, alice)
     await session.execute(delete(User).where(User.id == alice.id))
 
     response = await make_card(client, alice, deck_id)
 
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json() == DECK_NOT_FOUND
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 async def set_due(session, card_id: str, due: datetime) -> None:

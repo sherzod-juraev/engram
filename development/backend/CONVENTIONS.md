@@ -74,7 +74,7 @@ a normal import, because a library reads its annotations at run time. The settin
   and SQLAlchemy. Ruff knows these base classes, so it leaves their imports alone.
 - FastAPI reads the annotations of the parameters of a route and of a dependency, for example
   `Request`, `UUID` or `Annotated[...]`. The `TC001` to `TC003` rules are off in
-  `features/*/router.py`, `core/database.py` and `core/dependencies.py`. Put the import of such
+  `features/*/router.py`, `features/*/dependencies.py` and `core/database.py`. Put the import of such
   a type at the top of these files. The files of a service use `TYPE_CHECKING` as usual.
 
 ## Database

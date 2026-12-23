@@ -26,6 +26,10 @@ class EmailAlreadyRegisteredError(Exception):
     """A user with the same email already exists."""
 
 
+class WrongPasswordError(Exception):
+    """The current password that the user gave is not the password of the account."""
+
+
 class OutdatedTermsError(Exception):
     """The accepted version of the legal documents is not the one in force."""
 
@@ -141,17 +145,15 @@ async def get_user(session: AsyncSession, user_id: UUID) -> User | None:
     return await session.get(User, user_id)
 
 
-async def update_names(
-    session: AsyncSession, user_id: UUID, changes: dict[str, str | None]
-) -> User | None:
+async def update_names(session: AsyncSession, user: User, changes: dict[str, str | None]) -> User:
     """Change the names of a user and commit.
 
     Parameters
     ----------
     session : AsyncSession
         The session in which the user is changed and committed.
-    user_id : UUID
-        The id of the user.
+    user : User
+        The user to change.
     changes : dict[str, str | None]
         The new values by field name, ``first_name`` or ``last_name``. A missing field stays as
         it is and ``None`` removes the name. A dictionary keeps these two cases apart, which two
@@ -159,13 +161,83 @@ async def update_names(
 
     Returns
     -------
-    User | None
-        The changed user, or ``None`` if no user has this id.
+    User
+        The changed user.
     """
-    user = await session.get(User, user_id)
-    if user is None:
-        return None
     for field, value in changes.items():
         setattr(user, field, value)
+    await session.commit()
+    return user
+
+
+async def change_email(
+    session: AsyncSession, user: User, new_email: str, current_password: str
+) -> User:
+    """Change the email of a user and commit.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session that holds ``user``.
+    user : User
+        The user to change.
+    new_email : str
+        The new address. It is normalized before it is stored.
+    current_password : str
+        The password of the account in plain text.
+
+    Returns
+    -------
+    User
+        The changed user.
+
+    Raises
+    ------
+    WrongPasswordError
+        If ``current_password`` is wrong. Nothing changes.
+    EmailAlreadyRegisteredError
+        If another user has the address. The session is rolled back and can be used again.
+    """
+    if not await verify_password(current_password, user.password_hash):
+        raise WrongPasswordError
+    user.email = normalize_email(new_email)
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        raise EmailAlreadyRegisteredError from error
+    return user
+
+
+async def change_password(
+    session: AsyncSession, user: User, current_password: str, new_password: str
+) -> User:
+    """Change the password of a user, end the old tokens and commit.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session that holds ``user``.
+    user : User
+        The user to change.
+    current_password : str
+        The password of the account in plain text.
+    new_password : str
+        The new password in plain text. Only its hash is stored.
+
+    Returns
+    -------
+    User
+        The changed user, with the raised ``token_version``.
+
+    Raises
+    ------
+    WrongPasswordError
+        If ``current_password`` is wrong. Nothing changes.
+    """
+    if not await verify_password(current_password, user.password_hash):
+        raise WrongPasswordError
+    user.password_hash = await hash_password(new_password)
+    user.token_version += 1
     await session.commit()
     return user

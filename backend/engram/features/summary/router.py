@@ -14,10 +14,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
-from engram.core.dependencies import get_current_user_id
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.summary.schemas import DeckSummaryRead, DueSummaryRead
 from engram.features.summary.service import count_due, list_deck_summaries
+from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(prefix="/summary", tags=["summary"])
 
