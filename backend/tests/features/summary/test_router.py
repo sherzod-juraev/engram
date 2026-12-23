@@ -181,3 +181,35 @@ async def test_the_client_cannot_choose_the_moment(client, alice) -> None:
     response = await client.get(URL, params={"now": "2000-01-01T00:00:00Z"}, headers=alice.headers)
 
     assert response.json()["items"][0]["due_count"] == 1
+
+
+async def test_due_only_lists_the_decks_with_due_cards(client, alice) -> None:
+    """The filter leaves out a deck without due cards, and the total follows it."""
+    due = await make_deck(client, alice, "due")
+    await make_deck(client, alice, "empty")
+    await make_cards(client, alice, due, 1)
+
+    filtered = (await client.get(URL, params={"due_only": True}, headers=alice.headers)).json()
+    everything = (await client.get(URL, headers=alice.headers)).json()
+
+    assert [s["id"] for s in filtered["items"]] == [due]
+    assert (filtered["total"], everything["total"]) == (1, 2)
+
+
+async def test_the_totals_of_the_due_cards(client, alice, bob) -> None:
+    """Each user gets own numbers."""
+    for title, count in (("one", 2), ("two", 1)):
+        await make_cards(client, alice, await make_deck(client, alice, title), count)
+
+    mine = await client.get("/summary/due", headers=alice.headers)
+    theirs = await client.get("/summary/due", headers=bob.headers)
+
+    assert mine.json() == {"due_count": 3, "deck_count": 2}
+    assert theirs.json() == {"due_count": 0, "deck_count": 0}
+
+
+async def test_the_totals_need_a_token(client) -> None:
+    """The endpoint needs a bearer token."""
+    response = await client.get("/summary/due")
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED

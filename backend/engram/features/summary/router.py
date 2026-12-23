@@ -10,14 +10,14 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
 from engram.core.dependencies import get_current_user_id
 from engram.core.pagination import Page, PageParams, get_page_params
-from engram.features.summary.schemas import DeckSummaryRead
-from engram.features.summary.service import list_deck_summaries
+from engram.features.summary.schemas import DeckSummaryRead, DueSummaryRead
+from engram.features.summary.service import count_due, list_deck_summaries
 
 router = APIRouter(prefix="/summary", tags=["summary"])
 
@@ -28,7 +28,10 @@ _PageDep = Annotated[PageParams, Depends(get_page_params)]
 
 @router.get("/decks", response_model=Page[DeckSummaryRead])
 async def read_decks(
-    owner_id: _OwnerDep, session: _SessionDep, params: _PageDep
+    owner_id: _OwnerDep,
+    session: _SessionDep,
+    params: _PageDep,
+    due_only: Annotated[bool, Query()] = False,
 ) -> Page[DeckSummaryRead]:
     """List one page of the decks of the current user with the number of their cards.
 
@@ -45,6 +48,9 @@ async def read_decks(
         The database session of the request.
     params : PageParams
         The page and its size, from the query string.
+    due_only : bool, optional
+        From the query string. When true, only the decks with a due card are listed, and
+        ``total`` counts only these decks.
 
     Returns
     -------
@@ -52,6 +58,26 @@ async def read_decks(
         The decks of the page, shown as ``DeckSummaryRead``, with the numbers of the whole list.
         The items are empty after the last page, or if the user has no deck.
     """
-    summaries, total = await list_deck_summaries(session, owner_id, params)
+    summaries, total = await list_deck_summaries(session, owner_id, params, due_only=due_only)
     items = [DeckSummaryRead.model_validate(summary) for summary in summaries]
     return Page[DeckSummaryRead].create(items, total, params)
+
+
+@router.get("/due", response_model=DueSummaryRead)
+async def read_due(owner_id: _OwnerDep, session: _SessionDep) -> DueSummaryRead:
+    """Count the due cards of the current user over all the decks.
+
+    Parameters
+    ----------
+    owner_id : UUID
+        The id of the current user, from the token.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    DueSummaryRead
+        ``due_count``, the number of cards that are due now, and ``deck_count``, the number of
+        decks that hold them.
+    """
+    return DueSummaryRead.model_validate(await count_due(session, owner_id))

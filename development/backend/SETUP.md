@@ -30,7 +30,7 @@ backend/
 │   │   │   ├── schemas.py      # ReviewCreate and GradeName
 │   │   │   └── service.py      # review_card
 │   │   ├── summary/            # The numbers of cards of the decks; read-only, it has no model
-│   │   │   ├── router.py       # GET /summary/decks
+│   │   │   ├── router.py       # GET /summary/decks and GET /summary/due
 │   │   │   ├── schemas.py      # DeckSummaryRead
 │   │   │   └── service.py      # DeckSummary and list_deck_summaries
 │   │   ├── users/              # Registration, login and the current user
