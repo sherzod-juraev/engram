@@ -1,0 +1,101 @@
+{
+  "version": "2026-12-23",
+  "terms": {
+    "title": "Terms of Service",
+    "sections": [
+      {
+        "heading": "About engram",
+        "paragraphs": [
+          "engram is a prototype. Sherzod Juraev builds it with Claude as a personal learning and portfolio project. It is not a commercial service and it is free of charge.",
+          "By creating an account or using engram you agree to these terms. If you do not agree, do not use it."
+        ]
+      },
+      {
+        "heading": "No warranty",
+        "paragraphs": [
+          "engram is provided \"as is\" and \"as available\", without warranty of any kind. It can contain errors, it can be unavailable, and it can change or stop at any time without notice.",
+          "Your data can be lost. Keep your own copy of anything that matters to you, and do not rely on engram to remind you of anything important."
+        ]
+      },
+      {
+        "heading": "Limitation of liability",
+        "paragraphs": [
+          "To the extent that the law permits, the author is not liable for any loss or damage that results from the use of engram or from the inability to use it, including the loss of data."
+        ]
+      },
+      {
+        "heading": "Your account and your content",
+        "paragraphs": [
+          "You are responsible for your password and for what is done with your account. engram cannot reset a forgotten password at present.",
+          "You keep your rights to the text that you write in your decks and cards. engram stores it in order to show it to you and to schedule your reviews.",
+          "Do not put passwords, secrets or sensitive personal data in decks or cards."
+        ]
+      },
+      {
+        "heading": "Acceptable use",
+        "paragraphs": [
+          "Do not use engram to break the law or to store content that you have no right to store. Do not try to reach the data of other users, to disrupt the service or to overload it.",
+          "The author can remove content or an account that breaks these rules."
+        ]
+      },
+      {
+        "heading": "Source code",
+        "paragraphs": [
+          "The source code of engram is available under the GNU Affero General Public License version 3.0. That license covers the code. These terms cover the use of a running copy that the author operates."
+        ]
+      },
+      {
+        "heading": "Changes and contact",
+        "paragraphs": [
+          "When these terms change, they get a new version date.",
+          "To ask a question, contact the author through the GitHub profile that is linked on the About page. Do not write personal data in a public issue."
+        ]
+      }
+    ]
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "sections": [
+      {
+        "heading": "What engram stores",
+        "paragraphs": [
+          "For your account: your email address, a hash of your password and the time of registration. The password itself is not stored.",
+          "For your study: your decks and cards, the schedule of each card and the history of your reviews, with the grade and the time of each review.",
+          "The server keeps technical logs of requests, which can contain your IP address, the address that was requested and the time."
+        ]
+      },
+      {
+        "heading": "Why it is stored",
+        "paragraphs": [
+          "The data is used to let you log in, to show your decks and cards, to decide when a card is due and to find and repair faults. It is not sold and it is not used for advertising."
+        ]
+      },
+      {
+        "heading": "Your browser",
+        "paragraphs": [
+          "engram keeps two values in the local storage of your browser: the token that keeps you logged in and your choice of theme. It sets no cookies and uses no analytics or tracking tools. Logging out removes the token."
+        ]
+      },
+      {
+        "heading": "Who can see it",
+        "paragraphs": [
+          "Other users cannot see your decks, cards or reviews. The author, who operates the server, has technical access to the database. A company that hosts the server can have technical access too.",
+          "engram does not send your data to other services."
+        ]
+      },
+      {
+        "heading": "Keeping and deleting data",
+        "paragraphs": [
+          "You can delete your cards and decks. Deleting a card also deletes its review history. There is no button to delete an account yet. To have your account deleted, contact the author."
+        ]
+      },
+      {
+        "heading": "Changes and contact",
+        "paragraphs": [
+          "When this policy changes, it gets a new version date.",
+          "Contact the author through the GitHub profile that is linked on the About page. Do not write personal data in a public issue."
+        ]
+      }
+    ]
+  }
+}

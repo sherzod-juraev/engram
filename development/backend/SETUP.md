@@ -24,6 +24,11 @@ backend/
 │   │   │   ├── router.py       # POST /decks, GET /decks and GET, PATCH, DELETE /decks/{deck_id}
 │   │   │   ├── schemas.py      # DeckCreate, DeckUpdate and DeckRead
 │   │   │   └── service.py      # create_deck, list_decks, get_deck, update_deck and delete_deck
+│   │   ├── legal/              # The Terms of Service and the Privacy Policy; it has no model
+│   │   │   ├── documents.json  # The text of both documents and their version
+│   │   │   ├── router.py       # GET /legal
+│   │   │   ├── schemas.py      # LegalRead, LegalDocument and LegalSection
+│   │   │   └── service.py      # get_legal_documents and current_version
 │   │   ├── reviews/            # The reviews of the cards: the grade of the user and its history
 │   │   │   ├── models.py       # The model Review
 │   │   │   ├── router.py       # POST /cards/{card_id}/reviews
@@ -55,6 +60,7 @@ backend/
 │   ├── features/               # Tests of engram/features/
 │   │   ├── cards/              # Tests of the model, the service and the endpoints of cards
 │   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
+│   │   ├── legal/              # Tests of the documents and the endpoint
 │   │   ├── reviews/            # Tests of the model, the schema, the service, the endpoint and the lock of reviews
 │   │   ├── summary/            # Tests of the service and the endpoint of the summaries
 │   │   ├── users/              # Tests of the model, the service and the endpoints of users
