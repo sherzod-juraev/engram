@@ -9,6 +9,9 @@ window.matchMedia = () =>
     matches: false,
     addEventListener: () => {},
     removeEventListener: () => {},
+    // react-bootstrap still uses the older pair.
+    addListener: () => {},
+    removeListener: () => {},
   }) as unknown as MediaQueryList;
 window.scrollTo = () => {};
 
