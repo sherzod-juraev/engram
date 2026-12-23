@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { readToken, saveToken } from '../features/auth/tokenStorage';
 import site from '../shared/content/site.json';
-import { mockApi, respondWith } from '../shared/testing/mockApi';
+import { mockApi, respondByPath, respondWith } from '../shared/testing/mockApi';
 import { renderWithProviders } from '../shared/testing/renderWithProviders';
 import { AppLayout } from './AppLayout';
 
@@ -87,6 +87,21 @@ describe('AppLayout', () => {
 
     expect(await screen.findByText('a@b.com')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+  });
+
+  it('shows the number of due cards beside the Reviews link', async () => {
+    saveToken('tok');
+    respondByPath(fetchMock, {
+      '/users/me': [200, { id: '1', email: 'a@b.com' }],
+      '/summary/due': [200, { due_count: 7, deck_count: 2 }],
+    });
+
+    renderWithProviders(routes, '/page', AuthProvider);
+
+    expect(await screen.findByRole('link', { name: 'Reviews 7 due cards' })).toHaveAttribute(
+      'href',
+      '/reviews',
+    );
   });
 
   it('logs out, deletes the token and opens the login page', async () => {

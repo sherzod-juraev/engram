@@ -2,8 +2,8 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
-register page, a login page, a home page, an about page, a page of the decks, a page of the cards of one deck and
-a review page. The last three are open only to a logged-in user. The pages call the backend to register, to log in, to check who
+register page, a login page, a home page, an about page, a page of the decks, a page of the cards of one deck, a
+review page and a reviews page. The last four are open only to a logged-in user. The pages call the backend to register, to log in, to check who
 the user is, to read the decks and the cards of a deck, to create a deck, to change a deck, to
 delete it, to create, change and delete a card, and to review the due cards of a deck.
 
@@ -105,12 +105,13 @@ page is not loaded again.
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
 | `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
+| `/reviews` | `ReviewsPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
 
 All pages are children of `AppLayout`. It draws the header (`AppNavbar`), the Bootstrap
 `Container` with the page of the current address in its `Outlet`, and the footer (`AppFooter`). A
 short page still has its footer at the bottom of the window. The header holds the name of the
-application, the links "Home", "Decks" and "About", the theme menu and the link "Log in" or, for a
+application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the theme menu and the link "Log in" or, for a
 logged-in user, the email and the button "Log out". It stays in view while the page scrolls, and
 the page shows through its blurred background. A narrow screen hides the email and puts the links
 into a menu that a button opens. The `ScrollRestoration` of React Router opens a new page at the
@@ -312,7 +313,8 @@ page, the rule for a page after the last one opens the new last page.
 
 ## Review
 
-The folder `src/features/reviews/` holds the review page, `/decks/:deckId/review`. The button
+The folder `src/features/reviews/` holds the review page, `/decks/:deckId/review`, and the reviews
+page, `/reviews`, which lists the decks with due cards. The button
 Review of a deck with due cards and the button "Review due cards" of the page of the cards lead to
 it.
 
@@ -325,6 +327,12 @@ it.
 | `ReviewCard.tsx` | The front, the button "Show answer", then the back and the four grades. |
 | `useReviewKeys.ts` | The keyboard: Space shows the answer, and the keys 1 to 4 give the grades. |
 | `ReviewPage.tsx` | The first due card, and the messages for loading, errors, no due card and a deck that was not found. |
+| `ReviewsPage.tsx` | The number of due cards and the due decks in numbered pages, each with the button Review. |
+| `useDueDecks.ts`, `useDueTotals.ts` | The queries of `GET /summary/decks?due_only=true` and `GET /summary/due`. The header uses the totals too. |
+
+Both keys start with `DECK_SUMMARIES_KEY`, so every mutation that refreshes the pages of the decks
+also refreshes the due decks and the number in the header. The backend filters the decks, because a
+due deck may be on any page of the full list.
 
 The frontend computes no due date and keeps no queue. It sends the grade, the scheduler of the
 backend moves the card, and the due cards are read again, so the next card comes to the front. This

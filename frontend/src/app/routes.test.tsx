@@ -13,6 +13,7 @@ describe('routes', () => {
   /** The answers of a logged-in user who has no decks. */
   function answerAsLoggedInUser() {
     respondByPath(fetchMock, {
+      '/summary/due': [200, { due_count: 0, deck_count: 0 }],
       '/users/me': [200, { id: '1', email: 'a@b.com' }],
       '/summary/decks': [
         200,
@@ -113,6 +114,22 @@ describe('routes', () => {
       await screen.findByRole('heading', { name: 'Remember what you learn.' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('shows the reviews page at /reviews to a logged-in user', async () => {
+    saveToken('tok');
+    answerAsLoggedInUser();
+
+    renderWithProviders(routes, '/reviews', AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: 'Reviews' })).toBeInTheDocument();
+  });
+
+  it('sends a user without a token from /reviews to /login', async () => {
+    const { router } = renderWithProviders(routes, '/reviews', AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
   });
 
   it('asks the backend once, although the navbar and the guard both need the user', async () => {

@@ -1,15 +1,17 @@
 import { LogOut } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Container, Nav, Navbar } from 'react-bootstrap';
+import { Badge, Button, Container, Nav, Navbar } from 'react-bootstrap';
 import { Link, NavLink, useNavigate } from 'react-router';
 
 import { useAuth } from '../features/auth/AuthContext';
 import { useCurrentUser } from '../features/auth/useCurrentUser';
+import { useDueTotals } from '../features/reviews/useDueTotals';
 import { ThemeMenu } from '../shared/theme/ThemeMenu';
 
 const PAGES = [
   { to: '/', label: 'Home' },
   { to: '/decks', label: 'Decks' },
+  { to: '/reviews', label: 'Reviews' },
   { to: '/about', label: 'About' },
 ];
 
@@ -22,6 +24,7 @@ export function AppNavbar() {
   const { token, logout } = useAuth();
   // RequireAuth asks the same question. The two components share one request.
   const { data: user } = useCurrentUser();
+  const { data: due } = useDueTotals();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
 
@@ -78,7 +81,15 @@ export function AppNavbar() {
                   setExpanded(false);
                 }}
               >
-                {page.label}
+                {page.label}{' '}
+                {page.to === '/reviews' &&
+                  token !== null &&
+                  due !== undefined &&
+                  due.due_count > 0 && (
+                    <Badge pill>
+                      {due.due_count} <span className="visually-hidden">due cards</span>
+                    </Badge>
+                  )}
               </Nav.Link>
             ))}
           </Nav>

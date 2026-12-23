@@ -91,8 +91,12 @@ frontend/
 │   │       ├── ReviewCard.tsx  # One card: the front, the answer and the grades
 │   │       ├── ReviewPage.test.tsx # Tests of the review page
 │   │       ├── ReviewPage.tsx  # The due cards of a deck, one at a time
+│   │       ├── ReviewsPage.test.tsx # Tests of the reviews page
+│   │       ├── ReviewsPage.tsx     # The decks with due cards
 │   │       ├── types.ts        # The type of a grade
 │   │       ├── useDueCards.ts  # The query that loads the due cards
+│   │       ├── useDueDecks.ts      # The query that loads one page of the due decks
+│   │       ├── useDueTotals.ts     # The query that counts the due cards
 │   │       ├── useReviewCard.ts    # The mutation that grades a card
 │   │       └── useReviewKeys.ts    # The keys of the review
 │   ├── shared/                 # Code that several features use

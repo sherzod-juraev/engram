@@ -8,6 +8,7 @@ import { CardsPage } from '../features/cards/CardsPage';
 import { DecksPage } from '../features/decks/DecksPage';
 import { HomePage } from '../features/home/HomePage';
 import { ReviewPage } from '../features/reviews/ReviewPage';
+import { ReviewsPage } from '../features/reviews/ReviewsPage';
 import { AppLayout } from './AppLayout';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
           { path: '/decks', element: <DecksPage /> },
           { path: '/decks/:deckId', element: <CardsPage /> },
           { path: '/decks/:deckId/review', element: <ReviewPage /> },
+          { path: '/reviews', element: <ReviewsPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
