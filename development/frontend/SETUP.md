@@ -21,6 +21,8 @@ frontend/
 │   │   │   └── AboutPage.tsx       # What the application is and who builds it
 │   │   ├── auth/               # Login and register
 │   │   │   ├── api.ts          # register and login
+│   │   │   ├── AuthCard.module.css # The animation of the card
+│   │   │   ├── AuthCard.tsx    # The frame of both pages
 │   │   │   ├── AuthContext.ts  # The context and the hook useAuth
 │   │   │   ├── AuthForm.test.tsx # Tests of AuthForm
 │   │   │   ├── AuthForm.tsx    # The form of both pages

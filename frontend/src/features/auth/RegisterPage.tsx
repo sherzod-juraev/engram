@@ -1,24 +1,42 @@
 import { useMutation } from '@tanstack/react-query';
+import { UserPlus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 
-import { register } from './api';
+import { login, register } from './api';
+import { AuthCard } from './AuthCard';
+import { useAuth } from './AuthContext';
 import { AuthForm } from './AuthForm';
 import { describeError } from './formErrors';
+import type { Credentials, TokenRead } from './types';
+
+/**
+ * Create the account and log in with it. The result is null when the account exists now but the
+ * log in failed. That failure must not look like a failed registration, because a second try
+ * would only answer that the email is already registered.
+ */
+async function registerAndLogIn(credentials: Credentials): Promise<TokenRead | null> {
+  await register(credentials);
+  return login(credentials).catch(() => null);
+}
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const auth = useAuth();
   const mutation = useMutation({
-    mutationFn: register,
-    onSuccess: () => {
-      // The answer holds no token, so the user logs in next. The state tells the login page to
-      // show a message.
-      void navigate('/login', { state: { registered: true } });
+    mutationFn: registerAndLogIn,
+    onSuccess: (token) => {
+      if (token === null) {
+        // The state tells the login page to say that the account is created.
+        void navigate('/login', { state: { registered: true } });
+        return;
+      }
+      auth.login(token.access_token);
+      void navigate('/decks');
     },
   });
 
   return (
-    <>
-      <h1>Register</h1>
+    <AuthCard title="Register" icon={UserPlus}>
       <AuthForm
         mode="register"
         isPending={mutation.isPending}
@@ -27,9 +45,9 @@ export function RegisterPage() {
           mutation.mutate({ email, password });
         }}
       />
-      <p className="mt-3">
+      <p className="mt-3 mb-0 text-center">
         Already have an account? <Link to="/login">Log in</Link>
       </p>
-    </>
+    </AuthCard>
   );
 }

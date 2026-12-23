@@ -1,8 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
+import { LogIn } from 'lucide-react';
 import { Alert } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { login } from './api';
+import { AuthCard } from './AuthCard';
 import { useAuth } from './AuthContext';
 import { AuthForm } from './AuthForm';
 import { describeError } from './formErrors';
@@ -30,8 +32,7 @@ export function LoginPage() {
   });
 
   return (
-    <>
-      <h1>Log in</h1>
+    <AuthCard title="Log in" icon={LogIn}>
       {cameFromRegistration(location.state) && (
         <Alert variant="success">Your account is created. Log in to continue.</Alert>
       )}
@@ -43,9 +44,9 @@ export function LoginPage() {
           mutation.mutate({ email, password });
         }}
       />
-      <p className="mt-3">
+      <p className="mt-3 mb-0 text-center">
         No account yet? <Link to="/register">Register</Link>
       </p>
-    </>
+    </AuthCard>
   );
 }
