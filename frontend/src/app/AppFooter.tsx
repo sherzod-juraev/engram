@@ -12,7 +12,7 @@ export function AppFooter() {
   const { author, project } = site;
 
   return (
-    <footer className="border-top bg-body-tertiary py-3 small">
+    <footer className="app-footer border-top bg-body-tertiary py-3 small">
       <Container className="d-flex flex-wrap justify-content-between gap-2">
         <span className="text-body-secondary">engram, by {author.name} with Claude</span>
         <div className="d-flex flex-wrap column-gap-3 row-gap-2">

@@ -392,12 +392,18 @@ The choice belongs to the browser and not to the account: it works before a logi
 backend, but it does not follow the user to another device. `main.tsx` applies it before the first
 render.
 
+### Links
+
+A link inside running text is underlined on hover and on keyboard focus, so that colour is not its
+only mark. A link in the header, the side panel, the footer, the breadcrumbs or a title (the class
+`title-link`) is recognized by its place. It changes its colour instead, and a ring shows the
+keyboard focus. A link that looks like a button is not underlined. The rules are in `theme.css`.
+
 ### Other styles
 
 A part that Bootstrap cannot express is styled with a CSS Module: a file named `*.module.css` that
 sits next to its component. Vite gives the classes of such a file unique names, so they cannot
-clash with other classes. `DeckCard.module.css` underlines the title of a deck only on hover and on keyboard
-focus. `HomePage.module.css` holds the columns and the animations of the landing page: the drawing
+clash with other classes. `HomePage.module.css` holds the columns and the animations of the landing page: the drawing
 of the forgetting curve, and the blocks that rise while the page scrolls, in a browser that
 supports it. A user who prefers reduced motion gets no animation.
 

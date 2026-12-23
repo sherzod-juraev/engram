@@ -1,9 +1,0 @@
-/* The title is a link. It shows the underline only when the mouse or the keyboard is on it. */
-.title {
-  text-decoration: none;
-}
-
-.title:hover,
-.title:focus-visible {
-  text-decoration: underline;
-}
