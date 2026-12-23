@@ -37,8 +37,8 @@ The imports follow six rules, and the arrows of the diagram show the allowed dir
 - `features/api.py` imports the router of every feature.
 - A feature imports `core` when it needs the settings, a database session or the current user.
 - A feature imports another feature only when the list `ALLOWED` of `tests/features/test_dependencies.py`
-  allows it, and the dependency goes in one direction. At present there are four: `cards` to `decks`, `reviews` to `cards`, and `summary` to `cards`
-  and `decks`.
+  allows it, and the dependency goes in one direction. At present there are five: `cards` to `decks`, `reviews` to `cards`, `summary` to `cards`
+  and `decks`, and `users` to `legal`.
   A feature may also import the scheduler.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
 - `migrations/env.py` imports `core` and `features/models.py`, which imports the model module of
@@ -55,6 +55,7 @@ flowchart LR
     reviews["reviews"] --> cards
     summary["summary"] --> cards
     summary --> decks
+    users["users"] --> legal["legal"]
     migrations["migrations/env.py"] --> core
     migrations --> models["features/models.py"]
     models --> feature
@@ -298,12 +299,14 @@ has these columns:
 | `email` | `varchar(254)` | Unique and always in lowercase; the check constraint `ck_users_email_lowercase` refuses any other value |
 | `password_hash` | `varchar(255)` | The Argon2id hash; the password itself is never stored |
 | `created_at` | `timestamptz` | The moment of registration; the database sets it |
+| `terms_version` | `varchar(10)` | The accepted version of the legal documents; empty for older accounts |
+| `terms_accepted_at` | `timestamptz` | When it was accepted; the check constraint `ck_users_terms_both_or_neither` fills both columns or neither |
 
 The endpoints are the contract between the backend and the frontend:
 
 | Method and path | Authentication | Request | Success | Errors |
 |:----------------|:---------------|:--------|:--------|:-------|
-| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters) | 201: `id`, `email` | 409: the email is registered; 422: invalid input |
+| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email` | 409: the email is registered; 422: invalid input, or `terms_version` is not current |
 | `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong |
 | `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email` | 401: no token, an invalid token, or a deleted user |
 
@@ -316,6 +319,10 @@ The decisions behind them:
   decide. A violation becomes `EmailAlreadyRegisteredError` and the answer 409. Two parallel
   requests with the same email cannot both succeed, which a query before the insert would not
   guarantee.
+- **Registration needs the current terms.** The client sends the version that it showed, not a
+  plain yes, so the stored value says what was accepted. `create_user` compares it with
+  `current_version` of the feature `legal` and stores it with the time of the database. Another
+  version is answered like a validation error of the field `terms_version`.
 - **The same answer for two mistakes.** An unknown email and a wrong password both give the same
   401, so the answer does not tell which of the two is wrong.
 - **The login is an OAuth2 form.** The field `username` holds the email, as the standard names it,
@@ -631,7 +638,8 @@ table`, creates the table `decks`, which needs `users`. The third, `create cards
 creates the table `cards` and the index on `deck_id`, and it needs `decks`. The fourth, `add due
 index to cards`, replaces that index by one over `deck_id` and `due`, for the query of the due
 cards. The fifth, `create reviews table`, creates the table `reviews` and its index, and it needs
-`cards`.
+`cards`. The sixth, `add accepted terms to users`, adds the accepted version of the legal
+documents and its time to `users`.
 
 ## Scheduler
 

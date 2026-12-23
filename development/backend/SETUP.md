@@ -249,7 +249,7 @@ documentation is at `/docs`. The application to start is set in `[tool.fastapi]`
 `pyproject.toml`.
 
 To try the users feature in the interactive documentation, open `/docs`, send
-`POST /auth/register` with an email and a password, press **Authorize**, enter the email and the
+`POST /auth/register` with an email, a password and the `version` of `GET /legal` as `terms_version`, press **Authorize**, enter the email and the
 password, and send `GET /users/me`. The same token works for the endpoints of `/decks` and `/cards`. This writes
 a real row into the database of `config.toml`, because only the tests roll their changes back.
 
