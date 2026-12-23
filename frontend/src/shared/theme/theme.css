@@ -80,3 +80,20 @@
   --bs-navbar-brand-color: var(--bs-link-color);
   --bs-navbar-brand-hover-color: var(--bs-link-hover-color);
 }
+
+/* The header lets the page show through it, and the blur keeps its own text readable. */
+.app-header {
+  background-color: rgba(var(--bs-tertiary-bg-rgb), 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* A link is underlined only on hover and on keyboard focus. */
+a {
+  text-decoration: none;
+}
+
+a:hover,
+a:focus-visible {
+  text-decoration: underline;
+}

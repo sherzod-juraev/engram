@@ -1,0 +1,29 @@
+{
+  "author": {
+    "name": "Sherzod Juraev",
+    "github": "https://github.com/sherzod-juraev"
+  },
+  "project": {
+    "repository": "https://github.com/sherzod-juraev/engram",
+    "license": {
+      "name": "AGPL-3.0",
+      "url": "https://github.com/sherzod-juraev/engram/blob/main/LICENSE"
+    }
+  },
+  "about": {
+    "summary": "engram is a flashcard web application that schedules reviews with spaced repetition. It uses the SM-2 algorithm.",
+    "education": {
+      "role": "a student of artificial intelligence at the Faculty of Applied Mathematics and Intelligent Technologies",
+      "university": {
+        "name": "National University of Uzbekistan named after Mirzo Ulugbek",
+        "url": "https://nuu.uz/en/"
+      },
+      "years": "2023–2027"
+    },
+    "paragraphs": [
+      "I did not start engram to make money or win anything. It is just a hobby: a chance to build something interesting and see what I learn on the way. I do not call myself an experienced engineer. I am still studying, and I plan to keep learning.",
+      "I build engram in collaboration with Claude, an AI model made by Anthropic."
+    ],
+    "builtWith": "FastAPI, PostgreSQL, React and TypeScript."
+  }
+}

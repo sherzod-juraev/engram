@@ -2,8 +2,8 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
-register page, a login page, a page of the decks, a page of the cards of one deck and a review
-page. The last three are open only to a logged-in user. The pages call the backend to register, to log in, to check who
+register page, a login page, an about page, a page of the decks, a page of the cards of one deck and
+a review page. The last three are open only to a logged-in user. The pages call the backend to register, to log in, to check who
 the user is, to read the decks and the cards of a deck, to create a deck, to change a deck, to
 delete it, to create, change and delete a card, and to review the due cards of a deck.
 
@@ -33,12 +33,13 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` holds `auth/` (the register page and the login page), `decks/` (the list of the
+`features/` holds `about/` (the about page), `auth/` (the register page and the login page), `decks/` (the list of the
 decks), `cards/` (the cards of one deck) and `reviews/` (the review of the due cards); the other
 features are added together with their first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
 pages](#pages-of-a-list), the [theme](#styling), the block of an empty list
 (`components/EmptyState.tsx`), the
-breadcrumbs and the helpers for tests.
+breadcrumbs, the GitHub icon, the [personal texts and links](#personal-texts-and-links) and the helpers for
+tests.
 
 The import rules are the same as in the backend:
 
@@ -99,22 +100,33 @@ page is not loaded again.
 | `/` | Redirects to `/decks` with a token, and to `/login` without one (`HomeRedirect`) |
 | `/login` | `LoginPage` in `features/auth/` |
 | `/register` | `RegisterPage` in `features/auth/` |
+| `/about` | `AboutPage` in `features/about/`, open to everyone |
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
 | `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
 
-All pages are children of `AppLayout`. It draws the bar at the top (`AppNavbar`: the name of the
-application, the theme menu and, for a logged-in user, the email and the button "Log out"), then
-the Bootstrap `Container` with the page of the current address in its `Outlet`. The bar stays in
-view while the page scrolls, and a narrow screen hides the email. The `ScrollRestoration` of React
-Router opens a new page at the top, also another page of a list, and Back returns to the old
-position.
+All pages are children of `AppLayout`. It draws the header (`AppNavbar`), the Bootstrap
+`Container` with the page of the current address in its `Outlet`, and the footer (`AppFooter`). A
+short page still has its footer at the bottom of the window. The header holds the name of the
+application, the links "Decks" and "About", the theme menu and the link "Log in" or, for a
+logged-in user, the email and the button "Log out". It stays in view while the page scrolls, and
+the page shows through its blurred background. A narrow screen hides the email and puts the links
+into a menu that a button opens. The `ScrollRestoration` of React Router opens a new page at the
+top, also another page of a list, and Back returns to the old position.
 
 `App` creates the router with `createBrowserRouter` and the query client once, when the module is
 loaded, and gives them to `RouterProvider` and `QueryClientProvider`. `AuthProvider` sits between
 the two, so that every page can read the login. If `App` created them while
 it renders, every render would start with a new router and an empty cache.
+
+## Personal texts and links
+
+`shared/content/site.json` holds what changes with the author or the project and not with the code:
+the name of the author, the links to the profile, the repository and the license, and the texts of
+the about page. The about page and the footer import the file, so it is part of the build, and a
+change needs a new build. TypeScript reads the shape of the file, so a removed or misspelled field
+fails the type check. Headings and names of buttons stay in the components. The file is public.
 
 ## Server data
 
