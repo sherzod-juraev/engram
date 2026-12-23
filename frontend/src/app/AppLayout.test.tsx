@@ -1,9 +1,10 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { readToken, saveToken } from '../features/auth/tokenStorage';
+import site from '../shared/content/site.json';
 import { mockApi, respondWith } from '../shared/testing/mockApi';
 import { renderWithProviders } from '../shared/testing/renderWithProviders';
 import { AppLayout } from './AppLayout';
@@ -13,6 +14,7 @@ const routes = [
     element: <AppLayout />,
     children: [
       { path: '/page', element: <h1>A page</h1> },
+      { path: '/decks', element: <h1>Decks stub</h1> },
       { path: '/login', element: <h1>Login stub</h1> },
     ],
   },
@@ -28,6 +30,39 @@ describe('AppLayout', () => {
     expect(screen.getByRole('heading', { name: 'A page' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('links to the pages, to the login and to the source code', () => {
+    renderWithProviders(routes, '/page', AuthProvider);
+
+    expect(screen.getByRole('link', { name: 'Decks' })).toHaveAttribute('href', '/decks');
+    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/about');
+    expect(footer.getByRole('link', { name: 'Source code' })).toHaveAttribute(
+      'href',
+      site.project.repository,
+    );
+    expect(footer.getByRole('link', { name: 'GitHub profile' })).toHaveAttribute(
+      'href',
+      site.author.github,
+    );
+    expect(footer.getByRole('link', { name: site.project.license.name })).toHaveAttribute(
+      'href',
+      site.project.license.url,
+    );
+  });
+
+  it('opens the menu of a narrow screen and closes it after a link', async () => {
+    renderWithProviders(routes, '/page', AuthProvider);
+    const user = userEvent.setup();
+    const toggle = screen.getByRole('button', { name: 'Toggle navigation' });
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('link', { name: 'Decks' }));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('starts a new page at the top', async () => {

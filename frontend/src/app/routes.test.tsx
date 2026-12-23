@@ -41,6 +41,12 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { name: 'Register' })).toBeInTheDocument();
   });
 
+  it('shows the about page at /about without a token', async () => {
+    renderWithProviders(routes, '/about', AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: 'About' })).toBeInTheDocument();
+  });
+
   it('shows the decks page at /decks to a logged-in user', async () => {
     saveToken('tok');
     answerAsLoggedInUser();
