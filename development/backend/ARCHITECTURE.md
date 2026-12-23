@@ -13,7 +13,7 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, adds the CORS middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
 | Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication, the CORS middleware and the pagination of lists |
-| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews` and `summary` |
+| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews`, `summary` and `legal` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
@@ -577,6 +577,26 @@ The decisions behind it:
   attribute.
 - **The dependency goes from `summary` to `cards` and `decks` and never back.** The list `ALLOWED`
   of `tests/features/test_dependencies.py` names both.
+
+### Legal
+
+The feature `legal` serves the Terms of Service and the Privacy Policy. It has no table. The text
+of both documents and the one version that they share are in
+[`documents.json`](../../backend/engram/features/legal/documents.json), so a change of the wording
+needs no change of the code.
+
+| Module | Content |
+|:-------|:--------|
+| `documents.json` | The version and the two documents, each a title and a list of sections with paragraphs |
+| `schemas.py` | `LegalRead` and its parts, which check the file and describe the response |
+| `service.py` | `get_legal_documents`, which reads the file once, and `current_version` |
+| `router.py` | `GET /legal`, open without a token |
+
+- **The documents are in the backend.** The frontend shows what the endpoint returns, so the text
+  that a visitor reads and the version that the backend knows cannot disagree.
+- **The version is a date.** A change of either document changes it. Earlier texts are in the
+  history of git.
+- **Other features use `current_version`** and do not read the file.
 
 ## Migrations
 
