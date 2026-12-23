@@ -25,6 +25,18 @@ A flashcard web application that schedules reviews with spaced repetition.
 
 ## Quick start
 
+### With Docker
+
+With [Docker](https://docs.docker.com/get-docker/) alone, run in the root folder:
+
+```bash
+docker compose up --build
+```
+
+It starts PostgreSQL, applies the migrations and starts the backend on
+`http://127.0.0.1:8000`. The frontend is not part of it yet; see below. This setup is for local
+use and is not a deployment.
+
 ### Backend
 
 The backend needs [uv](https://docs.astral.sh/uv/) and a PostgreSQL 16 server
