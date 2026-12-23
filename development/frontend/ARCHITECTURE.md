@@ -75,7 +75,7 @@ one place.
 - `json` sends a JSON body, and `form` sends a form body (`application/x-www-form-urlencoded`).
   The two are never used together. The login endpoint of the backend needs the form.
 - `token` adds the header `Authorization: Bearer <token>`.
-- `method` is `GET` without a body and `POST` with a body, and it can be set for `PATCH` and
+- `method` is `GET` without a body and `POST` with a body, and it can be set for `PUT`, `PATCH` and
   `DELETE`.
 
 The caller names the type of the answer, for example `apiRequest<UserRead>('/users/me')`.
@@ -106,6 +106,7 @@ page is not loaded again.
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
 | `/settings` | `SettingsPage` in `features/settings/`, behind `RequireAuth` |
+| `/profile` | `ProfilePage` in `features/profile/`, behind `RequireAuth` |
 | `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | `/reviews` | `ReviewsPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
@@ -117,7 +118,8 @@ with the page and cannot be closed. A
 short page still has its footer at the bottom of the window. The header holds the name of the
 application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the
 controls of the account. A visitor gets the theme menu and the links "Sign in" and "Sign up". A logged-in user gets
-the email, the link to the settings and the button "Sign out"; the theme is chosen on the settings page. The header
+the name (the email if there is no name), the links to the profile and the settings and the button
+"Sign out"; the theme is chosen on the settings page. The header
 stays in view while the page scrolls, and the page shows through its blurred background. The blur
 is on a pseudo-element of the header, because a filter on the header itself would keep the side
 panel inside it.
@@ -369,6 +371,24 @@ follows before the screen is drawn again. The buttons are off until the due card
 read fails, the page shows the error instead of the old list, which may still start with the
 graded card. A review also changes the cards of the deck and the number of due cards of the deck,
 so `useReviewCard` marks both as out of date.
+
+## Profile
+
+The page `/profile` has three forms, each with its own request, so a mistake in one does not stop
+the others.
+
+| File | What it does |
+|:-----|:-------------|
+| `features/profile/api.ts` | `PATCH /users/me`, `PUT /users/me/email` and `PUT /users/me/password`. |
+| `features/profile/NameForm.tsx`, `EmailForm.tsx`, `PasswordForm.tsx` | One card each. The new email and the new password are typed twice; the repeated value stays in the browser. |
+| `features/profile/errors.ts` | Puts the messages of the server beside the fields. |
+| `features/profile/ProfileForm.tsx`, `TextField.tsx` | The card of a form and a labelled input. |
+| `features/auth/displayName.ts` | The name for the header, or the email. |
+
+A change of the names or the email puts the answer into the cache of `GET /users/me`, so the header
+changes at once. A change of the password ends every earlier token, also the one of this browser,
+so the page stores the token of the answer. It cancels the running queries first, because a 401 of
+a request with the old token would sign the user out.
 
 ## Styling
 

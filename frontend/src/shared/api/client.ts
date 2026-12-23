@@ -1,7 +1,7 @@
 import { getApiUrl } from './config';
 import { ApiError, apiErrorFromBody } from './errors';
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A request may have a JSON body or a form body, never both. */
 type Body = { json?: unknown; form?: never } | { json?: never; form?: Record<string, string> };

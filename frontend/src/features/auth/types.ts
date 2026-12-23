@@ -13,6 +13,9 @@ export interface Registration extends Credentials {
 export interface UserRead {
   id: string;
   email: string;
+  /** Null until the user gives a name. */
+  first_name: string | null;
+  last_name: string | null;
 }
 
 /** The answer of POST /auth/login. */
