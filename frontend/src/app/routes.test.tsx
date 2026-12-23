@@ -94,21 +94,25 @@ describe('routes', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
-  it('redirects / to /login without a token', async () => {
+  it('shows the home page at / without a token', async () => {
     const { router } = renderWithProviders(routes, '/', AuthProvider);
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/login');
+    expect(
+      await screen.findByRole('heading', { name: 'Remember what you learn.' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 
-  it('redirects / to /decks with a token', async () => {
+  it('keeps a logged-in user on the home page', async () => {
     saveToken('tok');
     answerAsLoggedInUser();
 
     const { router } = renderWithProviders(routes, '/', AuthProvider);
 
-    expect(await screen.findByRole('heading', { name: 'Decks' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/decks');
+    expect(
+      await screen.findByRole('heading', { name: 'Remember what you learn.' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('asks the backend once, although the navbar and the guard both need the user', async () => {

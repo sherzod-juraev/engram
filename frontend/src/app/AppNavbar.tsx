@@ -8,6 +8,7 @@ import { useCurrentUser } from '../features/auth/useCurrentUser';
 import { ThemeMenu } from '../shared/theme/ThemeMenu';
 
 const PAGES = [
+  { to: '/', label: 'Home' },
   { to: '/decks', label: 'Decks' },
   { to: '/about', label: 'About' },
 ];

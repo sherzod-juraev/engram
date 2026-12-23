@@ -35,6 +35,7 @@ describe('AppLayout', () => {
   it('links to the pages, to the login and to the source code', () => {
     renderWithProviders(routes, '/page', AuthProvider);
 
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Decks' })).toHaveAttribute('href', '/decks');
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
     const footer = within(screen.getByRole('contentinfo'));

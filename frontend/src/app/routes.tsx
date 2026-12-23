@@ -6,9 +6,9 @@ import { RegisterPage } from '../features/auth/RegisterPage';
 import { RequireAuth } from '../features/auth/RequireAuth';
 import { CardsPage } from '../features/cards/CardsPage';
 import { DecksPage } from '../features/decks/DecksPage';
+import { HomePage } from '../features/home/HomePage';
 import { ReviewPage } from '../features/reviews/ReviewPage';
 import { AppLayout } from './AppLayout';
-import { HomeRedirect } from './HomeRedirect';
 import { NotFoundPage } from './NotFoundPage';
 
 /**
@@ -20,7 +20,7 @@ export const routes: RouteObject[] = [
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <HomeRedirect /> },
+      { path: '/', element: <HomePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/about', element: <AboutPage /> },
