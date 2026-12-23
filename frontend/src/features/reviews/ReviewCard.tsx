@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Alert, Button, Card as BootstrapCard } from 'react-bootstrap';
+import { useRef, useState } from 'react';
+import { Alert, Button, Card as BootstrapCard, Col, Row } from 'react-bootstrap';
 
 import type { Card } from '../cards/types';
 import type { Grade } from './types';
+import { useReviewKeys } from './useReviewKeys';
 import { useReviewCard } from './useReviewCard';
 
 /** The four grades with their labels and colors, from the worst answer to the best. */
@@ -13,8 +14,18 @@ const GRADES: { grade: Grade; label: string; variant: string }[] = [
   { grade: 'easy', label: 'Easy', variant: 'outline-success' },
 ];
 
+/** The name of a key next to its action. A narrow screen is a touch screen, so it hides it. */
+function KeyHint({ children }: { children: string }) {
+  return (
+    <span className="d-none d-sm-inline ms-2 small opacity-75" aria-hidden="true">
+      {children}
+    </span>
+  );
+}
+
 /**
- * One card under review: the front, then on request the back and the four grades.
+ * One card under review: the front, then on request the back and the four grades. Space shows the
+ * answer, and the keys 1 to 4 give the grades in the order of the buttons.
  *
  * Whether the answer is shown is state of the screen only, and the backend never learns it. The
  * page gives every card its own component, so the next card starts with its answer hidden.
@@ -22,49 +33,87 @@ const GRADES: { grade: Grade; label: string; variant: string }[] = [
 export function ReviewCard({ card }: { card: Card }) {
   const [isAnswerShown, setAnswerShown] = useState(false);
   const mutation = useReviewCard(card.deck_id);
+  // `isPending` reaches the screen a moment after a grade is sent, and a second key press can come
+  // before that. A ref changes at once, so it lets only one grade through.
+  const isSent = useRef(false);
+
+  function showAnswer() {
+    setAnswerShown(true);
+  }
+
+  function sendGrade(grade: Grade) {
+    if (isSent.current) {
+      return;
+    }
+    isSent.current = true;
+    mutation.mutate(
+      { cardId: card.id, grade },
+      {
+        onError: () => {
+          isSent.current = false;
+        },
+      },
+    );
+  }
+
+  useReviewKeys({
+    isAnswerShown,
+    onShowAnswer: showAnswer,
+    onGrade: (index) => {
+      const chosen = GRADES[index];
+      if (chosen !== undefined) {
+        sendGrade(chosen.grade);
+      }
+    },
+  });
 
   return (
     <>
       {mutation.error !== null && (
         <Alert variant="danger">The grade was not saved: {mutation.error.message}.</Alert>
       )}
-      <BootstrapCard className="mb-3">
-        <BootstrapCard.Body className="text-break" style={{ whiteSpace: 'pre-line' }}>
-          <BootstrapCard.Subtitle className="text-muted small mb-1">Front</BootstrapCard.Subtitle>
-          <BootstrapCard.Text className="fs-5">{card.front}</BootstrapCard.Text>
+      <BootstrapCard className="mb-3 shadow-sm">
+        <BootstrapCard.Body
+          className="p-4 text-break"
+          style={{ whiteSpace: 'pre-line', minHeight: '16rem' }}
+        >
+          <BootstrapCard.Subtitle className="text-muted small mb-2">Front</BootstrapCard.Subtitle>
+          <BootstrapCard.Text className="fs-4">{card.front}</BootstrapCard.Text>
           {isAnswerShown && (
             <>
               <hr />
-              <BootstrapCard.Subtitle className="text-muted small mb-1">
+              <BootstrapCard.Subtitle className="text-muted small mb-2">
                 Back
               </BootstrapCard.Subtitle>
-              <BootstrapCard.Text className="fs-5 mb-0">{card.back}</BootstrapCard.Text>
+              <BootstrapCard.Text className="fs-4 mb-0">{card.back}</BootstrapCard.Text>
             </>
           )}
         </BootstrapCard.Body>
       </BootstrapCard>
       {isAnswerShown ? (
-        <div className="d-flex flex-wrap gap-2">
-          {GRADES.map(({ grade, label, variant }) => (
-            <Button
-              key={grade}
-              variant={variant}
-              disabled={mutation.isPending}
-              onClick={() => {
-                mutation.mutate({ cardId: card.id, grade });
-              }}
-            >
-              {label}
-            </Button>
+        <Row xs={2} sm={4} className="g-2">
+          {GRADES.map(({ grade, label, variant }, index) => (
+            <Col key={grade}>
+              <Button
+                variant={variant}
+                size="lg"
+                className="w-100"
+                aria-keyshortcuts={String(index + 1)}
+                disabled={mutation.isPending}
+                onClick={() => {
+                  sendGrade(grade);
+                }}
+              >
+                {label}
+                <KeyHint>{String(index + 1)}</KeyHint>
+              </Button>
+            </Col>
           ))}
-        </div>
+        </Row>
       ) : (
-        <Button
-          onClick={() => {
-            setAnswerShown(true);
-          }}
-        >
+        <Button size="lg" className="w-100" aria-keyshortcuts="Space" onClick={showAnswer}>
           Show answer
+          <KeyHint>Space</KeyHint>
         </Button>
       )}
     </>
