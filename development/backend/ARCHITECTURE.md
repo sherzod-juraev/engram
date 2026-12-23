@@ -13,7 +13,7 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, adds the CORS middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
 | Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication, the CORS middleware and the pagination of lists |
-| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews`, `summary` and `legal` |
+| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews`, `summary`, `legal` and `settings` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
@@ -605,6 +605,28 @@ needs no change of the code.
   history of git.
 - **Other features use `current_version`** and do not read the file.
 
+### Settings
+
+The feature `settings` stores the appearance settings of a user. It imports no other feature.
+
+| Column | Type | Content |
+|:-------|:-----|:--------|
+| `user_id` | `uuid` | The primary key and the foreign key to `users.id`; deleting the user deletes the row |
+| `theme` | `varchar(10)` | `system`, `light` or `dark` |
+| `accent` | `varchar(10)` | `indigo`, `green`, `rose` or `amber` |
+| `animations` | `varchar(10)` | `system` or `off` |
+
+| Endpoint | Authentication | Request | Success | Errors |
+|:---------|:---------------|:--------|:--------|:-------|
+| `GET /settings` | token | none | 200: `theme`, `accent`, `animations` | 401 |
+| `PATCH /settings` | token | JSON: any of the three fields | 200: all the settings | 401; 422: an unknown field or value |
+| `DELETE /settings` | token | none | 200: the defaults | 401 |
+
+- **No row means the defaults.** They are written once, in `service.py`, so an old account needs
+  no data and a reset only deletes the row.
+- **A change is one statement.** `INSERT ... ON CONFLICT DO UPDATE` creates the row or changes
+  the named columns, so two requests at the same moment cannot collide.
+
 ## Migrations
 
 [Alembic](https://alembic.sqlalchemy.org/) records every change of the database schema as a
@@ -639,7 +661,8 @@ creates the table `cards` and the index on `deck_id`, and it needs `decks`. The 
 index to cards`, replaces that index by one over `deck_id` and `due`, for the query of the due
 cards. The fifth, `create reviews table`, creates the table `reviews` and its index, and it needs
 `cards`. The sixth, `add accepted terms to users`, adds the accepted version of the legal
-documents and its time to `users`.
+documents and its time to `users`. The seventh, `create user settings table`, creates the
+table `user_settings`, which needs `users`.
 
 ## Scheduler
 

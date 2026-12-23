@@ -34,6 +34,11 @@ backend/
 │   │   │   ├── router.py       # POST /cards/{card_id}/reviews
 │   │   │   ├── schemas.py      # ReviewCreate and GradeName
 │   │   │   └── service.py      # review_card
+│   │   ├── settings/           # The appearance settings of a user
+│   │   │   ├── models.py       # The model UserSettings
+│   │   │   ├── router.py       # GET, PATCH and DELETE /settings
+│   │   │   ├── schemas.py      # SettingsRead and SettingsUpdate
+│   │   │   └── service.py      # get_settings, update_settings and reset_settings
 │   │   ├── summary/            # The numbers of cards of the decks; read-only, it has no model
 │   │   │   ├── router.py       # GET /summary/decks and GET /summary/due
 │   │   │   ├── schemas.py      # DeckSummaryRead
@@ -62,6 +67,7 @@ backend/
 │   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
 │   │   ├── legal/              # Tests of the documents and the endpoint
 │   │   ├── reviews/            # Tests of the model, the schema, the service, the endpoint and the lock of reviews
+│   │   ├── settings/           # Tests of the model, the service and the endpoints of settings
 │   │   ├── summary/            # Tests of the service and the endpoint of the summaries
 │   │   ├── users/              # Tests of the model, the service and the endpoints of users
 │   │   ├── conftest.py         # Fixtures: a session, a client and two users (alice and bob)
