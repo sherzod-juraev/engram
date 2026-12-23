@@ -6,17 +6,19 @@ import { jsonResponse, mockApi } from '../../shared/testing/mockApi';
 import { renderWithProviders } from '../../shared/testing/renderWithProviders';
 import { AuthProvider } from '../auth/AuthProvider';
 import { saveToken } from '../auth/tokenStorage';
-import { DeckForm } from './DeckForm';
+import { CreateDeckModal } from './CreateDeckModal';
 
-describe('DeckForm', () => {
+describe('CreateDeckModal', () => {
   const fetchMock = mockApi();
   const onCreated = vi.fn();
+  const onClose = vi.fn();
 
   function renderForm() {
     saveToken('tok');
     onCreated.mockReset();
+    onClose.mockReset();
     return renderWithProviders(
-      [{ path: '/', element: <DeckForm onCreated={onCreated} /> }],
+      [{ path: '/', element: <CreateDeckModal onClose={onClose} onCreated={onCreated} /> }],
       '/',
       AuthProvider,
     );
@@ -37,6 +39,12 @@ describe('DeckForm', () => {
     expect(screen.getByLabelText('Title')).toBeInTheDocument();
     expect(screen.getByLabelText('Description (optional)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create deck' })).toBeEnabled();
+  });
+
+  it('puts the cursor into the title', () => {
+    renderForm();
+
+    expect(screen.getByLabelText('Title')).toHaveFocus();
   });
 
   it('stops the browser from sending the form itself', () => {
@@ -67,7 +75,7 @@ describe('DeckForm', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer tok');
   });
 
-  it('clears the fields and tells the page after a success', async () => {
+  it('tells the page and closes after a success', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(201, { id: '1', title: 'Biology', description: '', created_at: 'now' }),
     );
@@ -78,8 +86,7 @@ describe('DeckForm', () => {
     await vi.waitFor(() => {
       expect(onCreated).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByLabelText('Title')).toHaveValue('');
-    expect(screen.getByLabelText('Description (optional)')).toHaveValue('');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('disables the button while the request runs', async () => {

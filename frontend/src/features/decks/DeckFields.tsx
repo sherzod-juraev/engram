@@ -11,6 +11,8 @@ interface DeckFieldsProps {
   messages: DeckFormMessages;
   onTitleChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
+  /** Puts the cursor into the first field when the fields appear. */
+  autoFocus?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export function DeckFields({
   messages,
   onTitleChange,
   onDescriptionChange,
+  autoFocus = false,
 }: DeckFieldsProps) {
   return (
     <>
@@ -34,6 +37,7 @@ export function DeckFields({
         <Form.Label>Title</Form.Label>
         <Form.Control
           required
+          autoFocus={autoFocus}
           maxLength={100}
           autoComplete="off"
           value={title}

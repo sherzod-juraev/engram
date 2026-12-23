@@ -319,17 +319,19 @@ describe('DecksPage', () => {
 
     async function createDeck(title: string) {
       const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'New deck' }));
       await user.type(screen.getByLabelText('Title'), title);
       await user.click(screen.getByRole('button', { name: 'Create deck' }));
     }
 
-    it('shows the form, also to a user without decks', async () => {
+    it('opens the dialog from the empty state of a user without decks', async () => {
       serveDecks([]);
 
       renderPage();
 
       expect(await screen.findByText('You have no decks yet.')).toBeInTheDocument();
-      expect(screen.getByLabelText('Title')).toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Create your first deck' }));
+      expect(screen.getByRole('dialog', { name: 'New deck' })).toBeInTheDocument();
     });
 
     it('shows the new deck first in the list', async () => {
@@ -347,7 +349,7 @@ describe('DecksPage', () => {
         ).toBeVisible();
       });
       expect(screen.getAllByRole('listitem')).toHaveLength(3);
-      expect(screen.getByLabelText('Title')).toHaveValue('');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('goes back to page 1 when the user created the deck on a later page', async () => {
