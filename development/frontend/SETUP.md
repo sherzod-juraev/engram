@@ -86,6 +86,12 @@ frontend/
 │   │   │   ├── HomePage.module.css # The columns and the animations
 │   │   │   ├── HomePage.test.tsx   # Tests of the landing page
 │   │   │   └── HomePage.tsx        # The landing page
+│   │   ├── legal/              # The Terms of Service and the Privacy Policy
+│   │   │   ├── api.ts          # The call of GET /legal
+│   │   │   ├── LegalPage.test.tsx # Tests of the legal pages
+│   │   │   ├── LegalPage.tsx   # One document with its version date
+│   │   │   ├── types.ts        # The types of the documents
+│   │   │   └── useLegalDocuments.ts # The query that loads both documents
 │   │   └── reviews/            # The review of the due cards
 │   │       ├── api.ts          # Reads the due cards and sends a grade
 │   │       ├── ReviewCard.tsx  # One card: the front, the answer and the grades

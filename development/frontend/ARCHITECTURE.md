@@ -2,7 +2,7 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
-register page, a login page, a home page, an about page, a page of the decks, a page of the cards of one deck, a
+register page, a login page, a home page, an about page, pages for the terms of service and the privacy policy, a page of the decks, a page of the cards of one deck, a
 review page and a reviews page. The last four are open only to a logged-in user. The pages call the backend to register, to log in, to check who
 the user is, to read the decks and the cards of a deck, to create a deck, to change a deck, to
 delete it, to create, change and delete a card, and to review the due cards of a deck.
@@ -33,7 +33,7 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` holds `about/` (the about page), `auth/` (the register page and the login page), `home/` (the landing page), `decks/` (the list of the
+`features/` holds `about/` (the about page), `auth/` (the register page and the login page), `home/` (the landing page), `legal/` (the terms of service and the privacy policy), `decks/` (the list of the
 decks), `cards/` (the cards of one deck) and `reviews/` (the review of the due cards); the other
 features are added together with their first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
 pages](#pages-of-a-list), the [theme](#styling), the block of an empty list
@@ -102,6 +102,7 @@ page is not loaded again.
 | `/login` | `LoginPage` in `features/auth/` |
 | `/register` | `RegisterPage` in `features/auth/` |
 | `/about` | `AboutPage` in `features/about/`, open to everyone |
+| `/terms`, `/privacy` | `LegalPage` in `features/legal/`, open to everyone. The text and the version come from `GET /legal` |
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
 | `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
@@ -136,7 +137,7 @@ fails the type check. Headings and names of buttons stay in the components. The 
 and the cache. It sends no request itself; its query function calls `apiRequest`. The function
 `createQueryClient` in `src/shared/api/queryClient.ts` sets one rule. An answer with a status from
 400 to 499 is not repeated, because the same request fails again. Any other failure, such as a
-network failure or a server error, is repeated up to two times. Two queries exist: the current
+network failure or a server error, is repeated up to two times. Among the queries are the current
 user (`useCurrentUser`) and the decks (`useDeckSummaries`, a list in pages; see [decks](#decks)).
 
 ## Authentication

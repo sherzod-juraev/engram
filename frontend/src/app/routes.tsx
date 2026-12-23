@@ -7,6 +7,7 @@ import { RequireAuth } from '../features/auth/RequireAuth';
 import { CardsPage } from '../features/cards/CardsPage';
 import { DecksPage } from '../features/decks/DecksPage';
 import { HomePage } from '../features/home/HomePage';
+import { LegalPage } from '../features/legal/LegalPage';
 import { ReviewPage } from '../features/reviews/ReviewPage';
 import { ReviewsPage } from '../features/reviews/ReviewsPage';
 import { AppLayout } from './AppLayout';
@@ -25,6 +26,8 @@ export const routes: RouteObject[] = [
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/about', element: <AboutPage /> },
+      { path: '/terms', element: <LegalPage kind="terms" /> },
+      { path: '/privacy', element: <LegalPage kind="privacy" /> },
       {
         element: <RequireAuth />,
         children: [
