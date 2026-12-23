@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -86,7 +86,9 @@ describe('CardsPage', () => {
     expect(screen.getByText('mitochondria')).toBeInTheDocument();
     expect(screen.getByText('Makes energy')).toBeInTheDocument();
     expect(screen.getByText('nucleus')).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      within(screen.getByRole('list', { name: 'Cards of the deck' })).getAllByRole('listitem'),
+    ).toHaveLength(2);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -141,7 +143,7 @@ describe('CardsPage', () => {
     renderPage();
     await screen.findByText('First');
 
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Pages of cards' })).not.toBeInTheDocument();
   });
 
   it('opens the next page on Next and puts the page in the address', async () => {
@@ -227,7 +229,7 @@ describe('CardsPage', () => {
 
     expect(await screen.findByText('This deck has no cards yet.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Biology' })).toBeInTheDocument();
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Cards of the deck' })).not.toBeInTheDocument();
   });
 
   it('says that the deck was not found when the deck answers 404', async () => {

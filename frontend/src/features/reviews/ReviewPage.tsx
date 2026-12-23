@@ -2,6 +2,7 @@ import { Alert, Button, Spinner } from 'react-bootstrap';
 import { Link, useParams } from 'react-router';
 
 import { ApiError } from '../../shared/api/errors';
+import { Breadcrumbs } from '../../shared/components/Breadcrumbs';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { useDeck } from '../decks/useDeck';
 import { ReviewCard } from './ReviewCard';
@@ -23,18 +24,20 @@ export function ReviewPage() {
   const deck = useDeck(deckId);
   const due = useDueCards(deckId);
 
-  const backLink = (
-    <p>
-      <Link to={`/decks/${deckId}`}>&larr; Cards</Link>
-    </p>
+  const breadcrumbs = (
+    <Breadcrumbs
+      items={[
+        { label: 'Decks', to: '/decks' },
+        { label: deck.data?.title ?? 'Cards', to: `/decks/${deckId}` },
+        { label: 'Review' },
+      ]}
+    />
   );
 
   if (isNotFound(deck.error) || isNotFound(due.error)) {
     return (
       <>
-        <p>
-          <Link to="/decks">&larr; Decks</Link>
-        </p>
+        <Breadcrumbs items={[{ label: 'Decks', to: '/decks' }, { label: 'Deck not found' }]} />
         <h1 className="mb-4">Deck not found</h1>
         <p>The deck was not found. It may have been deleted.</p>
       </>
@@ -48,7 +51,7 @@ export function ReviewPage() {
   if (due.error !== null) {
     return (
       <>
-        {backLink}
+        {breadcrumbs}
         {heading}
         <Alert variant="danger">
           <p>We could not load the due cards: {due.error.message}.</p>
@@ -69,7 +72,7 @@ export function ReviewPage() {
   if (deck.isPending || due.isPending) {
     return (
       <>
-        {backLink}
+        {breadcrumbs}
         <Spinner animation="border" role="status">
           <span className="visually-hidden">Loading the review...</span>
         </Spinner>
@@ -82,7 +85,7 @@ export function ReviewPage() {
   return (
     // A narrow column in the middle, so the eyes and the mouse travel less.
     <div className="mx-auto" style={{ maxWidth: '42rem' }}>
-      {backLink}
+      {breadcrumbs}
       {heading}
       {card === undefined ? (
         <EmptyState title="No card of this deck is due now.">
