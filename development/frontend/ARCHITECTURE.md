@@ -2,7 +2,7 @@
 
 This document describes the frontend as it exists now. The frontend is a single-page application:
 the browser loads one HTML page, and React draws everything else. Today the application has a
-register page, a login page, an about page, a page of the decks, a page of the cards of one deck and
+register page, a login page, a home page, an about page, a page of the decks, a page of the cards of one deck and
 a review page. The last three are open only to a logged-in user. The pages call the backend to register, to log in, to check who
 the user is, to read the decks and the cards of a deck, to create a deck, to change a deck, to
 delete it, to create, change and delete a card, and to review the due cards of a deck.
@@ -33,7 +33,7 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` holds `about/` (the about page), `auth/` (the register page and the login page), `decks/` (the list of the
+`features/` holds `about/` (the about page), `auth/` (the register page and the login page), `home/` (the landing page), `decks/` (the list of the
 decks), `cards/` (the cards of one deck) and `reviews/` (the review of the due cards); the other
 features are added together with their first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
 pages](#pages-of-a-list), the [theme](#styling), the block of an empty list
@@ -48,7 +48,8 @@ The import rules are the same as in the backend:
   agreed first; two features never import each other.
 - `app/` may import everything.
 
-Today three features import another one. `decks` imports `auth`: its hooks read the token with
+Today four features import another one. `home` imports `auth`, to lead a visitor and a logged-in
+user to different pages. `decks` imports `auth`: its hooks read the token with
 `useAuth`. `cards` imports `auth` for the same reason, and `decks` for the title of the deck above
 its cards (`useDeck`). `reviews` imports `auth`, `decks` and `cards`, and neither of them imports
 `reviews`: they link to the review page with an address. `auth` never imports `decks` or `cards`, and `decks` never imports `cards`:
@@ -97,7 +98,7 @@ page is not loaded again.
 
 | Path | Page |
 |:-----|:-----|
-| `/` | Redirects to `/decks` with a token, and to `/login` without one (`HomeRedirect`) |
+| `/` | `HomePage` in `features/home/`, open to everyone |
 | `/login` | `LoginPage` in `features/auth/` |
 | `/register` | `RegisterPage` in `features/auth/` |
 | `/about` | `AboutPage` in `features/about/`, open to everyone |
@@ -109,7 +110,7 @@ page is not loaded again.
 All pages are children of `AppLayout`. It draws the header (`AppNavbar`), the Bootstrap
 `Container` with the page of the current address in its `Outlet`, and the footer (`AppFooter`). A
 short page still has its footer at the bottom of the window. The header holds the name of the
-application, the links "Decks" and "About", the theme menu and the link "Log in" or, for a
+application, the links "Home", "Decks" and "About", the theme menu and the link "Log in" or, for a
 logged-in user, the email and the button "Log out". It stays in view while the page scrolls, and
 the page shows through its blurred background. A narrow screen hides the email and puts the links
 into a menu that a button opens. The `ScrollRestoration` of React Router opens a new page at the
@@ -368,8 +369,10 @@ render.
 
 A part that Bootstrap cannot express is styled with a CSS Module: a file named `*.module.css` that
 sits next to its component. Vite gives the classes of such a file unique names, so they cannot
-clash with other classes. The only one is `DeckCard.module.css`: the title of a deck is underlined
-only on hover and on keyboard focus.
+clash with other classes. `DeckCard.module.css` underlines the title of a deck only on hover and on keyboard
+focus. `HomePage.module.css` holds the columns and the animations of the landing page: the drawing
+of the forgetting curve, and the blocks that rise while the page scrolls, in a browser that
+supports it. A user who prefers reduced motion gets no animation.
 
 ### Icons and breadcrumbs
 

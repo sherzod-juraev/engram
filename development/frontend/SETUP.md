@@ -9,13 +9,16 @@ frontend/
 │   │   ├── App.test.tsx        # Tests of App
 │   │   ├── App.tsx             # The root component: the providers and the router
 │   │   ├── AppLayout.test.tsx  # Tests of the frame and the logout
+│   │   ├── AppFooter.tsx       # The bar at the bottom
 │   │   ├── AppLayout.tsx       # The frame of every page
 │   │   ├── AppNavbar.tsx       # The bar at the top
-│   │   ├── HomeRedirect.tsx    # The address / leads to the decks or to the login
 │   │   ├── NotFoundPage.tsx    # The page of an unknown address
 │   │   ├── routes.test.tsx     # Tests of the routes
 │   │   └── routes.tsx          # The list of pages
 │   ├── features/               # One folder for each feature
+│   │   ├── about/              # The about page
+│   │   │   ├── AboutPage.test.tsx  # Tests of the about page
+│   │   │   └── AboutPage.tsx       # What the application is and who builds it
 │   │   ├── auth/               # Login and register
 │   │   │   ├── api.ts          # register and login
 │   │   │   ├── AuthContext.ts  # The context and the hook useAuth
@@ -39,12 +42,12 @@ frontend/
 │   │   │   ├── api.ts          # The calls to the backend for the cards
 │   │   │   ├── cardCache.ts    # The query key of the pages and the refresh of the cache
 │   │   │   ├── CardFields.tsx  # The front and the back inputs
-│   │   │   ├── CardForm.test.tsx # Tests of the form that creates a card
-│   │   │   ├── CardForm.tsx    # The form that creates a card
+│   │   │   ├── CreateCardModal.test.tsx # Tests of the dialog that creates cards
+│   │   │   ├── CreateCardModal.tsx # The dialog that creates cards
 │   │   │   ├── CardItem.test.tsx # Tests of CardItem
 │   │   │   ├── CardItem.tsx    # One card with both sides
 │   │   │   ├── CardsPage.test.tsx # Tests of the page of the cards
-│   │   │   ├── CardsPage.tsx   # The form and the cards of a deck in numbered pages
+│   │   │   ├── CardsPage.tsx   # The cards of a deck in numbered pages
 │   │   │   ├── DeleteCardModal.test.tsx # Tests of the dialog that confirms a delete
 │   │   │   ├── DeleteCardModal.tsx # The dialog that confirms a delete
 │   │   │   ├── EditCardModal.test.tsx # Tests of the dialog that edits a card
@@ -58,25 +61,31 @@ frontend/
 │   │   ├── decks/              # The decks
 │   │   │   ├── api.ts          # The calls to the backend for the decks
 │   │   │   ├── DeckCard.test.tsx # Tests of DeckCard
+│   │   │   ├── DeckCard.module.css # The underline of the title
 │   │   │   ├── DeckCard.tsx    # One deck in the list
 │   │   │   ├── deckCache.ts    # The query key of the pages and the refresh of the cache
 │   │   │   ├── DeckFields.tsx  # The title and the description inputs
-│   │   │   ├── DeckForm.test.tsx # Tests of the form that creates a deck
-│   │   │   ├── DeckForm.tsx    # The form that creates a deck
+│   │   │   ├── CreateDeckModal.test.tsx # Tests of the dialog that creates a deck
+│   │   │   ├── CreateDeckModal.tsx # The dialog that creates a deck
 │   │   │   ├── DecksPage.test.tsx # Tests of the page of the decks
-│   │   │   ├── DecksPage.tsx   # The form and the list of the decks in numbered pages
+│   │   │   ├── DecksPage.tsx   # The list of the decks in numbered pages
 │   │   │   ├── DeleteDeckModal.test.tsx # Tests of the dialog that confirms a delete
 │   │   │   ├── DeleteDeckModal.tsx # The dialog that confirms a delete
 │   │   │   ├── EditDeckModal.test.tsx # Tests of the dialog that edits a deck
 │   │   │   ├── EditDeckModal.tsx # The dialog that edits a deck
 │   │   │   ├── formErrors.test.ts # Tests of describeDeckError
-│   │   │   ├── formErrors.ts   # Where a failed answer of the deck form is shown
+│   │   │   ├── formErrors.ts   # Where a failed answer of a deck is shown
 │   │   │   ├── types.ts        # The types of a deck
 │   │   │   ├── useCreateDeck.ts # The mutation that creates a deck
 │   │   │   ├── useDeck.ts      # The query that loads one deck
 │   │   │   ├── useDeckSummaries.ts # The query that loads one page of the decks
 │   │   │   ├── useDeleteDeck.ts # The mutation that deletes a deck
 │   │   │   └── useUpdateDeck.ts # The mutation that changes a deck
+│   │   ├── home/               # The landing page
+│   │   │   ├── ForgettingCurve.tsx # The animated drawing of the curve
+│   │   │   ├── HomePage.module.css # The columns and the animations
+│   │   │   ├── HomePage.test.tsx   # Tests of the landing page
+│   │   │   └── HomePage.tsx        # The landing page
 │   │   └── reviews/            # The review of the due cards
 │   │       ├── api.ts          # Reads the due cards and sends a grade
 │   │       ├── ReviewCard.tsx  # One card: the front, the answer and the grades
@@ -84,7 +93,8 @@ frontend/
 │   │       ├── ReviewPage.tsx  # The due cards of a deck, one at a time
 │   │       ├── types.ts        # The type of a grade
 │   │       ├── useDueCards.ts  # The query that loads the due cards
-│   │       └── useReviewCard.ts # The mutation that grades a card
+│   │       ├── useReviewCard.ts    # The mutation that grades a card
+│   │       └── useReviewKeys.ts    # The keys of the review
 │   ├── shared/                 # Code that several features use
 │   │   ├── api/                # The client for the backend
 │   │   │   ├── client.test.ts  # Tests of the client
@@ -94,14 +104,26 @@ frontend/
 │   │   │   ├── queryClient.test.ts # Tests of the retry rule
 │   │   │   ├── queryClient.ts  # The query client and its retry rule
 │   │   │   └── types.ts        # Page<T>: one page of a list
+│   │   ├── components/         # Components that several features use
+│   │   │   ├── Breadcrumbs.tsx     # The path to the current page
+│   │   │   ├── EmptyState.tsx      # The block of an empty list
+│   │   │   └── GitHubIcon.tsx      # The GitHub mark
+│   │   ├── content/            # Texts that change without the code
+│   │   │   └── site.json           # The personal texts and the project links
 │   │   ├── pagination/         # The page number and the buttons of numbered pages
 │   │   │   ├── PageControls.test.tsx # Tests of the buttons
 │   │   │   ├── PageControls.tsx # Previous, Next and the position
 │   │   │   ├── usePageParam.test.tsx # Tests of the page number
 │   │   │   └── usePageParam.ts # The page number in the address
-│   │   └── testing/
-│   │       ├── mockApi.ts      # Replaces fetch and sets the API address in a test
-│   │       └── renderWithProviders.tsx # Renders routes inside the providers for a test
+│   │   ├── testing/
+│   │   │   ├── mockApi.ts      # Replaces fetch and sets the API address in a test
+│   │   │   └── renderWithProviders.tsx # Renders routes inside the providers for a test
+│   │   └── theme/              # The light and the dark theme
+│   │       ├── theme.css           # The colors and the global styles
+│   │       ├── theme.ts            # The choice, its storage and how it is applied
+│   │       ├── ThemeMenu.test.tsx  # Tests of the theme menu
+│   │       ├── ThemeMenu.tsx       # The menu that chooses the theme
+│   │       └── useTheme.ts         # The choice as state
 │   ├── main.tsx                # The entry point: loads Bootstrap and renders App
 │   └── test-setup.ts           # Runs before every test file: matchers and clean-up
 ├── .dockerignore               # Files that stay out of the image
