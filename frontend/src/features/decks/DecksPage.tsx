@@ -6,24 +6,21 @@ import { EmptyState } from '../../shared/components/EmptyState';
 import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 
+import { CreateDeckModal } from './CreateDeckModal';
 import { DeckCard } from './DeckCard';
-import { DeckForm } from './DeckForm';
 import { DeleteDeckModal } from './DeleteDeckModal';
 import { EditDeckModal } from './EditDeckModal';
 import type { DeckSummary } from './types';
 import { useDeckSummaries } from './useDeckSummaries';
 
-/** The dialog that is open, with the deck that it is about. */
-interface OpenDialog {
-  kind: 'edit' | 'delete';
-  deck: DeckSummary;
-}
+/** The dialog that is open, with the deck that it is about, if it is about one. */
+type OpenDialog = { kind: 'create' } | { kind: 'edit' | 'delete'; deck: DeckSummary };
 
 /**
  * The decks of the logged-in user, one page at a time.
  *
- * A form on top creates a deck, and then the list shows page 1. Each card can open a dialog to
- * edit or to delete its deck. The dialog is kept here and not in the card, because a new read of
+ * A button beside the title opens the dialog that creates a deck, and then the list shows page 1.
+ * Each card can open a dialog to edit or to delete its deck. The dialog is kept here and not in the card, because a new read of
  * the list can remove a card (a deck deleted elsewhere) while its dialog still shows a message.
  *
  * The number of the page is in the address (`/decks?page=2`), so a reload, the Back button and a
@@ -34,6 +31,10 @@ export function DecksPage() {
   const [page, goToPage] = usePageParam();
   const { data, error, isPending, isPlaceholderData, refetch } = useDeckSummaries(page);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+
+  function openCreateDialog() {
+    setDialog({ kind: 'create' });
+  }
 
   function closeDialog() {
     setDialog(null);
@@ -79,16 +80,16 @@ export function DecksPage() {
 
   return (
     <>
-      <h1 className="mb-4">Decks</h1>
-      {/* The new deck is the newest, so it is first on page 1. */}
-      <DeckForm
-        onCreated={() => {
-          goToPage(1);
-        }}
-      />
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h1 className="mb-0">Decks</h1>
+        <Button onClick={openCreateDialog}>New deck</Button>
+      </div>
       {data.items.length === 0 ? (
         <EmptyState title="You have no decks yet.">
-          Create your first deck with the form above. A deck holds the cards of one subject.
+          <p>A deck holds the cards of one subject.</p>
+          <Button variant="outline-primary" onClick={openCreateDialog}>
+            Create your first deck
+          </Button>
         </EmptyState>
       ) : (
         <Row as="ul" xs={1} md={2} lg={3} className="g-3 list-unstyled">
@@ -116,6 +117,15 @@ export function DecksPage() {
         isLoading={isPlaceholderData}
         onGoToPage={goToPage}
       />
+      {dialog?.kind === 'create' && (
+        <CreateDeckModal
+          onClose={closeDialog}
+          // The new deck is the newest, so it is first on page 1.
+          onCreated={() => {
+            goToPage(1);
+          }}
+        />
+      )}
       {dialog?.kind === 'edit' && <EditDeckModal deck={dialog.deck} onClose={closeDialog} />}
       {dialog?.kind === 'delete' && <DeleteDeckModal deck={dialog.deck} onClose={closeDialog} />}
     </>

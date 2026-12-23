@@ -6,9 +6,9 @@ import { jsonResponse, mockApi } from '../../shared/testing/mockApi';
 import { renderWithProviders } from '../../shared/testing/renderWithProviders';
 import { AuthProvider } from '../auth/AuthProvider';
 import { saveToken } from '../auth/tokenStorage';
-import { CardForm } from './CardForm';
+import { CreateCardModal } from './CreateCardModal';
 
-describe('CardForm', () => {
+describe('CreateCardModal', () => {
   const fetchMock = mockApi();
   const onCreated = vi.fn();
 
@@ -16,7 +16,12 @@ describe('CardForm', () => {
     saveToken('tok');
     onCreated.mockReset();
     return renderWithProviders(
-      [{ path: '/', element: <CardForm deckId="d1" onCreated={onCreated} /> }],
+      [
+        {
+          path: '/',
+          element: <CreateCardModal deckId="d1" onClose={vi.fn()} onCreated={onCreated} />,
+        },
+      ],
       '/',
       AuthProvider,
     );
@@ -56,6 +61,18 @@ describe('CardForm', () => {
     });
     expect(screen.getByLabelText('Front')).toHaveValue('');
     expect(screen.getByLabelText('Back')).toHaveValue('');
+  });
+
+  it('stays open and counts the cards that were added', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(201, { id: 'c1' })));
+    renderForm();
+
+    await fillAndSubmit('cell', 'unit of life');
+    expect(await screen.findByText('1 card added.')).toBeInTheDocument();
+    await fillAndSubmit('gene', 'unit of heredity');
+
+    expect(await screen.findByText('2 cards added.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('locks the fields and the button while the request runs', async () => {
