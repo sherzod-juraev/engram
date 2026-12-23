@@ -311,7 +311,7 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 | `EditCardModal.tsx` | The dialog that changes the front and the back. |
 | `DeleteCardModal.tsx` | The dialog that asks for a confirmation before a delete. |
 | `formErrors.ts` | `describeCardError` decides where a failed answer is shown: a 422 answer under the field that it names, everything else in an alert above the fields. |
-| `CardsPage.tsx` | The breadcrumbs, the title, the buttons New card and Review due cards, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
+| `CardsPage.tsx` | The breadcrumbs, the title with the buttons Review due cards and New card at its right end, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
 
 The title and the cards are two queries that start together. A 404 answer from either of them
 means that the user has no such deck (a foreign deck and an unknown deck give the same answer), and
@@ -423,8 +423,8 @@ the page does not flash. The default values of an account are defined by the bac
 
 A link inside running text is underlined on hover and on keyboard focus, so that colour is not its
 only mark. A link in the header, the side panel, the footer, the breadcrumbs or a title (the class
-`title-link`) is recognized by its place. It changes its colour instead, and a ring shows the
-keyboard focus. A link that looks like a button is not underlined. The rules are in `theme.css`.
+`title-link`) is recognized by its place. It has a neutral color and takes the accent color on
+hover, and a ring shows the keyboard focus. The name of the application keeps the accent color. A link that looks like a button is not underlined. The rules are in `theme.css`.
 
 ### Other styles
 
