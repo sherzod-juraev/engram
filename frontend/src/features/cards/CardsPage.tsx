@@ -113,21 +113,24 @@ export function CardsPage() {
   return (
     <>
       {breadcrumbs}
-      <h1 className="mb-3">{deck.data?.title ?? 'Cards'}</h1>
-      <div className="d-flex flex-wrap gap-2 mb-4">
-        <Button className="d-inline-flex align-items-center gap-1" onClick={openCreateDialog}>
-          <Plus size={16} aria-hidden="true" />
-          New card
-        </Button>
-        {data.total > 0 && (
-          <Link
-            to={`/decks/${deckId}/review`}
-            className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
-          >
-            <Play size={16} aria-hidden="true" />
-            Review due cards
-          </Link>
-        )}
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h1 className="mb-0 text-break">{deck.data?.title ?? 'Cards'}</h1>
+        {/* The create button is at the right end, as on the page of the decks. */}
+        <div className="d-flex flex-wrap justify-content-end gap-2 ms-auto">
+          {data.total > 0 && (
+            <Link
+              to={`/decks/${deckId}/review`}
+              className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
+            >
+              <Play size={16} aria-hidden="true" />
+              Review due cards
+            </Link>
+          )}
+          <Button className="d-inline-flex align-items-center gap-1" onClick={openCreateDialog}>
+            <Plus size={16} aria-hidden="true" />
+            New card
+          </Button>
+        </div>
       </div>
       {data.items.length === 0 ? (
         <EmptyState title="This deck has no cards yet.">

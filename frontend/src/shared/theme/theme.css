@@ -190,7 +190,7 @@
 /* The name of the application takes the link color, which is readable in both modes. */
 .navbar {
   --bs-navbar-brand-color: var(--bs-link-color);
-  --bs-navbar-brand-hover-color: var(--bs-emphasis-color);
+  --bs-navbar-brand-hover-color: var(--bs-link-color);
 }
 
 /* The header lets the page show through it, and the blur keeps its own text readable. */
@@ -264,8 +264,20 @@ a:not(.btn):focus-visible {
 
 /*
  * A link in the header, the side panel, the footer, the breadcrumbs or a title is a link by its
- * place. It changes its colour instead: a dark text takes the accent color, and an accent one becomes dark.
+ * place. It has a neutral color and takes the accent color on hover and on keyboard focus. The
+ * name of the application in the header always has the accent color, as a logo.
  */
+.app-footer a {
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+}
+
+/* Darker than the current page, which is the last step and is not a link. */
+.breadcrumb a {
+  color: var(--bs-body-color);
+  text-decoration: none;
+}
+
 .navbar a:not(.btn):hover,
 .navbar a:not(.btn):focus-visible,
 .app-menu .nav-link:hover,
@@ -283,16 +295,13 @@ a.title-link:focus-visible {
 .navbar .nav-link:focus-visible,
 .app-menu .nav-link:hover,
 .app-menu .nav-link:focus-visible,
-a.title-link:hover,
-a.title-link:focus-visible {
-  color: var(--bs-link-color) !important;
-}
-
 .app-footer a:hover,
 .app-footer a:focus-visible,
 .breadcrumb a:hover,
-.breadcrumb a:focus-visible {
-  color: var(--bs-emphasis-color);
+.breadcrumb a:focus-visible,
+a.title-link:hover,
+a.title-link:focus-visible {
+  color: var(--bs-link-color) !important;
 }
 
 /* Without the underline, a ring shows where the keyboard is. */
