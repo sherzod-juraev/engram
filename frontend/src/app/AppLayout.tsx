@@ -1,6 +1,7 @@
 import { Container } from 'react-bootstrap';
 import { Outlet, ScrollRestoration } from 'react-router';
 
+import { SettingsSync } from '../features/settings/SettingsSync';
 import { AppFooter } from './AppFooter';
 import { AppNavbar } from './AppNavbar';
 import { PrototypeNotice } from './PrototypeNotice';
@@ -10,6 +11,7 @@ export function AppLayout() {
   return (
     // The column is at least as high as the window, so the footer of a short page is at the bottom.
     <div className="d-flex flex-column min-vh-100">
+      <SettingsSync />
       <AppNavbar />
       <PrototypeNotice />
       <Container as="main" className="py-4 flex-grow-1">
