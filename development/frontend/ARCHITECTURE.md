@@ -105,6 +105,7 @@ page is not loaded again.
 | `/terms`, `/privacy` | `LegalPage` in `features/legal/`, open to everyone. The text and the version come from `GET /legal` |
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
+| `/settings` | `SettingsPage` in `features/settings/`, behind `RequireAuth` |
 | `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | `/reviews` | `ReviewsPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
@@ -115,12 +116,13 @@ the header and the page, `PrototypeNotice` warns that the application is a proto
 with the page and cannot be closed. A
 short page still has its footer at the bottom of the window. The header holds the name of the
 application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the
-theme menu and the link "Log in" or, for a logged-in user, the email and the button "Log out". It
+controls of the account. A visitor gets the theme menu and the link "Log in". A logged-in user gets
+the email, the link to the settings and the button "Log out"; the theme is chosen on the settings page. The header
 stays in view while the page scrolls, and the page shows through its blurred background. The blur
 is on a pseudo-element of the header, because a filter on the header itself would keep the side
 panel inside it.
 
-On a narrow screen, below the breakpoint `sm`, the links, the email, the theme menu and the logout
+On a narrow screen, below the breakpoint `sm`, the links and the controls of the account
 are in a side panel that the menu button opens (`Navbar.Offcanvas`). The same elements are drawn
 inside the bar on a wide screen, so there is one list of links. The panel closes on a click beside
 it, on Escape, on its close button, on a link and when the window becomes wide. The menu button has
@@ -378,19 +380,24 @@ the components and Bootstrap would otherwise change the page behind the back of 
 
 ### Theme
 
-The primary color is indigo, and there is a light and a dark mode. `shared/theme/` holds all of
-it.
+A user chooses the theme (`system`, `light`, `dark`), the accent color (`indigo`, `green`, `rose`,
+`amber`) and the animations (`system`, `off`). `shared/theme/` applies these values and knows no
+account. `features/settings/` keeps them on the server.
 
 | File | Holds |
 |:-----|:------|
-| `theme.css` | The colors. The stylesheet of Bootstrap is compiled, so the file overrides its variables and the few rules that hold a fixed blue. It also raises the contrast of some outline buttons. |
-| `theme.ts` | The choice (`system`, `light` or `dark`), its storage in `localStorage` under the key `engram.theme`, and `applyTheme`, which sets `data-bs-theme` on `<html>`. |
-| `useTheme.ts` | The choice as state. With `system` it also follows a change of the operating system. |
-| `ThemeMenu.tsx` | The menu in the navigation bar. |
+| `shared/theme/theme.css` | The colors, one block of variables for each accent, and the rule that turns animations off. The stylesheet of Bootstrap is compiled, so the file also overrides the rules that hold a fixed blue. |
+| `shared/theme/appearance.ts` | A small store: the values, their copy in `localStorage`, and the attributes `data-bs-theme`, `data-accent` and `data-animations` of `<html>`. |
+| `shared/theme/useAppearance.ts`, `useTheme.ts` | The values as React state (`useSyncExternalStore`). `useTheme` also follows a change of the operating system. |
+| `shared/theme/ThemeMenu.tsx` | The menu in the navigation bar for a visitor, who has no settings page. |
+| `features/settings/api.ts` | `GET`, `PATCH` and `DELETE /settings`. |
+| `features/settings/useSettings.ts`, `useChangeSettings.ts` | The settings of the server as a query, and their change. The page reacts before the answer arrives, the requests run one after another, and the settings are read again after the last one. |
+| `features/settings/SettingsSync.tsx` | Applies the settings of the server to the browser. Without a login it resets the accent and the animations and keeps the theme. |
+| `features/settings/SettingsPage.tsx` | The page `/settings`, with "Set default". |
 
-The choice belongs to the browser and not to the account: it works before a login and needs no
-backend, but it does not follow the user to another device. `main.tsx` applies it before the first
-render.
+For a logged-in user the server is the source of truth, also over a theme that was chosen before
+the login. The copy in the browser lets `main.tsx` apply the appearance before the first render, so
+the page does not flash. The default values of an account are defined by the backend only.
 
 ### Links
 

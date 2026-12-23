@@ -1,38 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
-import {
-  applyTheme,
-  DARK_QUERY,
-  readThemeChoice,
-  saveThemeChoice,
-  type ThemeChoice,
-} from './theme';
+import { applyAppearance, DARK_QUERY, setAppearance, type ThemeChoice } from './appearance';
+import { useAppearance } from './useAppearance';
 
 /**
  * The chosen theme and a function that chooses another one.
  *
- * An effect is needed here, because the theme lives outside React: on the element `<html>` and in
- * the setting of the operating system, which can change while the page is open.
+ * An effect is needed here, because the setting of the operating system can change while the page
+ * is open, and the theme `system` has to follow it.
  */
 export function useTheme(): [choice: ThemeChoice, choose: (next: ThemeChoice) => void] {
-  const [choice, setChoice] = useState(readThemeChoice);
+  const appearance = useAppearance();
 
   useEffect(() => {
     const query = window.matchMedia(DARK_QUERY);
     function update() {
-      applyTheme(choice);
+      applyAppearance(appearance);
     }
     update();
     query.addEventListener('change', update);
     return () => {
       query.removeEventListener('change', update);
     };
-  }, [choice]);
+  }, [appearance]);
 
-  function choose(next: ThemeChoice) {
-    saveThemeChoice(next);
-    setChoice(next);
+  function choose(theme: ThemeChoice) {
+    setAppearance({ theme });
   }
 
-  return [choice, choose];
+  return [appearance.theme, choose];
 }

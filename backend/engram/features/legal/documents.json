@@ -74,7 +74,7 @@
       {
         "heading": "Your browser",
         "paragraphs": [
-          "engram keeps two values in the local storage of your browser: the token that keeps you logged in and your choice of theme. It sets no cookies and uses no analytics or tracking tools. Logging out removes the token."
+          "engram keeps a few values in the local storage of your browser: the token that keeps you logged in and your choices of theme, accent color and animations. It sets no cookies and uses no analytics or tracking tools. Logging out removes the token."
         ]
       },
       {

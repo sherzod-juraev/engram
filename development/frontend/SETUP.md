@@ -96,6 +96,14 @@ frontend/
 │   │   │   ├── TermsConsent.tsx # The checkbox of the register page and its dialog
 │   │   │   ├── types.ts        # The types of the documents
 │   │   │   └── useLegalDocuments.ts # The query that loads both documents
+│   │   ├── settings/           # The appearance that the account keeps
+│   │   │   ├── api.ts          # The calls of /settings
+│   │   │   ├── SettingsPage.test.tsx # Tests of the page
+│   │   │   ├── SettingsPage.tsx # The page /settings
+│   │   │   ├── SettingsSync.test.tsx # Tests of SettingsSync
+│   │   │   ├── SettingsSync.tsx # Applies the settings of the server
+│   │   │   ├── useChangeSettings.ts # Changes or resets the settings
+│   │   │   └── useSettings.ts  # Reads the settings
 │   │   └── reviews/            # The review of the due cards
 │   │       ├── api.ts          # Reads the due cards and sends a grade
 │   │       ├── ReviewCard.tsx  # One card: the front, the answer and the grades
@@ -132,12 +140,14 @@ frontend/
 │   │   ├── testing/
 │   │   │   ├── mockApi.ts      # Replaces fetch and sets the API address in a test
 │   │   │   └── renderWithProviders.tsx # Renders routes inside the providers for a test
-│   │   └── theme/              # The light and the dark theme
+│   │   └── theme/              # The theme, the accent color and the animations
+│   │       ├── appearance.test.ts  # Tests of the store
+│   │       ├── appearance.ts       # The values, their storage and how they are applied
 │   │       ├── theme.css           # The colors and the global styles
-│   │       ├── theme.ts            # The choice, its storage and how it is applied
 │   │       ├── ThemeMenu.test.tsx  # Tests of the theme menu
 │   │       ├── ThemeMenu.tsx       # The menu that chooses the theme
-│   │       └── useTheme.ts         # The choice as state
+│   │       ├── useAppearance.ts    # The values as state
+│   │       └── useTheme.ts         # The theme as state
 │   ├── main.tsx                # The entry point: loads Bootstrap and renders App
 │   └── test-setup.ts           # Runs before every test file: matchers and clean-up
 ├── .dockerignore               # Files that stay out of the image

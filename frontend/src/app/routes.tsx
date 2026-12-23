@@ -10,6 +10,7 @@ import { HomePage } from '../features/home/HomePage';
 import { LegalPage } from '../features/legal/LegalPage';
 import { ReviewPage } from '../features/reviews/ReviewPage';
 import { ReviewsPage } from '../features/reviews/ReviewsPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -35,6 +36,7 @@ export const routes: RouteObject[] = [
           { path: '/decks/:deckId', element: <CardsPage /> },
           { path: '/decks/:deckId/review', element: <ReviewPage /> },
           { path: '/reviews', element: <ReviewsPage /> },
+          { path: '/settings', element: <SettingsPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

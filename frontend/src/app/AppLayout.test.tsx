@@ -142,6 +142,9 @@ describe('AppLayout', () => {
 
     expect(await screen.findByText('a@b.com')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+    // The theme is on the settings page now, so the menu of the header is for visitors only.
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByRole('button', { name: 'Theme' })).not.toBeInTheDocument();
   });
 
   it('shows the number of due cards beside the Reviews link', async () => {

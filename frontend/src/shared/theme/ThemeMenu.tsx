@@ -1,7 +1,7 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { Dropdown } from 'react-bootstrap';
 
-import type { ThemeChoice } from './theme';
+import type { ThemeChoice } from './appearance';
 import { useTheme } from './useTheme';
 
 const OPTIONS: { choice: ThemeChoice; label: string; Icon: typeof Sun }[] = [
