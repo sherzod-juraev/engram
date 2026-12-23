@@ -2,7 +2,6 @@ import { Pencil, Play, Trash2 } from 'lucide-react';
 import { Badge, Button, Card } from 'react-bootstrap';
 import { Link } from 'react-router';
 
-import styles from './DeckCard.module.css';
 import type { DeckSummary } from './types';
 
 interface DeckCardProps {
@@ -21,7 +20,7 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
     <Card className="h-100">
       <Card.Body>
         <Card.Title as="h2" className="h5">
-          <Link to={`/decks/${deck.id}`} className={`text-reset ${styles.title ?? ''}`}>
+          <Link to={`/decks/${deck.id}`} className="text-reset title-link">
             {deck.title}
           </Link>
         </Card.Title>

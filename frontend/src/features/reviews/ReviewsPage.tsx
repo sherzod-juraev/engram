@@ -86,7 +86,7 @@ export function ReviewsPage() {
                 <Card.Body className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                   <div>
                     <h2 className="h5 mb-1">
-                      <Link to={`/decks/${deck.id}`} className="text-reset">
+                      <Link to={`/decks/${deck.id}`} className="text-reset title-link">
                         {deck.title}
                       </Link>
                     </h2>

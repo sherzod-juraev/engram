@@ -64,7 +64,6 @@ frontend/
 │   │   ├── decks/              # The decks
 │   │   │   ├── api.ts          # The calls to the backend for the decks
 │   │   │   ├── DeckCard.test.tsx # Tests of DeckCard
-│   │   │   ├── DeckCard.module.css # The underline of the title
 │   │   │   ├── DeckCard.tsx    # One deck in the list
 │   │   │   ├── deckCache.ts    # The query key of the pages and the refresh of the cache
 │   │   │   ├── DeckFields.tsx  # The title and the description inputs
