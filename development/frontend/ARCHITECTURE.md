@@ -189,12 +189,12 @@ gives each deck with `card_count` and `due_count`, newest first, in numbered pag
 | `useDeck.ts` | The query of one deck, with the key `['deck', id]`. The page of the cards uses it for the title. |
 | `DeckCard.tsx` | One deck: the title, which is a link to the cards of the deck, the description, number of cards and number of due cards, and the buttons Edit and Delete. The card only reports a click; the page owns the dialogs. |
 | `useCreateDeck.ts`, `useUpdateDeck.ts`, `useDeleteDeck.ts` | The mutations. Each one marks every cached page of the decks as out of date after a success. |
-| `DeckFields.tsx` | The two controlled inputs of a deck, the title and the description. The form that creates a deck and the dialog that edits one both use them. |
-| `DeckForm.tsx` | The form on top of the page that creates a deck. |
+| `DeckFields.tsx` | The two controlled inputs of a deck, the title and the description. The dialogs that create and edit a deck both use them. |
+| `CreateDeckModal.tsx` | The dialog that creates a deck. |
 | `EditDeckModal.tsx` | The dialog that changes the title and the description. Its fields start with the values of the deck. |
 | `DeleteDeckModal.tsx` | The dialog that asks for a confirmation before a delete and says how many cards go with the deck. |
 | `formErrors.ts` | `describeDeckError` decides where a failed answer is shown: a 409 answer under the title, a 422 answer under the field that it names, everything else in an alert above the fields. The create form and the edit dialog share it. |
-| `DecksPage.tsx` | The form, the list in a responsive grid, the controls of the pages, the open dialog, and the messages for loading, errors and an empty list. |
+| `DecksPage.tsx` | The button New deck, the list in a responsive grid, the controls of the pages, the open dialog, and the messages for loading, errors and an empty list. |
 
 The page number and the buttons of the pages are the same as on the page of the cards, so they live
 in [`shared/pagination`](#pages-of-a-list). The number is in the address, `/decks?page=2`.
@@ -204,14 +204,14 @@ user may have deleted decks while the page was open. The page then opens the las
 when the list is empty. This waits until the old page is no longer a stand-in, so a page that is
 still loading is not mistaken for a missing one.
 
-A deck is created with the form on top of the page. After a success the form clears itself and the
-page opens page 1, because the new deck is the newest and so it is first there. The cache of the
-queries is a copy of what the server said, and a new deck makes the copy wrong: the deck is missing
-and the pages have moved. `useCreateDeck` therefore marks every page under the key `deckSummaries`
-as out of date. The page on the screen is read again at once, and the other pages are read again
-when the user opens them. This is safer than adding the deck to the copy by hand, because the
-backend also counts the cards. The form does not copy the error handling of the auth forms: the
-rule of each form is short, and a shared helper waits until a third form needs it.
+A deck is created in `CreateDeckModal`, which the button New deck beside the title opens, and also
+the button of the empty state. A dialog keeps the list right under the title, and it works like the
+dialogs that edit and delete. After a success the dialog closes and the page opens page 1, because
+the new deck is the newest and so it is first there. The cache of the queries is a copy of what the server said,
+and a new deck makes the copy wrong: the deck is missing and the pages have moved. `useCreateDeck`
+therefore marks every page under the key `deckSummaries` as out of date. The page on the screen is
+read again at once, and the other pages are read again when the user opens them. This is safer than
+adding the deck to the copy by hand, because the backend also counts the cards.
 
 Each card has the buttons Edit and Delete. A click only tells the page, and the page opens
 `EditDeckModal` or `DeleteDeckModal` for that deck. The page owns the dialog, and not the card,
@@ -268,12 +268,12 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 | `CardItem.tsx` | One card with both sides and the buttons Edit and Delete. The text keeps its line breaks and breaks a very long word. |
 | `cardCache.ts` | The first part of the query key (`CARDS_KEY`) and `invalidateCards`, which marks the pages of one deck as out of date. |
 | `useCreateCard.ts`, `useUpdateCard.ts`, `useDeleteCard.ts` | The mutations. |
-| `CardFields.tsx` | The two controlled inputs of a card. The form that creates a card and the dialog that edits one both use them. |
-| `CardForm.tsx` | The form on top of the page that creates a card. |
+| `CardFields.tsx` | The two controlled inputs of a card. The dialogs that create and edit a card both use them. |
+| `CreateCardModal.tsx` | The dialog that creates cards, one after the other. |
 | `EditCardModal.tsx` | The dialog that changes the front and the back. |
 | `DeleteCardModal.tsx` | The dialog that asks for a confirmation before a delete. |
 | `formErrors.ts` | `describeCardError` decides where a failed answer is shown: a 422 answer under the field that it names, everything else in an alert above the fields. |
-| `CardsPage.tsx` | The link back to the decks, the title, the form, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
+| `CardsPage.tsx` | The link back to the decks, the title, the buttons New card and Review due cards, the list, the controls of the pages, and the messages for loading, errors, a deck without cards and a deck that was not found. |
 
 The title and the cards are two queries that start together. A 404 answer from either of them
 means that the user has no such deck (a foreign deck and an unknown deck give the same answer), and
@@ -281,8 +281,9 @@ the page says so. Any other failure of the title leaves the cards on the screen 
 "Cards". The list shows both sides of a card, because a user who manages cards must see both; the
 [review page](#review) shows the front first.
 
-A card is created with the form above the list. After a success the form clears itself, puts the
-cursor back into the front field, and the page opens page 1, where the new card is first. One new
+A card is created in `CreateCardModal`. Cards are often typed one after the other, so the dialog
+stays open after a success: it clears the fields, puts the cursor back into the front field and
+says how many cards were added. The page opens page 1, where the new card is first. One new
 card makes two copies in the cache wrong: the pages of the cards of this deck, and the pages of the
 decks, which count the cards and the due cards. `useCreateCard` marks both as out of date. This is
 why `cards` also imports `invalidateDeckSummaries` of `decks`. A 404 answer means that the deck is
