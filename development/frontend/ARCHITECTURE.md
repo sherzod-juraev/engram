@@ -308,6 +308,7 @@ it.
 | `useDueCards.ts` | The query of the due cards. The list is not kept after the page is left. |
 | `useReviewCard.ts` | The mutation of a grade. |
 | `ReviewCard.tsx` | The front, the button "Show answer", then the back and the four grades. |
+| `useReviewKeys.ts` | The keyboard: Space shows the answer, and the keys 1 to 4 give the grades. |
 | `ReviewPage.tsx` | The first due card, and the messages for loading, errors, no due card and a deck that was not found. |
 
 The frontend computes no due date and keeps no queue. It sends the grade, the scheduler of the
@@ -315,7 +316,12 @@ backend moves the card, and the due cards are read again, so the next card comes
 costs one request for each card and keeps the algorithm in one place. Whether the answer is shown
 is state of the screen only; every card has its own component, so the next one starts hidden.
 
-A grade must not be sent twice. The buttons are off until the due cards are read again. When that
+The keyboard listener is on the window, because no element of the review has the focus after a new
+card. It leaves alone a key with Ctrl, Alt or Meta, a key that is held down, and Space on a focused
+button or link, which the browser already turns into a click.
+
+A grade must not be sent twice. A ref in `ReviewCard` lets only one through, also when a second key
+follows before the screen is drawn again. The buttons are off until the due cards are read again. When that
 read fails, the page shows the error instead of the old list, which may still start with the
 graded card. A review also changes the cards of the deck and the number of due cards of the deck,
 so `useReviewCard` marks both as out of date.
