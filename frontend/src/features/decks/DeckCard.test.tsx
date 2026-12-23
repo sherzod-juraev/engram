@@ -58,11 +58,19 @@ describe('DeckCard', () => {
     expect(screen.getByRole('link', { name: 'Biology' })).toHaveAttribute('href', '/decks/1');
   });
 
-  it('names the deck in the accessible names of its buttons', () => {
+  it('names the deck on the button of its menu', () => {
     renderCard();
 
-    expect(screen.getByRole('button', { name: 'Edit Biology' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete Biology' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actions for Biology' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('offers View in the menu, with the address of the deck', async () => {
+    renderCard();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Actions for Biology' }));
+
+    expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/decks/1');
   });
 
   it('reports a click on Edit and a click on Delete, each to its own handler', async () => {
@@ -71,11 +79,13 @@ describe('DeckCard', () => {
     renderCard({}, onEdit, onDelete);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'Edit Biology' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Biology' }));
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onDelete).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Delete Biology' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Biology' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledTimes(1);
   });

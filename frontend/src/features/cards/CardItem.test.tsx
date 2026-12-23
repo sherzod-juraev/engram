@@ -32,7 +32,7 @@ describe('CardItem', () => {
       <CardItem card={{ ...card, back: 'one\ntwo' }} onEdit={vi.fn()} onDelete={vi.fn()} />,
     );
 
-    expect(container.querySelector('.card-body')).toHaveStyle({ whiteSpace: 'pre-line' });
+    expect(container.querySelector('.card-sides')).toHaveStyle({ whiteSpace: 'pre-line' });
   });
 
   it('reports a click on Edit and on Delete', async () => {
@@ -41,8 +41,10 @@ describe('CardItem', () => {
     render(<CardItem card={card} onEdit={onEdit} onDelete={onDelete} />);
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'Edit mitochondria' }));
-    await user.click(screen.getByRole('button', { name: 'Delete mitochondria' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for mitochondria' }));
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for mitochondria' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onDelete).toHaveBeenCalledTimes(1);

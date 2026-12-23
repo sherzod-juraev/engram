@@ -442,7 +442,13 @@ describe('DecksPage', () => {
     }
 
     async function openDialog(button: string) {
-      await userEvent.setup().click(screen.getByRole('button', { name: button }));
+      // The name of the button is the action and the title, for example "Edit Old 2".
+      const [action = '', ...title] = button.split(' ');
+      const user = userEvent.setup();
+      const toggle = screen.getByRole('button', { name: `Actions for ${title.join(' ')}` });
+      await user.click(toggle);
+      const menu = within(toggle.parentElement ?? document.body);
+      await user.click(menu.getByRole('button', { name: action }));
       return screen.findByRole('dialog');
     }
 

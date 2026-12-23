@@ -379,8 +379,10 @@ describe('CardsPage', () => {
     await screen.findByText('Second');
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'Delete Second' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Second' }));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('First')).toBeInTheDocument();
     expect(router.state.location.search).toBe('');
