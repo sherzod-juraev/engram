@@ -33,9 +33,9 @@ With [Docker](https://docs.docker.com/get-docker/) alone, run in the root folder
 docker compose up --build
 ```
 
-It starts PostgreSQL, applies the migrations and starts the backend on
-`http://127.0.0.1:8000`. The frontend is not part of it yet; see below. This setup is for local
-use and is not a deployment.
+It starts PostgreSQL, applies the migrations and starts the backend and the frontend. Open the
+application on `http://localhost:8080`. The API is also on `http://127.0.0.1:8000`, with its
+documentation at `/docs`. This setup is for local use and is not a deployment.
 
 ### Backend
 
