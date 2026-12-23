@@ -10,6 +10,7 @@
       "url": "https://github.com/sherzod-juraev/engram/blob/main/LICENSE"
     }
   },
+  "prototypeNotice": "Prototype: a personal learning project by Sherzod Juraev. Do not rely on it or enter sensitive information.",
   "about": {
     "summary": "engram is a flashcard web application that schedules reviews with spaced repetition. It uses the SM-2 algorithm.",
     "education": {

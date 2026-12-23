@@ -13,6 +13,7 @@ frontend/
 │   │   ├── AppLayout.tsx       # The frame of every page
 │   │   ├── AppNavbar.tsx       # The bar at the top
 │   │   ├── NotFoundPage.tsx    # The page of an unknown address
+│   │   ├── PrototypeNotice.tsx # The warning below the header
 │   │   ├── routes.test.tsx     # Tests of the routes
 │   │   └── routes.tsx          # The list of pages
 │   ├── features/               # One folder for each feature

@@ -32,6 +32,12 @@ describe('AppLayout', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('warns that the application is a prototype', () => {
+    renderWithProviders(routes, '/page', AuthProvider);
+
+    expect(screen.getByRole('note')).toHaveTextContent(site.prototypeNotice);
+  });
+
   it('links to the pages, to the login and to the source code', () => {
     renderWithProviders(routes, '/page', AuthProvider);
 
