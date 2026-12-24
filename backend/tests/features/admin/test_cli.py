@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
-import pytest
+import asyncio
+from typing import TYPE_CHECKING
 
+import pytest
+from sqlalchemy import delete
+
+from engram.core.config import get_database_settings
+from engram.core.database import create_engine, create_sessionmaker
 from engram.features.admin import cli
+from engram.features.users.models import User
 from tests.helpers import PASSWORD, new_email
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 @pytest.mark.parametrize(
@@ -47,13 +57,36 @@ def answer(monkeypatch: pytest.MonkeyPatch, *passwords: str) -> None:
     monkeypatch.setattr("getpass.getpass", lambda prompt: next(typed))
 
 
-def test_create_makes_an_account_once(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
-    """The whole command runs against the database, and its second run finds the account."""
+async def delete_account(email: str) -> None:
+    """Delete the account with this email and commit."""
+    engine = create_engine(get_database_settings())
+    try:
+        async with create_sessionmaker(engine)() as session:
+            await session.execute(delete(User).where(User.email == email))
+            await session.commit()
+    finally:
+        await engine.dispose()
+
+
+@pytest.fixture
+def temporary_email() -> Iterator[str]:
+    """Give an email, and delete its account after the test, also when the test fails.
+
+    The command commits through its own connection, so no rollback of a test can undo it.
+    """
     email = new_email()
+    yield email
+    asyncio.run(delete_account(email))
+
+
+def test_create_makes_an_account_once(
+    monkeypatch: pytest.MonkeyPatch, capsys, temporary_email: str
+) -> None:
+    """The whole command runs against the database, and its second run finds the account."""
     answer(monkeypatch, PASSWORD, PASSWORD, PASSWORD, PASSWORD)
 
-    assert cli.main(["create", email]) == 0
-    assert cli.main(["create", email]) == 1
+    assert cli.main(["create", temporary_email]) == 0
+    assert cli.main(["create", temporary_email]) == 1
 
     output = capsys.readouterr()
     assert "was created" in output.out
