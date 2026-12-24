@@ -11,8 +11,8 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 
 | Part | Module | Responsibility |
 |:-----|:-------|:---------------|
-| Application | `engram/main.py` | Creates the FastAPI application, adds the CORS middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
-| Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication, the CORS middleware and the pagination of lists |
+| Application | `engram/main.py` | Creates the FastAPI application, adds the CORS and request logging middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
+| Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication, the CORS middleware, the request logging and the pagination of lists |
 | Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews`, `summary`, `legal` and `settings` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
@@ -164,6 +164,25 @@ request. The middleware answers it with 200 for an allowed origin, method and he
 > [!NOTE]
 > The browser enforces CORS, not the server. The middleware does not protect the API from `curl`
 > or from another server, and it does not replace the authentication.
+
+### Request logging
+
+[`core/request_logging.py`](../../backend/engram/core/request_logging.py) writes one line to the
+standard output for each request:
+
+```text
+2026-12-24 13:32:10,120 INFO engram.request 3f9a1c2e GET /decks 200 12.4ms
+```
+
+The fields after the logger name are the request id, the method, the path, the status code and the
+duration. The id is returned in the `X-Request-ID` header. The server creates it, so a client
+cannot put its own text into the log.
+
+The query string, the headers, the body and the address of the client are not logged. An unhandled
+error is logged with the request id, its type and the places in the code, and is answered with 500.
+Its message is left out, because the message of a database error can contain the values of a query.
+`configure_logging` turns off the access log of Uvicorn, which would repeat each line and include
+the query string.
 
 ### Pagination
 
