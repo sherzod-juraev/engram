@@ -107,7 +107,8 @@ describe('RegisterPage', () => {
     await user.type(screen.getByLabelText('Password'), 'secret123');
     await user.click(screen.getByRole('button', { name: 'Sign up' }));
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const addresses = fetchMock.mock.calls.map(([url]) => url);
+    expect(addresses).not.toContain('http://api.test/auth/register');
   });
 
   it('shows a document over the page and keeps the typed email', async () => {
@@ -176,7 +177,8 @@ describe('RegisterPage', () => {
     await fillAndSubmit('a@b.com', 'secret123');
 
     expect(await screen.findByRole('button', { name: 'Please wait...' })).toBeDisabled();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const addresses = fetchMock.mock.calls.map(([url]) => url);
+    expect(addresses.filter((url) => url === 'http://api.test/auth/register')).toHaveLength(1);
   });
 
   it('shows a 409 answer under the email field', async () => {
@@ -222,5 +224,41 @@ describe('RegisterPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The server cannot be reached');
     expect(screen.getByRole('button', { name: 'Sign up' })).toBeEnabled();
+  });
+});
+
+describe('a closed registration', () => {
+  const fetchMock = mockApi();
+  const closed = () => {
+    respondByPath(fetchMock, { '/auth/registration': [200, { open: false }] });
+  };
+
+  it('replaces the form of the register page with a message', async () => {
+    closed();
+    renderWithProviders(routes, '/register', AuthProvider);
+
+    expect(await screen.findByText(/The registration is closed/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  });
+
+  it('offers no sign up on the login page', async () => {
+    closed();
+    renderWithProviders(routes, '/login', AuthProvider);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Sign up' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+  });
+
+  it('is not assumed when the question fails', async () => {
+    respondByPath(fetchMock, { '/auth/registration': [500] });
+    renderWithProviders(routes, '/login', AuthProvider);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+    expect(screen.getByRole('link', { name: 'Sign up' })).toBeInTheDocument();
   });
 });

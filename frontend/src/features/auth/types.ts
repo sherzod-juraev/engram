@@ -9,6 +9,11 @@ export interface Registration extends Credentials {
   terms_version: string;
 }
 
+/** The answer of GET /auth/registration. */
+export interface RegistrationRead {
+  open: boolean;
+}
+
 /** The answer of POST /auth/register and GET /users/me. */
 export interface UserRead {
   id: string;

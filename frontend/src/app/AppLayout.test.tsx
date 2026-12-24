@@ -29,7 +29,16 @@ describe('AppLayout', () => {
     expect(screen.getByText('engram')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'A page' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('offers no sign up when the registration is closed', async () => {
+    respondByPath(fetchMock, { '/auth/registration': [200, { open: false }] });
+    renderWithProviders(routes, '/page', AuthProvider);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Sign up' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('warns that the application is a prototype', () => {
