@@ -331,7 +331,8 @@ The endpoints are the contract between the backend and the frontend:
 
 | Method and path | Authentication | Request | Success | Errors |
 |:----------------|:---------------|:--------|:--------|:-------|
-| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email`, `first_name`, `last_name`, `is_admin` | 409: the email is registered; 422: invalid input, or `terms_version` is not current |
+| `GET /auth/registration` | none | none | 200: `open` | none |
+| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email`, `first_name`, `last_name`, `is_admin` | 403: the registration is closed; 409: the email is registered; 422: invalid input, or `terms_version` is not current |
 | `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong |
 | `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email`, `first_name`, `last_name`, `is_admin` | 401: no token, an invalid token, or a deleted user |
 | `PATCH /users/me` | `Authorization: Bearer <token>` | JSON: `first_name`, `last_name` (both optional, at most 100 characters) | 200: as above | 401: as above; 422: invalid input |
@@ -340,6 +341,9 @@ The endpoints are the contract between the backend and the frontend:
 
 The decisions behind them:
 
+- **The registration can be closed.** With `registration_open = false` in the table `[auth]`,
+  `POST /auth/register` answers 403 and creates nothing. Login and existing accounts are not
+  affected. The key has no default, so a deployment that forgot it does not start.
 - **One spelling of an email.** The service strips the whitespace and converts the email to
   lowercase, in registration and in login. Pydantic changes only the domain part of an address, so
   the service does the rest, and the check constraint makes the database refuse any other form.
