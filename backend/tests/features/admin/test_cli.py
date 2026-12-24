@@ -1,11 +1,11 @@
-"""Test the command of the admin role: its arguments, its messages and its exit code."""
+"""Test the command of the administration: its arguments, its messages and its exit code."""
 
 from __future__ import annotations
 
 import pytest
 
 from engram.features.admin import cli
-from tests.helpers import new_email
+from tests.helpers import PASSWORD, new_email
 
 
 @pytest.mark.parametrize(
@@ -39,3 +39,43 @@ def test_an_unknown_email_gives_the_exit_code_one(capsys) -> None:
 def test_another_action_is_refused() -> None:
     with pytest.raises(SystemExit):
         cli.main(["delete", "a@example.com"])
+
+
+def answer(monkeypatch: pytest.MonkeyPatch, *passwords: str) -> None:
+    """Type these passwords when the command asks for them."""
+    typed = iter(passwords)
+    monkeypatch.setattr("getpass.getpass", lambda prompt: next(typed))
+
+
+def test_create_makes_an_account_once(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    """The whole command runs against the database, and its second run finds the account."""
+    email = new_email()
+    answer(monkeypatch, PASSWORD, PASSWORD, PASSWORD, PASSWORD)
+
+    assert cli.main(["create", email]) == 0
+    assert cli.main(["create", email]) == 1
+
+    output = capsys.readouterr()
+    assert "was created" in output.out
+    assert "already registered" in output.err
+    assert PASSWORD not in output.out + output.err
+
+
+@pytest.mark.parametrize(
+    ("email", "first", "second", "message"),
+    [
+        ("a@example.com", "one password", "another password", "not the same"),
+        ("a@example.com", "short", "short", "password:"),
+        ("no-email", "long enough", "long enough", "email:"),
+    ],
+)
+def test_create_refuses_bad_input_without_showing_the_password(
+    monkeypatch: pytest.MonkeyPatch, capsys, email: str, first: str, second: str, message: str
+) -> None:
+    answer(monkeypatch, first, second)
+
+    assert cli.main(["create", email]) == 1
+
+    error = capsys.readouterr().err
+    assert message in error
+    assert first not in error

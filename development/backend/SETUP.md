@@ -316,10 +316,12 @@ formatted by Ruff automatically. The rules for writing migrations are in the
 
 ## Admin account
 
-An account gets the admin role only from the server. Register the account first, then run the
-command in `backend/`:
+An account gets the admin role only from the server. Register the account first. While the
+registration is closed, create it with the command instead, which asks for the password. Then grant
+the role. Both commands run in `backend/`:
 
 ```bash
+uv run python -m engram.features.admin.cli create you@example.com
 uv run python -m engram.features.admin.cli grant you@example.com
 ```
 
@@ -327,6 +329,7 @@ uv run python -m engram.features.admin.cli grant you@example.com
 container, from the root of the repository:
 
 ```bash
+docker compose exec backend python -m engram.features.admin.cli create you@example.com
 docker compose exec backend python -m engram.features.admin.cli grant you@example.com
 ```
 
