@@ -81,7 +81,7 @@
         "heading": "Who can see it",
         "paragraphs": [
           "Other users cannot see your decks, cards or reviews. The author, who operates the server, has technical access to the database. A company that hosts the server can have technical access too.",
-          "An administrator of this copy of engram can see the email address, the first and last name and the registration time of each account. The pages for administration do not show decks, cards or reviews. An administrator can delete an account together with its decks, cards and reviews.",
+          "An administrator of this copy of engram can see the email address, the first and last name and the registration time of each account. The pages for administration do not show decks, cards or reviews. An administrator can delete an account together with its decks, cards and reviews. An administrator can also block an account. The time and the reason of the block are stored, and the reason is shown to the owner of the account at login.",
           "engram does not send your data to other services."
         ]
       },

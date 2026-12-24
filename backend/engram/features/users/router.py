@@ -160,7 +160,8 @@ async def login(
     ------
     HTTPException
         With status 401 if the email is unknown or the password is wrong. The answer is the same
-        in both cases.
+        in both cases. With status 403 and the reason if the password is right and the account is
+        blocked.
     """
     user = await authenticate(session, form.username, form.password)
     if user is None:
@@ -168,6 +169,12 @@ async def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="The email or the password is wrong",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+    # Only after the password: somebody who only knows an email does not learn of the block.
+    if user.blocked_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"The account is blocked. Reason: {user.block_reason}",
         )
     return _token_for(user)
 

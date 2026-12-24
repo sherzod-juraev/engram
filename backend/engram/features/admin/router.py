@@ -15,12 +15,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from engram.core.database import get_session
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.admin.dependencies import require_admin
-from engram.features.admin.schemas import AdminUserCreate, AdminUserRead, UserSort
+from engram.features.admin.schemas import (
+    AdminUserCreate,
+    AdminUserRead,
+    BlockRequest,
+    UserSort,
+)
 from engram.features.admin.service import (
     AdminAccountError,
     UserNotFoundError,
+    block_user,
     delete_user,
     list_users,
+    unblock_user,
 )
 from engram.features.users.models import User
 from engram.features.users.service import EmailAlreadyRegisteredError, add_user
@@ -116,10 +123,73 @@ async def delete_account(user_id: UUID, session: _SessionDep) -> None:
     try:
         await delete_user(session, user_id)
     except UserNotFoundError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="The account was not found"
-        ) from error
+        raise _account_not_found() from error
     except AdminAccountError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="An admin account cannot be deleted"
         ) from error
+
+
+def _account_not_found() -> HTTPException:
+    """Build the answer for an id that no account has."""
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The account was not found")
+
+
+@router.put("/users/{user_id}/block", response_model=AdminUserRead)
+async def block_account(user_id: UUID, data: BlockRequest, session: _SessionDep) -> User:
+    """Block an account and end its sessions.
+
+    Parameters
+    ----------
+    user_id : UUID
+        The id of the account, from the path.
+    data : BlockRequest
+        The reason of the block.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    User
+        The blocked account, shown as ``AdminUserRead``.
+
+    Raises
+    ------
+    HTTPException
+        With status 404 if no account has the id, and with status 409 if the account is an admin.
+    """
+    try:
+        return await block_user(session, user_id, data.reason)
+    except UserNotFoundError as error:
+        raise _account_not_found() from error
+    except AdminAccountError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="An admin account cannot be blocked"
+        ) from error
+
+
+@router.delete("/users/{user_id}/block", response_model=AdminUserRead)
+async def unblock_account(user_id: UUID, session: _SessionDep) -> User:
+    """Remove the block of an account.
+
+    Parameters
+    ----------
+    user_id : UUID
+        The id of the account, from the path.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    User
+        The account without a block, shown as ``AdminUserRead``.
+
+    Raises
+    ------
+    HTTPException
+        With status 404 if no account has the id.
+    """
+    try:
+        return await unblock_user(session, user_id)
+    except UserNotFoundError as error:
+        raise _account_not_found() from error
