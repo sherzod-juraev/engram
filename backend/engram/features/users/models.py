@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, String, func
+from sqlalchemy import CheckConstraint, DateTime, String, false, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from engram.core.database import Base
@@ -38,6 +38,9 @@ class User(Base):
     token_version : int
         The version that an access token must carry. A change of the password raises it, which
         ends every token that was issued before.
+    is_admin : bool
+        Whether the account has the admin role. Only the command of the feature ``admin`` changes
+        it.
     terms_accepted_at : datetime | None
         The moment of the acceptance, with time zone. ``None`` exactly when ``terms_version`` is.
     """
@@ -63,3 +66,4 @@ class User(Base):
     last_name: Mapped[str | None] = mapped_column(String(100))
     # The server default gives the existing rows their value when the column is added.
     token_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default=false())
