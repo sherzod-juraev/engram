@@ -36,3 +36,8 @@ export function createAccount(
 ): Promise<AdminUser> {
   return apiRequest<AdminUser>('/admin/users', { json: account, token });
 }
+
+/** Delete an account with all its data. The backend answers 204 without a body. */
+export async function deleteAccount(id: string, token: string | undefined): Promise<void> {
+  await apiRequest<undefined>(`/admin/users/${id}`, { method: 'DELETE', token });
+}

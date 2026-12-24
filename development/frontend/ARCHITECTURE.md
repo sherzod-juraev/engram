@@ -404,7 +404,8 @@ a request with the old token would sign the user out.
 ## Administration
 
 The page `/admin` in `features/admin/` lists the accounts and creates new ones with
-`GET` and `POST /admin/users`. The search, the order and the page are in the address. The search is
+`GET` and `POST /admin/users`. The menu of a row deletes an account with `DELETE /admin/users/{id}`
+after a confirmation, and an admin account has no menu. The search, the order and the page are in the address. The search is
 sent after a short pause in the typing.
 
 `app/RequireAdmin.tsx` shows the not found page to a user without the flag `is_admin`, and the

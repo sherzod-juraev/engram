@@ -8,8 +8,9 @@ import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 
 import { CreateAccountModal } from './CreateAccountModal';
+import { DeleteAccountModal } from './DeleteAccountModal';
 import { SearchBox } from './SearchBox';
-import type { UserSort } from './types';
+import type { AdminUser, UserSort } from './types';
 import { useUsers } from './useUsers';
 import { UsersTable } from './UsersTable';
 
@@ -38,6 +39,8 @@ export function AdminPage() {
   const sort = parseSort(searchParams.get('sort'));
   const { data, error, isPending, isPlaceholderData, refetch } = useUsers({ page, search, sort });
   const [isCreating, setIsCreating] = useState(false);
+  // Kept here and not in the row, because a new read of the list can remove the row.
+  const [userToDelete, setUserToDelete] = useState<AdminUser | null>(null);
 
   /** Change one parameter of the list and go back to page 1. The default has no parameter. */
   const changeList = useCallback(
@@ -109,7 +112,7 @@ export function AdminPage() {
     return (
       <>
         <p className="text-body-secondary small">Accounts: {data.total}</p>
-        <UsersTable users={data.items} />
+        <UsersTable users={data.items} onDelete={setUserToDelete} />
         <PageControls
           label="Pages of accounts"
           page={data.page}
@@ -158,6 +161,14 @@ export function AdminPage() {
         </Col>
       </Row>
       {renderList()}
+      {userToDelete !== null && (
+        <DeleteAccountModal
+          user={userToDelete}
+          onClose={() => {
+            setUserToDelete(null);
+          }}
+        />
+      )}
       {isCreating && (
         <CreateAccountModal
           onClose={() => {
