@@ -5,11 +5,15 @@ Guides for the maintainers of engram. The entry point for contributors is
 
 | Guide | Read it when |
 |:------|:-------------|
-| [Backend architecture](backend/ARCHITECTURE.md) | learning how the backend is built |
-| [Backend setup](backend/SETUP.md) | setting up the environment, running the application or running the checks |
+| [Backend architecture](backend/ARCHITECTURE.md) | learning how the backend is built; it links a document for each topic and feature |
+| [Backend setup](backend/SETUP.md) | setting up the environment and running the application |
+| [Backend checks](backend/CHECKS.md) | running the checks, changing dependencies or reading the CI |
 | [Backend conventions](backend/CONVENTIONS.md) | writing code, docstrings or tests |
-| [Frontend architecture](frontend/ARCHITECTURE.md) | learning how the frontend is built |
-| [Frontend setup](frontend/SETUP.md) | installing Node.js, running the application or running the checks |
+| [Backend project structure](backend/STRUCTURE.md) | looking for a folder |
+| [Frontend architecture](frontend/ARCHITECTURE.md) | learning how the frontend is built; it links a document for each feature |
+| [Frontend setup](frontend/SETUP.md) | installing Node.js and running the application |
+| [Frontend checks](frontend/CHECKS.md) | running the checks and writing tests |
+| [Frontend project structure](frontend/STRUCTURE.md) | looking for a folder |
 
 ## Repository layout
 
@@ -28,4 +32,5 @@ engram/
 └── README.md                   # Project overview
 ```
 
-The file layout of `backend/` is in the [backend setup](backend/SETUP.md#project-structure), and the file layout of `frontend/` is in the [frontend setup](frontend/SETUP.md#project-structure).
+The folders of `backend/` are in the [backend project structure](backend/STRUCTURE.md), and those
+of `frontend/` in the [frontend project structure](frontend/STRUCTURE.md).

@@ -10,18 +10,22 @@
 A flashcard web application that schedules reviews with spaced repetition.
 
 > [!NOTE]
-> The project is in its early development stage. The repository contains the
-> backend: a FastAPI application with registration, login, decks, cards, reviews and
-> a health endpoint, a PostgreSQL schema that Alembic manages, and the SM-2
-> scheduler, a pure Python package that decides when a card is due again. The
-> quality checks run on every pull request, and Dependabot updates the
-> dependencies every week. The application has decks and cards, lists the cards
-> that are due, and grades a card, which schedules its next review and keeps the
-> history of the grades. It counts the cards and the due cards of each deck, can list only the decks with due cards, counts the due cards over all of them, and its long lists come in pages. It serves the terms of service and the privacy policy with their version. It stores the appearance settings of each user. A user can add a name and change the email and the password, and a new password ends the older sessions.
-> The repository also contains the start of the frontend: a React and TypeScript
-> application with Bootstrap and routing. It has register and login pages that call the backend, where a new user accepts the terms and is logged in at once, and a page for a logged-in user that lists the decks with their number of cards and due cards, in numbered pages, creates a deck, edits it, and deletes it (a delete asks for a confirmation). A deck opens a page with its cards, with both sides of each card, in numbered pages, creates a card, edits it, and deletes it (a delete asks for a confirmation). A review page shows the due cards of a deck one at a time and records a grade for each. A reviews page lists the decks with due cards, and the header shows how many cards are due. On a narrow screen the menu is a panel that slides over the page. The interface has a light and a dark theme that can follow the system, a settings page for the theme, the accent color and the animations, which the account keeps on every device, a profile page for the first and last name, the email and the password, a home page that explains the application, an about page and a footer that say who builds the application and link to its code, pages for the terms of service and the privacy policy, and a notice on every page that the application is a prototype.
-> See the [backend architecture](development/backend/ARCHITECTURE.md) and the
-> [frontend architecture](development/frontend/ARCHITECTURE.md) for the structures.
+> engram is a prototype and a personal learning project. It runs locally and has no public
+> deployment.
+
+## Features
+
+- **Study.** Decks and cards, a list of the cards that are due, and a review with four grades. Each
+  grade schedules the next review with the SM-2 algorithm and is kept in a history.
+- **Account.** Registration and login, a profile with names, email and password, and appearance
+  settings that follow the account: theme, accent color and animations.
+- **Administration.** A list of accounts with search and sorting, creating and deleting accounts,
+  and a command that grants the admin role. Accounts can be blocked through the API.
+- **Operation.** The registration can be closed, requests are logged, and the terms of service and
+  the privacy policy are versioned.
+
+The [backend architecture](development/backend/ARCHITECTURE.md) and the
+[frontend architecture](development/frontend/ARCHITECTURE.md) describe how it is built.
 
 ## Quick start
 
