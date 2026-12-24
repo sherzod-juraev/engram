@@ -130,6 +130,8 @@ class UserRead(BaseModel):
         The first name, or ``None``.
     last_name : str | None
         The last name, or ``None``.
+    is_admin : bool
+        Whether the account has the admin role.
     """
 
     model_config = ConfigDict(from_attributes=True)
@@ -138,6 +140,7 @@ class UserRead(BaseModel):
     email: str
     first_name: str | None
     last_name: str | None
+    is_admin: bool
 
 
 class TokenRead(BaseModel):

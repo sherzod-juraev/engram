@@ -13,7 +13,7 @@ The backend has five parts: four inside the Python package `engram`, and the Ale
 |:-----|:-------|:---------------|
 | Application | `engram/main.py` | Creates the FastAPI application, adds the CORS and request logging middleware, runs its lifespan and serves `GET /health`, which returns `{"status": "ok"}` |
 | Core | `engram/core/` | Shared infrastructure: the configuration, the database connection, the building blocks of authentication, the CORS middleware, the request logging and the pagination of lists |
-| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews`, `summary`, `legal` and `settings` |
+| Features | `engram/features/` | One sub-package for each feature of the application: its models, schemas, rules and endpoints. The features are `users`, `decks`, `cards`, `reviews`, `summary`, `legal`, `settings` and `admin` |
 | Scheduler | `engram/scheduler/` | Decides when a card is due again |
 | Migrations | `migrations/` | Alembic: applies the changes of the database schema, one file for each change |
 
@@ -38,8 +38,8 @@ The imports follow six rules, and the arrows of the diagram show the allowed dir
 - A feature imports `core` when it needs the settings, a database session or a token function.
 - A feature imports another feature only when the list `ALLOWED` of `tests/features/test_dependencies.py`
   allows it, and the dependency goes in one direction. Every feature that needs the current user imports `users`.
-  Besides that there are five: `cards` to `decks`, `reviews` to `cards`, `summary` to `cards`
-  and `decks`, and `users` to `legal`.
+  Besides that there are six: `cards` to `decks`, `reviews` to `cards`, `summary` to `cards`
+  and `decks`, `users` to `legal`, and `admin` to `users`.
   A feature may also import the scheduler.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
 - `migrations/env.py` imports `core` and `features/models.py`, which imports the model module of
@@ -62,6 +62,7 @@ flowchart LR
     reviews --> users
     summary --> users
     settings["settings"] --> users
+    admin["admin"] --> users
     migrations["migrations/env.py"] --> core
     migrations --> models["features/models.py"]
     models --> feature
@@ -324,14 +325,15 @@ has these columns:
 | `first_name` | `varchar(100)` | Optional; empty until the user gives it |
 | `last_name` | `varchar(100)` | Optional; empty until the user gives it |
 | `token_version` | `integer` | The version that a token must carry; a change of the password raises it |
+| `is_admin` | `boolean` | The admin role; `false` by default, changed only by the command of the feature `admin` |
 
 The endpoints are the contract between the backend and the frontend:
 
 | Method and path | Authentication | Request | Success | Errors |
 |:----------------|:---------------|:--------|:--------|:-------|
-| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email`, `first_name`, `last_name` | 409: the email is registered; 422: invalid input, or `terms_version` is not current |
+| `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email`, `first_name`, `last_name`, `is_admin` | 409: the email is registered; 422: invalid input, or `terms_version` is not current |
 | `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong |
-| `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email`, `first_name`, `last_name` | 401: no token, an invalid token, or a deleted user |
+| `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email`, `first_name`, `last_name`, `is_admin` | 401: no token, an invalid token, or a deleted user |
 | `PATCH /users/me` | `Authorization: Bearer <token>` | JSON: `first_name`, `last_name` (both optional, at most 100 characters) | 200: as above | 401: as above; 422: invalid input |
 | `PUT /users/me/email` | `Authorization: Bearer <token>` | JSON: `new_email`, `current_password` | 200: as above | 401; 409: the email is registered; 422: invalid input or a wrong password |
 | `PUT /users/me/password` | `Authorization: Bearer <token>` | JSON: `current_password`, `new_password` (8 to 128 characters) | 200: a new `access_token`, `token_type` | 401; 422: invalid input or a wrong password |
@@ -658,6 +660,20 @@ The feature `settings` stores the appearance settings of a user. It imports no o
   no data and a reset only deletes the row.
 - **A change is one statement.** `INSERT ... ON CONFLICT DO UPDATE` creates the row or changes
   the named columns, so two requests at the same moment cannot collide.
+
+### Admin
+
+The feature `admin` grants and revokes the admin role. It has no table and no endpoint yet, only a
+service and a command:
+
+```text
+python -m engram.features.admin.cli grant <email>
+python -m engram.features.admin.cli revoke <email>
+```
+
+The role cannot be changed through the API, so a stolen token cannot create an admin. The command
+needs access to the server and to its configuration file, and it works only for an account that
+already exists. Nothing in the API gives an admin more rights yet.
 
 ## Migrations
 

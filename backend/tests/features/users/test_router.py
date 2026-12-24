@@ -33,7 +33,8 @@ async def test_register_creates_a_user_without_the_hash(client) -> None:
     response = await register(client, email)
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert set(response.json()) == {"id", "email", "first_name", "last_name"}
+    assert set(response.json()) == {"id", "email", "first_name", "last_name", "is_admin"}
+    assert response.json()["is_admin"] is False
     assert response.json()["email"] == email
     assert "argon2" not in response.text
 
@@ -148,7 +149,7 @@ async def test_me_gives_the_current_user(client) -> None:
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["email"] == email
-    assert set(response.json()) == {"id", "email", "first_name", "last_name"}
+    assert set(response.json()) == {"id", "email", "first_name", "last_name", "is_admin"}
 
 
 @pytest.mark.parametrize(
@@ -342,3 +343,28 @@ async def test_a_change_refuses_invalid_input(client, name: str, body: dict[str,
     response = await put(client, headers, name, body)
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+async def test_registration_cannot_ask_for_the_admin_role(client) -> None:
+    """The extra field is refused, so no account is created."""
+    email = new_email()
+    body = {
+        "email": email,
+        "password": PASSWORD,
+        "terms_version": current_version(),
+        "is_admin": True,
+    }
+
+    response = await client.post("/auth/register", json=body)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert (await login(client, email)).status_code == status.HTTP_401_UNAUTHORIZED
+
+
+async def test_a_user_cannot_grant_the_admin_role_to_the_own_account(client, alice) -> None:
+    """The change of the names refuses the field."""
+    response = await client.patch("/users/me", json={"is_admin": True}, headers=alice.headers)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    me = await client.get("/users/me", headers=alice.headers)
+    assert me.json()["is_admin"] is False
