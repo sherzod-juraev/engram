@@ -326,6 +326,8 @@ has these columns:
 | `last_name` | `varchar(100)` | Optional; empty until the user gives it |
 | `token_version` | `integer` | The version that a token must carry; a change of the password raises it |
 | `is_admin` | `boolean` | The admin role; `false` by default, changed only by the command of the feature `admin` |
+| `blocked_at` | `timestamptz` | When an admin blocked the account; `null` for an account that is not blocked |
+| `block_reason` | `varchar(500)` | Why; the check constraint `ck_users_block_both_or_neither` fills both columns or neither |
 
 The endpoints are the contract between the backend and the frontend:
 
@@ -333,7 +335,7 @@ The endpoints are the contract between the backend and the frontend:
 |:----------------|:---------------|:--------|:--------|:-------|
 | `GET /auth/registration` | none | none | 200: `open` | none |
 | `POST /auth/register` | none | JSON: `email`, `password` (8 to 128 characters), `terms_version` | 201: `id`, `email`, `first_name`, `last_name`, `is_admin` | 403: the registration is closed; 409: the email is registered; 422: invalid input, or `terms_version` is not current |
-| `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong |
+| `POST /auth/login` | none | Form: `username` (the email), `password` | 200: `access_token`, `token_type` (`bearer`) | 401: the email or the password is wrong; 403: the account is blocked |
 | `GET /users/me` | `Authorization: Bearer <token>` | none | 200: `id`, `email`, `first_name`, `last_name`, `is_admin` | 401: no token, an invalid token, or a deleted user |
 | `PATCH /users/me` | `Authorization: Bearer <token>` | JSON: `first_name`, `last_name` (both optional, at most 100 characters) | 200: as above | 401: as above; 422: invalid input |
 | `PUT /users/me/email` | `Authorization: Bearer <token>` | JSON: `new_email`, `current_password` | 200: as above | 401; 409: the email is registered; 422: invalid input or a wrong password |
@@ -690,6 +692,13 @@ every request, so revoking it takes effect at once.
 | `GET /admin/users` | A page of accounts: id, email, names, registration time, admin flag |
 | `POST /admin/users` | A new account from an email, a password and optional names |
 | `DELETE /admin/users/{id}` | 204. The account and all its data are removed |
+| `PUT /admin/users/{id}/block` | The account, blocked with the `reason` of the body |
+| `DELETE /admin/users/{id}/block` | The account without a block |
+
+A block stores its time and its reason, which has 1 to 500 characters. It raises `token_version`,
+so every token of the account is refused at once, and unblocking does not bring them back.
+`POST /auth/login` answers a blocked account with 403 and the reason, but only after the right
+password, so nobody else learns of the block. An admin account is answered with 409.
 
 Deleting an account removes its decks, cards, reviews and settings through the foreign keys of the
 database. An unknown id is answered with 404. An admin account is answered with 409 and stays, so a

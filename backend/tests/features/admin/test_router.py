@@ -93,6 +93,8 @@ async def test_an_account_shows_only_these_fields(client, session, admin, marker
         "last_name",
         "created_at",
         "is_admin",
+        "blocked_at",
+        "block_reason",
     }
 
 
@@ -251,3 +253,81 @@ async def test_accounts_without_a_name_follow_their_email(client, session, admin
 
     for sort in ("name_asc", "name_desc"):
         assert await emails(client, admin, search=marker, sort=sort) == [first, second]
+
+
+async def log_in(client, email: str, password: str = PASSWORD):
+    """Send the login form."""
+    return await client.post("/auth/login", data={"username": email, "password": password})
+
+
+async def email_of(client, account) -> str:
+    """Give the email of a registered account."""
+    return str((await client.get("/users/me", headers=account.headers)).json()["email"])
+
+
+async def test_a_block_ends_the_sessions_and_refuses_the_login(client, admin, bob) -> None:
+    email = await email_of(client, bob)
+
+    response = await client.put(
+        f"/admin/users/{bob.id}/block", json={"reason": "  Spam  "}, headers=admin.headers
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["block_reason"] == "Spam"
+    assert response.json()["blocked_at"] is not None
+    assert (await client.get("/users/me", headers=bob.headers)).status_code == 401
+    refused = await log_in(client, email)
+    assert refused.status_code == 403
+    assert refused.json()["detail"] == "The account is blocked. Reason: Spam"
+
+
+async def test_a_wrong_password_does_not_show_a_block(client, admin, bob) -> None:
+    email = await email_of(client, bob)
+    await client.put(f"/admin/users/{bob.id}/block", json={"reason": "Spam"}, headers=admin.headers)
+
+    response = await log_in(client, email, "another password")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "The email or the password is wrong"
+
+
+async def test_an_unblocked_account_logs_in_but_old_tokens_stay_dead(client, admin, bob) -> None:
+    email = await email_of(client, bob)
+    path = f"/admin/users/{bob.id}/block"
+    await client.put(path, json={"reason": "Spam"}, headers=admin.headers)
+
+    response = await client.delete(path, headers=admin.headers)
+
+    assert response.status_code == 200
+    assert (response.json()["blocked_at"], response.json()["block_reason"]) == (None, None)
+    assert (await client.get("/users/me", headers=bob.headers)).status_code == 401
+    assert (await log_in(client, email)).status_code == 200
+
+
+async def test_an_admin_account_is_not_blocked(client, admin) -> None:
+    response = await client.put(
+        f"/admin/users/{admin.id}/block", json={"reason": "Spam"}, headers=admin.headers
+    )
+
+    assert response.status_code == 409
+    assert (await client.get("/users/me", headers=admin.headers)).status_code == 200
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+async def test_the_block_of_an_unknown_account_is_not_found(client, admin, method) -> None:
+    body = {"reason": "Spam"} if method == "PUT" else None
+
+    response = await client.request(
+        method, f"/admin/users/{uuid4()}/block", json=body, headers=admin.headers
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "a" * 501, "a\x00b"])
+async def test_a_wrong_reason_is_refused(client, admin, bob, reason) -> None:
+    response = await client.put(
+        f"/admin/users/{bob.id}/block", json={"reason": reason}, headers=admin.headers
+    )
+
+    assert response.status_code == 422

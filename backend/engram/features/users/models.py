@@ -41,6 +41,12 @@ class User(Base):
     is_admin : bool
         Whether the account has the admin role. Only the command of the feature ``admin`` changes
         it.
+    blocked_at : datetime | None
+        The moment at which an admin blocked the account, with time zone. ``None`` for an account
+        that is not blocked.
+    block_reason : str | None
+        Why the account is blocked, at most 500 characters. The owner of the account is shown it
+        at login. ``None`` exactly when ``blocked_at`` is.
     terms_accepted_at : datetime | None
         The moment of the acceptance, with time zone. ``None`` exactly when ``terms_version`` is.
     """
@@ -53,6 +59,9 @@ class User(Base):
         CheckConstraint("email = lower(email)", name="email_lowercase"),
         CheckConstraint(
             "(terms_version IS NULL) = (terms_accepted_at IS NULL)", name="terms_both_or_neither"
+        ),
+        CheckConstraint(
+            "(blocked_at IS NULL) = (block_reason IS NULL)", name="block_both_or_neither"
         ),
     )
 
@@ -67,3 +76,5 @@ class User(Base):
     # The server default gives the existing rows their value when the column is added.
     token_version: Mapped[int] = mapped_column(default=0, server_default="0")
     is_admin: Mapped[bool] = mapped_column(default=False, server_default=false())
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    block_reason: Mapped[str | None] = mapped_column(String(500))

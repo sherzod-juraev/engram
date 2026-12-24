@@ -1,4 +1,4 @@
-"""Read and delete accounts for the administration and change the admin role.
+"""Read, block and delete accounts for the administration and change the admin role.
 
 No endpoint changes the role. It changes only through the command in ``cli.py``, which needs
 access to the server.
@@ -6,6 +6,7 @@ access to the server.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, or_, select
@@ -90,7 +91,82 @@ class UserNotFoundError(Exception):
 
 
 class AdminAccountError(Exception):
-    """The account is an admin, so it cannot be deleted."""
+    """The account is an admin, so it cannot be blocked or deleted."""
+
+
+async def _find_user(session: AsyncSession, user_id: UUID) -> User:
+    """Give the account with this id, or raise ``UserNotFoundError``."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise UserNotFoundError
+    return user
+
+
+async def block_user(session: AsyncSession, user_id: UUID, reason: str) -> User:
+    """Block an account, end its sessions and commit.
+
+    Blocking a blocked account replaces the reason and the time.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the account is changed and committed.
+    user_id : UUID
+        The id of the account.
+    reason : str
+        Why the account is blocked. The owner of the account reads it at login.
+
+    Returns
+    -------
+    User
+        The blocked account.
+
+    Raises
+    ------
+    UserNotFoundError
+        If no account has the id.
+    AdminAccountError
+        If the account is an admin. The role must be revoked on the server first.
+    """
+    user = await _find_user(session, user_id)
+    if user.is_admin:
+        raise AdminAccountError
+    user.blocked_at = datetime.now(UTC)
+    user.block_reason = reason
+    # Every token carries the version at which it was issued, so raising it ends them all.
+    user.token_version += 1
+    await session.commit()
+    return user
+
+
+async def unblock_user(session: AsyncSession, user_id: UUID) -> User:
+    """Remove the block of an account and commit.
+
+    The tokens that were issued before the block stay refused. Unblocking an account that is not
+    blocked changes nothing.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the account is changed and committed.
+    user_id : UUID
+        The id of the account.
+
+    Returns
+    -------
+    User
+        The account without a block.
+
+    Raises
+    ------
+    UserNotFoundError
+        If no account has the id.
+    """
+    user = await _find_user(session, user_id)
+    user.blocked_at = None
+    user.block_reason = None
+    await session.commit()
+    return user
 
 
 async def delete_user(session: AsyncSession, user_id: UUID) -> None:
@@ -114,9 +190,7 @@ async def delete_user(session: AsyncSession, user_id: UUID) -> None:
         If the account is an admin. The role must be revoked on the server first, so a stolen
         token cannot remove an admin.
     """
-    user = await session.get(User, user_id)
-    if user is None:
-        raise UserNotFoundError
+    user = await _find_user(session, user_id)
     if user.is_admin:
         raise AdminAccountError
     await session.delete(user)

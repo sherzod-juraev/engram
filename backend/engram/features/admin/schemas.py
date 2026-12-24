@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, StringConstraints
 
 from engram.features.users.schemas import Name, NewPassword
 
@@ -46,6 +47,33 @@ class AdminUserCreate(BaseModel):
     last_name: Name | None = None
 
 
+def _refuse_null_character(value: str) -> str:
+    """Refuse the one character that PostgreSQL cannot store in a text."""
+    if "\x00" in value:
+        message = "The reason must not contain the null character"
+        raise ValueError(message)
+    return value
+
+
+class BlockRequest(BaseModel):
+    """The body of a request that blocks an account.
+
+    Attributes
+    ----------
+    reason : str
+        Why the account is blocked, from 1 to 500 characters after the whitespace around it is
+        removed. The owner of the account reads it at login.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+        AfterValidator(_refuse_null_character),
+    ]
+
+
 class AdminUserRead(BaseModel):
     """An account as an admin sees it.
 
@@ -66,6 +94,10 @@ class AdminUserRead(BaseModel):
         The moment of registration.
     is_admin : bool
         Whether the account has the admin role.
+    blocked_at : datetime | None
+        The moment of the block, or ``None`` for an account that is not blocked.
+    block_reason : str | None
+        Why the account is blocked, or ``None``.
     """
 
     model_config = ConfigDict(from_attributes=True)
@@ -76,3 +108,5 @@ class AdminUserRead(BaseModel):
     last_name: str | None
     created_at: datetime
     is_admin: bool
+    blocked_at: datetime | None
+    block_reason: str | None
