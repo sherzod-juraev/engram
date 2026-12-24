@@ -29,11 +29,15 @@ def _clean_name(value: str) -> str | None:
 
 # The whitespace around a name is removed before the length is checked. There is no rule for the
 # letters of a name: apostrophes, spaces, hyphens and every alphabet are normal.
-_Name = Annotated[
+Name = Annotated[
     str,
     StringConstraints(strip_whitespace=True, max_length=100),
     AfterValidator(_clean_name),
 ]
+
+# The rule for a password that is being set. The upper limit keeps the size of a request small. It
+# is not a rule for good passwords.
+NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
 
 
 class UserCreate(BaseModel):
@@ -44,8 +48,7 @@ class UserCreate(BaseModel):
     email : EmailStr
         A valid email address. The service converts it to lowercase before it is stored.
     password : str
-        The password in plain text, from 8 to 128 characters. The upper limit keeps the size of
-        a request small. It is not a rule for good passwords.
+        The password in plain text, from 8 to 128 characters.
     terms_version : str
         The version of the legal documents that the user was shown and accepted, as
         ``GET /legal`` gave it.
@@ -54,7 +57,7 @@ class UserCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: NewPassword
     terms_version: str = Field(max_length=10)
 
 
@@ -75,8 +78,8 @@ class UserUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    first_name: _Name | None = None
-    last_name: _Name | None = None
+    first_name: Name | None = None
+    last_name: Name | None = None
 
 
 class EmailChange(BaseModel):
@@ -112,7 +115,7 @@ class PasswordChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     current_password: str = Field(max_length=128)
-    new_password: str = Field(min_length=8, max_length=128)
+    new_password: NewPassword
 
 
 class RegistrationRead(BaseModel):

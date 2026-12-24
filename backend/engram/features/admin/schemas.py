@@ -6,7 +6,9 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr
+
+from engram.features.users.schemas import Name, NewPassword
 
 
 class UserSort(StrEnum):
@@ -16,6 +18,32 @@ class UserSort(StrEnum):
     OLDEST = "oldest"
     NAME_ASC = "name_asc"
     NAME_DESC = "name_desc"
+
+
+class AdminUserCreate(BaseModel):
+    """An account that an admin creates.
+
+    It has no accepted version of the terms, because the admin cannot accept them for the person
+    who will use the account. It has no admin flag either: the role changes only on the server.
+
+    Attributes
+    ----------
+    email : EmailStr
+        A valid email address.
+    password : str
+        The password in plain text, with the same limits as at registration.
+    first_name : str | None
+        The first name, or ``None``.
+    last_name : str | None
+        The last name, or ``None``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: NewPassword
+    first_name: Name | None = None
+    last_name: Name | None = None
 
 
 class AdminUserRead(BaseModel):

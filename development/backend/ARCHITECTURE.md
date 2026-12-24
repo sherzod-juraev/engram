@@ -668,16 +668,18 @@ The feature `settings` stores the appearance settings of a user. It imports no o
 ### Admin
 
 The feature `admin` holds the administration. It has no table of its own, because it works on the
-accounts of the feature `users`. The role is granted and revoked with a command:
+accounts of the feature `users`. A command on the server creates an account and grants and revokes
+the admin role:
 
 ```text
+python -m engram.features.admin.cli create <email>
 python -m engram.features.admin.cli grant <email>
 python -m engram.features.admin.cli revoke <email>
 ```
 
 The role cannot be changed through the API, so a stolen token cannot create an admin. The command
-needs access to the server and to its configuration file, and it works only for an account that
-already exists.
+needs access to the server and to its configuration file. `grant` and `revoke` work only for an
+account that exists. `create` asks for the password without showing it.
 
 The endpoints under `/admin` need the token of an admin. A request without a valid token is
 answered with 401 and a request of another user with 403. The role is read from the database in
@@ -686,6 +688,11 @@ every request, so revoking it takes effect at once.
 | Endpoint | Result |
 | --- | --- |
 | `GET /admin/users` | A page of accounts: id, email, names, registration time, admin flag |
+| `POST /admin/users` | A new account from an email, a password and optional names |
+
+Both ways of creating an account work while the registration is closed. They store no acceptance
+of the terms, because nobody can accept them for another person, and the new account is never an
+admin.
 
 The list takes `page` and `page_size` like the other lists, and two more parameters:
 

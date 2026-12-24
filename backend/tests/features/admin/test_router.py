@@ -1,4 +1,4 @@
-"""Test the list of the accounts through the API."""
+"""Test the administration of the accounts through the API."""
 
 from __future__ import annotations
 
@@ -6,10 +6,13 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
+from engram.core.config import get_auth_settings
 from engram.features.admin.service import set_admin
 from engram.features.users.models import User
 from engram.main import app
+from tests.helpers import PASSWORD, new_email
 
 pytestmark = pytest.mark.anyio
 
@@ -140,5 +143,43 @@ async def test_search_takes_a_wildcard_literally(client, session, admin, marker,
 )
 async def test_a_wrong_query_is_refused(client, admin, query) -> None:
     response = await client.get("/admin/users", params=query, headers=admin.headers)
+
+    assert response.status_code == 422
+
+
+async def test_an_admin_creates_an_account_while_the_registration_is_closed(
+    client, session, admin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = get_auth_settings().model_copy(update={"registration_open": False})
+    monkeypatch.setattr("engram.features.users.router.get_auth_settings", lambda: settings)
+    email = new_email()
+    body = {"email": email.upper(), "password": PASSWORD, "first_name": " Demo "}
+
+    response = await client.post("/admin/users", json=body, headers=admin.headers)
+
+    assert response.status_code == 201, response.text
+    created = response.json()
+    assert (created["email"], created["first_name"], created["is_admin"]) == (email, "Demo", False)
+    assert "password" not in created and "password_hash" not in created
+    login = await client.post("/auth/login", data={"username": email, "password": PASSWORD})
+    assert login.status_code == 200
+    user = await session.scalar(select(User).where(User.email == email))
+    assert (user.terms_version, user.terms_accepted_at) == (None, None)
+
+
+async def test_a_taken_email_is_refused(client, admin) -> None:
+    body = {"email": new_email(), "password": PASSWORD}
+    await client.post("/admin/users", json=body, headers=admin.headers)
+
+    response = await client.post("/admin/users", json=body, headers=admin.headers)
+
+    assert response.status_code == 409
+
+
+@pytest.mark.parametrize("extra", [{"is_admin": True}, {"password": "short"}])
+async def test_a_wrong_account_is_refused(client, admin, extra) -> None:
+    body = {"email": new_email(), "password": PASSWORD} | extra
+
+    response = await client.post("/admin/users", json=body, headers=admin.headers)
 
     assert response.status_code == 422

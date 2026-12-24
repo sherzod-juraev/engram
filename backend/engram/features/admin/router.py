@@ -8,19 +8,57 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.admin.dependencies import require_admin
-from engram.features.admin.schemas import AdminUserRead, UserSort
+from engram.features.admin.schemas import AdminUserCreate, AdminUserRead, UserSort
 from engram.features.admin.service import list_users
+from engram.features.users.models import User
+from engram.features.users.service import EmailAlreadyRegisteredError, add_user
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 _PageDep = Annotated[PageParams, Depends(get_page_params)]
+
+
+@router.post("/users", status_code=status.HTTP_201_CREATED, response_model=AdminUserRead)
+async def create_account(data: AdminUserCreate, session: _SessionDep) -> User:
+    """Create an account, also while the registration is closed.
+
+    Parameters
+    ----------
+    data : AdminUserCreate
+        The email, the password and the names of the new account.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    User
+        The new account, shown as ``AdminUserRead``, without the password hash.
+
+    Raises
+    ------
+    HTTPException
+        With status 409 if the email is already registered.
+    """
+    try:
+        return await add_user(
+            session,
+            data.email,
+            data.password,
+            terms_version=None,
+            first_name=data.first_name,
+            last_name=data.last_name,
+        )
+    except EmailAlreadyRegisteredError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="The email is already registered"
+        ) from error
 
 
 @router.get("/users", response_model=Page[AdminUserRead])

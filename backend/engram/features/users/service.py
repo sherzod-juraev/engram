@@ -85,11 +85,56 @@ async def create_user(session: AsyncSession, email: str, password: str, terms_ve
     """
     if terms_version != current_version():
         raise OutdatedTermsError
+    return await add_user(session, email, password, terms_version=terms_version)
+
+
+async def add_user(
+    session: AsyncSession,
+    email: str,
+    password: str,
+    *,
+    terms_version: str | None,
+    first_name: str | None = None,
+    last_name: str | None = None,
+) -> User:
+    """Store a new account and commit.
+
+    The registration uses this function after it has checked the accepted terms, and the
+    administration uses it for an account whose owner has accepted nothing.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the user is added and committed.
+    email : str
+        The email of the new user. It is normalized before it is stored.
+    password : str
+        The password in plain text. Only its Argon2id hash is stored.
+    terms_version : str | None
+        The accepted version of the legal documents, or ``None`` if nobody accepted them. The
+        time of the acceptance is stored only with a version.
+    first_name : str | None
+        The first name, or ``None``.
+    last_name : str | None
+        The last name, or ``None``.
+
+    Returns
+    -------
+    User
+        The stored user.
+
+    Raises
+    ------
+    EmailAlreadyRegisteredError
+        If a user with the same email exists. The session is rolled back and can be used again.
+    """
     user = User(
         email=normalize_email(email),
         password_hash=await hash_password(password),
         terms_version=terms_version,
-        terms_accepted_at=func.now(),
+        terms_accepted_at=None if terms_version is None else func.now(),
+        first_name=first_name,
+        last_name=last_name,
     )
     session.add(user)
     try:
