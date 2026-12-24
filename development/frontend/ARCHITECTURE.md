@@ -117,7 +117,8 @@ the header and the page, `PrototypeNotice` warns that the application is a proto
 with the page and cannot be closed. A
 short page still has its footer at the bottom of the window. The header holds the name of the
 application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the
-controls of the account. A visitor gets the theme menu and the links "Sign in" and "Sign up". A logged-in user gets
+controls of the account. A visitor gets the theme menu and the links "Sign in" and "Sign up" (see
+[closed registration](#closed-registration)). A logged-in user gets
 the name (the email if there is no name), the links to the profile and the settings and the button
 "Sign out"; the theme is chosen on the settings page. The header
 stays in view while the page scrolls, and the page shows through its blurred background. The blur
@@ -169,6 +170,7 @@ The folder `src/features/auth/` holds the register page, the login page and what
 | `tokenStorage.ts` | Saves, reads and deletes the access token in `localStorage` under the key `engram.token`. Only `AuthProvider` uses it. |
 | `AuthContext.ts`, `AuthProvider.tsx` | The token for the whole application. `useAuth()` gives `token`, `login` and `logout`. |
 | `useCurrentUser.ts` | Asks `GET /users/me` with `useQuery`. Without a token the query does not run. |
+| `useRegistrationOpen.ts` | Asks `GET /auth/registration`, whether a visitor may create an account. |
 | `RequireAuth.tsx` | A route wrapper that shows its pages only to a user whom the backend knows. |
 
 The path of a new user: the register page sends the account to the backend, logs in with the same
@@ -186,6 +188,14 @@ documents again, which empties the box, and the user decides again.
 The token lives in state, because React redraws the screen only when state changes, and
 `localStorage` keeps a copy so that a reload does not log the user out. `AuthProvider` reads the
 copy once, when the application starts.
+
+### Closed registration
+
+The backend can close the registration. `useRegistrationOpen` reads this, and the pages then offer
+no sign up: the header has no "Sign up", the login page has no link to it, "Get started" of the
+home page opens the login page, and `/register` shows a message in place of the form. The answer
+counts as open until the backend says otherwise, also when the request fails, so that the links do
+not appear late on a normal server. The protection is in the backend, which answers 403.
 
 `RequireAuth` guards the pages inside it:
 
