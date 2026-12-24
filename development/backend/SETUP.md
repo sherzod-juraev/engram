@@ -133,6 +133,7 @@ cp config.example.toml config.toml    # in the backend/ folder; then edit config
 | `[auth]` | `secret_key` | text | Key that signs the access tokens; at least 32 characters |
 | | `algorithm` | text | Signing algorithm of the tokens; only `HS256` is allowed |
 | | `access_token_expire_minutes` | integer | Minutes that an access token stays valid; greater than zero |
+| | `registration_open` | boolean | Whether a visitor may create an account; required |
 | `[cors]` | `allowed_origins` | list of text | Origins of the browser pages that may call the API, for example `["http://localhost:5173"]`; an empty list allows none |
 
 - The path of the file comes from the environment variable `ENGRAM_CONFIG`. Without it, the file
@@ -182,6 +183,10 @@ The image holds no configuration. [`docker/entrypoint.py`](../../backend/docker/
 writes one when a container starts, with a random secret key, so no key is stored in the
 repository. A new container has a new key, so users log in again. The password of the database in
 `compose.yaml` is for this local server only. This setup is not a deployment.
+
+The registration is open. To close it, set the variable when the containers start, for example in
+PowerShell: `$env:ENGRAM_REGISTRATION_OPEN="false"; docker compose up -d`. The value is `true` or
+`false`.
 
 ## Local database with Docker
 

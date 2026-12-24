@@ -16,7 +16,36 @@ import sys
 from pathlib import Path
 
 
-def build_config(host: str, password: str, secret_key: str) -> str:
+def read_flag(name: str, value: str) -> bool:
+    """Read ``true`` or ``false`` from the text of an environment variable.
+
+    Another text stops the start. A typo must not decide silently whether strangers may register.
+
+    Parameters
+    ----------
+    name : str
+        The name of the variable, for the message of the error.
+    value : str
+        The text of the variable.
+
+    Returns
+    -------
+    bool
+        ``True`` for ``true`` and ``False`` for ``false``.
+
+    Raises
+    ------
+    ValueError
+        If the text is neither ``true`` nor ``false``.
+    """
+    if value not in ("true", "false"):
+        raise ValueError(f"{name} must be true or false, not {value!r}")
+    return value == "true"
+
+
+def build_config(
+    host: str, password: str, secret_key: str, *, registration_open: bool = True
+) -> str:
     """Build the text of a configuration file for the containers of Docker Compose.
 
     Parameters
@@ -27,6 +56,8 @@ def build_config(host: str, password: str, secret_key: str) -> str:
         The password of the database user.
     secret_key : str
         The key that signs the access tokens.
+    registration_open : bool
+        Whether a visitor may create an account.
 
     Returns
     -------
@@ -46,6 +77,7 @@ password = {json.dumps(password)}
 secret_key = {json.dumps(secret_key)}
 algorithm = "HS256"
 access_token_expire_minutes = 60
+registration_open = {json.dumps(registration_open)}
 
 [cors]
 allowed_origins = ["http://localhost:5173"]
@@ -64,6 +96,9 @@ def main() -> None:
             os.environ["ENGRAM_DATABASE_HOST"],
             os.environ["ENGRAM_DATABASE_PASSWORD"],
             secrets.token_urlsafe(48),
+            registration_open=read_flag(
+                "ENGRAM_REGISTRATION_OPEN", os.environ.get("ENGRAM_REGISTRATION_OPEN", "true")
+            ),
         )
         path.write_text(text, encoding="utf-8")
     os.execvp(sys.argv[1], sys.argv[1:])

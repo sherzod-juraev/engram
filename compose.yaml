@@ -19,6 +19,8 @@ x-backend: &backend
   environment:
     ENGRAM_DATABASE_HOST: db
     ENGRAM_DATABASE_PASSWORD: engram-dev
+    # Set ENGRAM_REGISTRATION_OPEN=false in the shell to refuse new accounts.
+    ENGRAM_REGISTRATION_OPEN: ${ENGRAM_REGISTRATION_OPEN:-true}
 
 services:
   db:

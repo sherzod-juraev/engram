@@ -26,7 +26,10 @@ FUTURE = datetime.now(UTC) + timedelta(hours=1)
 
 def make_settings(minutes: int = 60) -> AuthSettings:
     return AuthSettings(
-        secret_key=SecretStr(KEY), algorithm="HS256", access_token_expire_minutes=minutes
+        secret_key=SecretStr(KEY),
+        algorithm="HS256",
+        access_token_expire_minutes=minutes,
+        registration_open=True,
     )
 
 

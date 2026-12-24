@@ -93,6 +93,7 @@ jobs:
           secret_key = "ci-secret-key-ci-secret-key-ci-secret-key"
           algorithm = "HS256"
           access_token_expire_minutes = 60
+          registration_open = true
 
           [cors]
           allowed_origins = []

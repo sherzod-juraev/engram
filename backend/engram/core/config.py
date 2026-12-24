@@ -73,6 +73,9 @@ class AuthSettings(BaseModel):
         file cannot turn on a weak algorithm such as ``none``.
     access_token_expire_minutes : int
         How many minutes an access token stays valid. It must be greater than zero.
+    registration_open : bool
+        Whether a visitor may create an account. It has no default, so a deployment that forgot it
+        does not start, instead of accepting accounts from anyone.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
@@ -82,6 +85,8 @@ class AuthSettings(BaseModel):
     # Only one algorithm is allowed, so a typo in the file cannot turn on a weak one such as `none`.
     algorithm: Literal["HS256"]
     access_token_expire_minutes: int = Field(gt=0)
+    # Strict, so that only `true` and `false` of TOML are accepted, not a text such as "no".
+    registration_open: bool = Field(strict=True)
 
 
 class CorsSettings(BaseModel):

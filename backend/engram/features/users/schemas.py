@@ -115,6 +115,18 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class RegistrationRead(BaseModel):
+    """Whether a visitor may create an account.
+
+    Attributes
+    ----------
+    open : bool
+        ``False`` when the configuration closes the registration.
+    """
+
+    open: bool
+
+
 class UserRead(BaseModel):
     """The public view of a user.
 

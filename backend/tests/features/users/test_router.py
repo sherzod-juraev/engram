@@ -368,3 +368,39 @@ async def test_a_user_cannot_grant_the_admin_role_to_the_own_account(client, ali
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     me = await client.get("/users/me", headers=alice.headers)
     assert me.json()["is_admin"] is False
+
+
+@pytest.fixture
+def closed_registration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give the router the settings of the test with the registration closed."""
+    settings = get_auth_settings().model_copy(update={"registration_open": False})
+    monkeypatch.setattr("engram.features.users.router.get_auth_settings", lambda: settings)
+
+
+async def test_registration_is_reported_open(client) -> None:
+    response = await client.get("/auth/registration")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {"open": True}
+
+
+async def test_closed_registration_creates_no_account(client, session, closed_registration) -> None:
+    email = new_email()
+
+    response = await register(client, email)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert await session.scalar(select(User).where(User.email == email)) is None
+    assert (await client.get("/auth/registration")).json() == {"open": False}
+
+
+async def test_closed_registration_does_not_stop_a_login(
+    client, alice, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = get_auth_settings().model_copy(update={"registration_open": False})
+    monkeypatch.setattr("engram.features.users.router.get_auth_settings", lambda: settings)
+
+    response = await client.get("/users/me", headers=alice.headers)
+    email = response.json()["email"]
+
+    assert (await login(client, email)).status_code == status.HTTP_200_OK
