@@ -667,8 +667,8 @@ The feature `settings` stores the appearance settings of a user. It imports no o
 
 ### Admin
 
-The feature `admin` grants and revokes the admin role. It has no table and no endpoint yet, only a
-service and a command:
+The feature `admin` holds the administration. It has no table of its own, because it works on the
+accounts of the feature `users`. The role is granted and revoked with a command:
 
 ```text
 python -m engram.features.admin.cli grant <email>
@@ -677,7 +677,24 @@ python -m engram.features.admin.cli revoke <email>
 
 The role cannot be changed through the API, so a stolen token cannot create an admin. The command
 needs access to the server and to its configuration file, and it works only for an account that
-already exists. Nothing in the API gives an admin more rights yet.
+already exists.
+
+The endpoints under `/admin` need the token of an admin. A request without a valid token is
+answered with 401 and a request of another user with 403. The role is read from the database in
+every request, so revoking it takes effect at once.
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /admin/users` | A page of accounts: id, email, names, registration time, admin flag |
+
+The list takes `page` and `page_size` like the other lists, and two more parameters:
+
+- `search` is a part of an email or of a full name. Case is ignored, and `%` and `_` stand for
+  themselves.
+- `sort` is `newest` (the default), `oldest`, `name_asc` or `name_desc`. Accounts without a first
+  name come last in both orders by name.
+
+The administration does not read decks, cards or reviews.
 
 ## Migrations
 

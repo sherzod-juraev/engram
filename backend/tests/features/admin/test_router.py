@@ -1,0 +1,144 @@
+"""Test the list of the accounts through the API."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from uuid import uuid4
+
+import pytest
+
+from engram.features.admin.service import set_admin
+from engram.features.users.models import User
+from engram.main import app
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+async def admin(client, session, alice):
+    """Give the account of ``alice`` with the admin role."""
+    me = await client.get("/users/me", headers=alice.headers)
+    await set_admin(session, me.json()["email"], is_admin=True)
+    return alice
+
+
+@pytest.fixture
+def marker() -> str:
+    """Give a text that only the accounts of one test contain."""
+    return uuid4().hex[:12]
+
+
+async def add(session, marker: str, name: str, *, first=None, last=None, day: int = 1) -> str:
+    """Add an account whose email contains the marker, and give its email."""
+    email = f"{name}.{marker}@example.com"
+    session.add(
+        User(
+            email=email,
+            password_hash="hash",
+            first_name=first,
+            last_name=last,
+            created_at=datetime(2026, 1, day, tzinfo=UTC),
+        )
+    )
+    await session.commit()
+    return email
+
+
+async def emails(client, admin, **query) -> list[str]:
+    """Give the emails of the page that the query asks for."""
+    response = await client.get("/admin/users", params=query, headers=admin.headers)
+    assert response.status_code == 200, response.text
+    return [item["email"] for item in response.json()["items"]]
+
+
+async def test_every_admin_endpoint_refuses_other_users(client, bob) -> None:
+    operations = [
+        (method, path)
+        for path, item in app.openapi()["paths"].items()
+        if path.startswith("/admin")
+        for method in item
+    ]
+    assert operations
+
+    for method, path in operations:
+        assert (await client.request(method, path)).status_code == 401
+        assert (await client.request(method, path, headers=bob.headers)).status_code == 403
+
+
+async def test_a_revoked_role_stops_working_with_the_same_token(client, session, admin) -> None:
+    me = await client.get("/users/me", headers=admin.headers)
+
+    await set_admin(session, me.json()["email"], is_admin=False)
+
+    assert (await client.get("/admin/users", headers=admin.headers)).status_code == 403
+
+
+async def test_an_account_shows_only_these_fields(client, session, admin, marker) -> None:
+    await add(session, marker, "ann", first="Ann", last="Lee")
+
+    response = await client.get("/admin/users", params={"search": marker}, headers=admin.headers)
+
+    assert set(response.json()["items"][0]) == {
+        "id",
+        "email",
+        "first_name",
+        "last_name",
+        "created_at",
+        "is_admin",
+    }
+
+
+async def test_the_list_is_divided_into_pages(client, session, admin, marker) -> None:
+    first = await add(session, marker, "a", day=1)
+    second = await add(session, marker, "b", day=2)
+    third = await add(session, marker, "c", day=3)
+
+    response = await client.get(
+        "/admin/users", params={"search": marker, "page_size": 2}, headers=admin.headers
+    )
+
+    body = response.json()
+    assert [item["email"] for item in body["items"]] == [third, second]
+    assert (body["total"], body["total_pages"], body["next_page"]) == (3, 2, 2)
+    assert await emails(client, admin, search=marker, page_size=2, page=2) == [first]
+
+
+async def test_the_orders(client, session, admin, marker) -> None:
+    zed = await add(session, marker, "1", first="Zed", day=1)
+    amy = await add(session, marker, "2", first="amy", last="Young", day=2)
+    nameless = await add(session, marker, "3", day=3)
+    amy_adams = await add(session, marker, "4", first="Amy", last="adams", day=4)
+
+    async def order(sort: str) -> list[str]:
+        """Give the four accounts in one order."""
+        return await emails(client, admin, search=marker, sort=sort)
+
+    assert await order("newest") == [amy_adams, nameless, amy, zed]
+    assert await order("oldest") == [zed, amy, nameless, amy_adams]
+    assert await order("name_asc") == [amy_adams, amy, zed, nameless]
+    assert await order("name_desc") == [zed, amy, amy_adams, nameless]
+
+
+async def test_search_finds_a_name_and_ignores_case(client, session, admin, marker) -> None:
+    ann = await add(session, marker, "x", first=f"Ann{marker}", last="Lee")
+
+    assert await emails(client, admin, search=f"ANN{marker}") == [ann]
+    assert await emails(client, admin, search=f"  ann{marker} le  ") == [ann]
+    assert await emails(client, admin, search=ann.upper()) == [ann]
+
+
+@pytest.mark.parametrize("sign", ["%", "_"])
+async def test_search_takes_a_wildcard_literally(client, session, admin, marker, sign) -> None:
+    literal = await add(session, marker, "x", first=f"{marker}{sign}z")
+    await add(session, marker, "y", first=f"{marker}qz")
+
+    assert await emails(client, admin, search=f"{marker}{sign}z") == [literal]
+
+
+@pytest.mark.parametrize(
+    "query", [{"sort": "password_hash"}, {"page": 0}, {"page_size": 51}, {"search": "a" * 255}]
+)
+async def test_a_wrong_query_is_refused(client, admin, query) -> None:
+    response = await client.get("/admin/users", params=query, headers=admin.headers)
+
+    assert response.status_code == 422
