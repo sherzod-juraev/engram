@@ -151,7 +151,7 @@ never reaches the settings.
 | Rule | Value | Why |
 |:-----|:------|:----|
 | Origins | The list in the configuration | They belong to the environment |
-| Methods | `GET`, `POST`, `PATCH`, `DELETE` (`ALLOWED_METHODS`) | The endpoints use these methods |
+| Methods | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` (`ALLOWED_METHODS`) | The endpoints use these methods |
 | Headers | `Authorization`, `Content-Type` (`ALLOWED_HEADERS`) | The bearer token and the JSON bodies |
 | Credentials | Not allowed | The API uses a bearer token and no cookie |
 

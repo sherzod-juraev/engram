@@ -18,7 +18,7 @@ from engram.core.config import get_cors_settings
 
 # The methods that the endpoints use. `OPTIONS` is answered by the middleware, and `HEAD` is a
 # safelisted method that the browser sends without a preflight request.
-ALLOWED_METHODS: tuple[str, ...] = ("GET", "POST", "PATCH", "DELETE")
+ALLOWED_METHODS: tuple[str, ...] = ("GET", "POST", "PUT", "PATCH", "DELETE")
 
 # The headers that a page may send besides the safelisted ones. The bearer token travels in
 # `Authorization`, and `Content-Type` is listed because the JSON bodies make the browser ask for it.
