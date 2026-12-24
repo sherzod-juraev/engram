@@ -13,6 +13,9 @@ backend/
 │   │   ├── security.py         # Password hashing and access tokens
 │   │   └── startup.py          # check_startup: validates all the settings at start-up
 │   ├── features/               # One sub-package for each feature of the application
+│   │   ├── admin/              # The admin role; no model and no endpoint
+│   │   │   ├── cli.py          # The command that grants and revokes the role
+│   │   │   └── service.py      # set_admin
 │   │   ├── cards/              # The cards of a deck
 │   │   │   ├── models.py       # The model Card
 │   │   │   ├── router.py       # POST, GET /decks/{deck_id}/cards, GET /decks/{deck_id}/cards/due and GET, PATCH, DELETE /cards/{card_id}
@@ -63,6 +66,7 @@ backend/
 ├── tests/                      # Test suite, mirrors engram/
 │   ├── core/                   # Tests of engram/core/
 │   ├── features/               # Tests of engram/features/
+│   │   ├── admin/              # Tests of the service and the command of the admin role
 │   │   ├── cards/              # Tests of the model, the service and the endpoints of cards
 │   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
 │   │   ├── legal/              # Tests of the documents and the endpoint
@@ -304,6 +308,22 @@ with the same result. The settings of Alembic are in `[tool.alembic]` of `pyproj
 `alembic.ini` holds only the logging, and it must never hold a database URL. A new migration file is
 formatted by Ruff automatically. The rules for writing migrations are in the
 [conventions](CONVENTIONS.md#database).
+
+## Admin account
+
+An account gets the admin role only from the server. Register the account first, then run the
+command in `backend/`:
+
+```bash
+uv run python -m engram.features.admin.cli grant you@example.com
+```
+
+`revoke` in place of `grant` removes the role. With Docker Compose, run it in the running
+container, from the root of the repository:
+
+```bash
+docker compose exec backend python -m engram.features.admin.cli grant you@example.com
+```
 
 ## Tool settings
 
