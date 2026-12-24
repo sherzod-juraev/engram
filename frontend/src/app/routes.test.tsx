@@ -156,6 +156,30 @@ describe('routes', () => {
     expect(userRequests).toHaveLength(1);
   });
 
+  it('shows the admin page and its link to an admin', async () => {
+    saveToken('tok');
+    respondByPath(fetchMock, {
+      '/summary/due': [200, { due_count: 0, deck_count: 0 }],
+      '/users/me': [200, { id: '1', email: 'a@b.com', is_admin: true }],
+    });
+
+    renderWithProviders(routes, '/admin', AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: 'Admin' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Admin' })).toBeInTheDocument();
+  });
+
+  it('hides the admin page and its link from another user', async () => {
+    saveToken('tok');
+    answerAsLoggedInUser();
+
+    renderWithProviders(routes, '/admin', AuthProvider);
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => (url as string).includes('/admin'))).toBe(false);
+  });
+
   it('shows a message at an unknown address', async () => {
     renderWithProviders(routes, '/nowhere', AuthProvider);
 
