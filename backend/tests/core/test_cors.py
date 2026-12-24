@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pytest
 from fastapi import status
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from engram.core.cors import ALLOWED_HEADERS, ALLOWED_METHODS
@@ -37,20 +36,20 @@ def test_preflight_of_the_allowed_origin_is_accepted(write_config) -> None:
 
     assert response.status_code == status.HTTP_200_OK
     assert response.headers["access-control-allow-origin"] == ORIGIN
-    assert response.headers["access-control-allow-methods"] == "GET, POST, PATCH, DELETE"
+    assert response.headers["access-control-allow-methods"] == "GET, POST, PUT, PATCH, DELETE"
     allowed_headers = response.headers["access-control-allow-headers"].lower()
     assert "authorization" in allowed_headers
     assert "content-type" in allowed_headers
 
 
-@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "PATCH", "DELETE"])
 def test_preflight_accepts_every_method_of_the_api(write_config, method: str) -> None:
     write_config()
 
     assert preflight(method=method).status_code == status.HTTP_200_OK
 
 
-@pytest.mark.parametrize("method", ["PUT", "TRACE"])
+@pytest.mark.parametrize("method", ["HEAD", "TRACE"])
 def test_preflight_refuses_a_method_that_the_api_does_not_use(write_config, method: str) -> None:
     write_config()
 
@@ -172,14 +171,16 @@ def test_every_method_of_the_application_is_allowed() -> None:
     # Only the endpoints of the API are checked. OPTIONS is answered by the middleware, so it is not
     # listed, and HEAD is safelisted by the browser.
     used: set[str] = set()
-    for route in app.routes:
-        if isinstance(route, APIRoute):
-            used |= route.methods or set()
+    # The routes of an included router are not listed in `app.routes`, but the OpenAPI schema
+    # holds every endpoint.
+    for operations in app.openapi()["paths"].values():
+        used |= {method.upper() for method in operations}
     used -= {"HEAD", "OPTIONS"}
 
+    assert "PUT" in used
     assert used <= set(ALLOWED_METHODS)
 
 
 def test_allowed_headers_and_methods_are_exactly_what_the_api_needs() -> None:
-    assert ALLOWED_METHODS == ("GET", "POST", "PATCH", "DELETE")
+    assert ALLOWED_METHODS == ("GET", "POST", "PUT", "PATCH", "DELETE")
     assert ALLOWED_HEADERS == ("Authorization", "Content-Type")
