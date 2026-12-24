@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { changePassword, type PasswordChange } from './api';
 import { formMessages } from './errors';
 import { ProfileForm } from './ProfileForm';
-import { TextField } from './TextField';
+import { TextField } from '../../shared/components/TextField';
 
 export function PasswordForm() {
   const { token, login } = useAuth();

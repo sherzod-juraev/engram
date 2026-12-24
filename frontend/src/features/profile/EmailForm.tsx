@@ -6,7 +6,7 @@ import type { UserRead } from '../auth/types';
 import { changeEmail, type EmailChange } from './api';
 import { formMessages } from './errors';
 import { ProfileForm } from './ProfileForm';
-import { TextField } from './TextField';
+import { TextField } from '../../shared/components/TextField';
 
 export function EmailForm({ user }: { user: UserRead }) {
   const { token } = useAuth();

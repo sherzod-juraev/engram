@@ -6,7 +6,7 @@ import type { UserRead } from '../auth/types';
 import { updateNames, type NameChange } from './api';
 import { formMessages } from './errors';
 import { ProfileForm } from './ProfileForm';
-import { TextField } from './TextField';
+import { TextField } from '../../shared/components/TextField';
 
 export function NameForm({ user }: { user: UserRead }) {
   const { token } = useAuth();
