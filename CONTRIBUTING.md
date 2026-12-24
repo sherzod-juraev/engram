@@ -18,7 +18,7 @@ uv run nox
 
 `uv sync` creates `.venv` and installs the exact versions from `uv.lock`. `nox` runs the quality
 checks in isolated virtual environments, in the same way as the CI. See
-[backend setup](development/backend/SETUP.md#nox-sessions) for the sessions.
+[backend setup](development/backend/CHECKS.md#nox-sessions) for the sessions.
 
 ## Workflow
 

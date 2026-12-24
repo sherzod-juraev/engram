@@ -1,99 +1,7 @@
 # Backend setup
 
-## Project structure
-
-```text
-backend/
-├── engram/                     # Source code
-│   ├── core/                   # Shared infrastructure: configuration, database, authentication
-│   │   ├── config.py           # Settings models and the reader of the TOML file
-│   │   ├── cors.py             # The CORS middleware: the origins come from the configuration
-│   │   ├── database.py         # Engine, session factory and the get_session dependency
-│   │   ├── pagination.py       # Page parameters, the Page schema and the numbers of a page
-│   │   ├── security.py         # Password hashing and access tokens
-│   │   └── startup.py          # check_startup: validates all the settings at start-up
-│   ├── features/               # One sub-package for each feature of the application
-│   │   ├── admin/              # The admin role; no model and no endpoint
-│   │   │   ├── cli.py          # The command that grants and revokes the role
-│   │   │   └── service.py      # set_admin
-│   │   ├── cards/              # The cards of a deck
-│   │   │   ├── models.py       # The model Card
-│   │   │   ├── router.py       # POST, GET /decks/{deck_id}/cards, GET /decks/{deck_id}/cards/due and GET, PATCH, DELETE /cards/{card_id}
-│   │   │   ├── schemas.py      # CardCreate, CardUpdate and CardRead
-│   │   │   └── service.py      # create_card, list_cards, list_due_cards, get_card, get_card_for_update, update_card and delete_card
-│   │   ├── decks/              # The decks of a user
-│   │   │   ├── models.py       # The model Deck
-│   │   │   ├── router.py       # POST /decks, GET /decks and GET, PATCH, DELETE /decks/{deck_id}
-│   │   │   ├── schemas.py      # DeckCreate, DeckUpdate and DeckRead
-│   │   │   └── service.py      # create_deck, list_decks, get_deck, update_deck and delete_deck
-│   │   ├── legal/              # The Terms of Service and the Privacy Policy; it has no model
-│   │   │   ├── documents.json  # The text of both documents and their version
-│   │   │   ├── router.py       # GET /legal
-│   │   │   ├── schemas.py      # LegalRead, LegalDocument and LegalSection
-│   │   │   └── service.py      # get_legal_documents and current_version
-│   │   ├── reviews/            # The reviews of the cards: the grade of the user and its history
-│   │   │   ├── models.py       # The model Review
-│   │   │   ├── router.py       # POST /cards/{card_id}/reviews
-│   │   │   ├── schemas.py      # ReviewCreate and GradeName
-│   │   │   └── service.py      # review_card
-│   │   ├── settings/           # The appearance settings of a user
-│   │   │   ├── models.py       # The model UserSettings
-│   │   │   ├── router.py       # GET, PATCH and DELETE /settings
-│   │   │   ├── schemas.py      # SettingsRead and SettingsUpdate
-│   │   │   └── service.py      # get_settings, update_settings and reset_settings
-│   │   ├── summary/            # The numbers of cards of the decks; read-only, it has no model
-│   │   │   ├── router.py       # GET /summary/decks and GET /summary/due
-│   │   │   ├── schemas.py      # DeckSummaryRead
-│   │   │   └── service.py      # DeckSummary and list_deck_summaries
-│   │   ├── users/              # Registration, login and the current user
-│   │   │   ├── models.py       # The model User
-│   │   │   ├── dependencies.py # get_current_user and get_current_user_id
-│   │   │   ├── router.py       # The endpoints of /auth and /users/me
-│   │   │   ├── schemas.py      # The request and response bodies
-│   │   │   └── service.py      # Create, find and change users
-│   │   ├── api.py              # api_router: includes the router of every feature
-│   │   └── models.py           # Imports the model module of every feature, for Alembic
-│   ├── scheduler/              # The SM-2 scheduler: pure Python, no other dependencies
-│   │   ├── __init__.py         # Public names of the package
-│   │   ├── models.py           # Grade, CardState and new_card
-│   │   └── sm2.py              # schedule: the SM-2 algorithm
-│   ├── __init__.py
-│   └── main.py                 # The FastAPI application, its lifespan and the health endpoint
-├── migrations/                 # Alembic
-│   ├── versions/               # The migration files, one for each change of the schema
-│   ├── env.py                  # Connects Alembic to the settings and to the models
-│   └── script.py.mako          # The template of a new migration file
-├── tests/                      # Test suite, mirrors engram/
-│   ├── core/                   # Tests of engram/core/
-│   ├── features/               # Tests of engram/features/
-│   │   ├── admin/              # Tests of the service and the command of the admin role
-│   │   ├── cards/              # Tests of the model, the service and the endpoints of cards
-│   │   ├── decks/              # Tests of the model, the service and the endpoints of decks
-│   │   ├── legal/              # Tests of the documents and the endpoint
-│   │   ├── reviews/            # Tests of the model, the schema, the service, the endpoint and the lock of reviews
-│   │   ├── settings/           # Tests of the model, the service and the endpoints of settings
-│   │   ├── summary/            # Tests of the service and the endpoint of the summaries
-│   │   ├── users/              # Tests of the model, the service and the endpoints of users
-│   │   ├── conftest.py         # Fixtures: a session, a client and two users (alice and bob)
-│   │   ├── test_aggregators.py # Every feature is registered in the two collecting modules
-│   │   └── test_dependencies.py # The features import each other only in the allowed direction
-│   ├── scheduler/              # Tests of engram/scheduler/
-│   ├── conftest.py             # Shared fixtures: a clean configuration cache
-│   ├── helpers.py              # Builds configuration files and unique emails for the tests
-│   ├── test_health.py          # Tests of the health endpoint of engram/main.py
-│   └── test_lifespan.py        # Tests of the lifespan of engram/main.py
-├── .gitignore                  # Git ignore rules of the backend
-├── .dockerignore               # Files that stay out of the image
-├── alembic.ini                 # Logging settings of Alembic; it holds no database URL
-├── config.example.toml         # Template of the configuration file
-├── Dockerfile                  # The image of the backend
-├── docker/                     # Files of the containers
-│   └── initdb/                 # Init scripts of the database; one creates engram_test
-│   └── entrypoint.py           # Writes the configuration of a container and starts its command
-├── noxfile.py                  # Nox sessions
-├── pyproject.toml              # Project metadata, dependency groups and the settings of the tools
-└── uv.lock                     # Locked versions of all dependencies (generated by uv)
-```
+The folders of the backend are described in [the project structure](STRUCTURE.md), and the quality
+checks and the dependencies in [checks](CHECKS.md).
 
 ## Requirements
 
@@ -101,7 +9,7 @@ backend/
 - Python 3.13 or newer. When it is missing, uv installs it. The file `backend/.python-version`
   names the version that uv uses, which is 3.13. Without it, uv takes the newest Python that it
   finds, so a computer with a newer Python would run the code on a different version than the
-  [CI](#continuous-integration) does. With the file, `uv sync` and `uv run` create the
+  [CI](CHECKS.md#continuous-integration) does. With the file, `uv sync` and `uv run` create the
   environment with 3.13 and replace an environment that was created with another version.
 - [PostgreSQL](https://www.postgresql.org/download/) 16 or newer, with an empty database for the
   application. Either install it, or start it with [Docker](https://docs.docker.com/get-docker/)
@@ -192,7 +100,7 @@ PowerShell: `$env:ENGRAM_REGISTRATION_OPEN="false"; docker compose up -d`. The v
 
 The file [`compose.yaml`](../../compose.yaml) in the root folder starts a PostgreSQL 16 server in a
 container. It is the same
-major version as in the [CI](#continuous-integration), and it is an alternative to installing
+major version as in the [CI](CHECKS.md#continuous-integration), and it is an alternative to installing
 PostgreSQL. It needs [Docker](https://docs.docker.com/get-docker/) with the Compose plugin. Run the
 commands in the root folder or in `backend/`:
 
@@ -332,121 +240,3 @@ container, from the root of the repository:
 docker compose exec backend python -m engram.features.admin.cli create you@example.com
 docker compose exec backend python -m engram.features.admin.cli grant you@example.com
 ```
-
-## Tool settings
-
-The settings of all the tools are in `pyproject.toml`, one table for each tool. Every setting has a
-comment that explains it.
-
-| Tool | Table | Run by |
-|:-----|:------|:-------|
-| Ruff | `[tool.ruff]` and its sub-tables | `lint` |
-| mypy | `[tool.mypy]` | `types` |
-| interrogate | `[tool.interrogate]` | `docstrings` |
-| pytest | `[tool.pytest]` | `tests` |
-| FastAPI | `[tool.fastapi]` | `fastapi dev` and `fastapi run` |
-| Alembic | `[tool.alembic]`, and `alembic.ini` for the logging | the `alembic` commands |
-
-> [!WARNING]
-> Do not create `ruff.toml`, `mypy.ini` or `pytest.toml`. A separate file takes precedence over
-> `pyproject.toml`, so the settings in `pyproject.toml` would be ignored without any message.
-
-## Dependency groups
-
-The runtime dependencies are in `[project]`:
-
-| Package | Used for |
-|:--------|:---------|
-| `fastapi[standard]` | The web framework, the server (uvicorn), Pydantic and the test client |
-| `sqlalchemy[asyncio]` | The ORM and the asynchronous engine; the extra adds greenlet |
-| `asyncpg` | The asynchronous PostgreSQL driver |
-| `alembic` | The database migrations, applied on every deployment with `alembic upgrade head` |
-| `argon2-cffi` | The Argon2id hashing of passwords |
-| `pyjwt` | The creation and the check of the JSON Web Tokens |
-
-The tools for development are in dependency groups, and each nox session installs only the groups
-that it needs.
-
-| Group | Packages | Used by |
-|:------|:---------|:--------|
-| `dev-test` | pytest, pytest-sugar | `tests`, `types` |
-| `dev-lint` | ruff | `lint` |
-| `dev-types` | mypy | `types` |
-| `dev-docstring` | interrogate | `docstrings` |
-| `dev` | all the `dev-*` groups | installed by `uv sync` by default |
-| `nox` | nox | `uv sync --group nox` |
-
-## Changing dependencies
-
-> [!WARNING]
-> `uv.lock` is generated by uv and is committed. Never edit it by hand.
-
-Add or remove a dependency with uv, so that `pyproject.toml` and `uv.lock` change together:
-
-```bash
-uv add --group dev-test pytest-xdist       # add to a group
-uv remove --group dev-test pytest-xdist    # remove from a group
-uv lock                                    # refresh the lock after editing pyproject.toml
-uv lock --check                            # fail if uv.lock is out of date, change nothing
-uv lock --upgrade                          # move every package to the newest allowed version
-```
-
-- The nox sessions install with `--locked`, so a session fails when `uv.lock` does not match
-  `pyproject.toml`. Commit both files together.
-- After `uv lock --upgrade`, run `uv run nox`: a newer ruff or mypy can report new problems.
-  Commit the refreshed lock on its own.
-
-## Nox sessions
-
-[Nox](https://nox.thea.codes/) runs the quality checks. It creates a separate virtual environment
-for each session with uv, installs the dependency groups that the session needs from `uv.lock`,
-and runs the commands.
-
-| Session | What it runs |
-|:--------|:-------------|
-| `lint` | `ruff check` and `ruff format --check` on `engram`, `tests`, `migrations` and `noxfile.py` |
-| `types` | `mypy` in strict mode on `engram` and on `tests` |
-| `docstrings` | `interrogate` on `engram`; the docstring coverage must be 100% |
-| `tests` | `pytest`; many tests use the database of `config.toml`, so the migrations must be applied first |
-| `migrations` | `alembic upgrade head` on the database of `config.toml`; not run by default |
-
-`nox` without arguments runs the first four sessions. The `migrations` session changes a database,
-so it runs only when it is named, for example `uv run nox -s migrations tests`. The tests of the
-features roll back what they write, but they need the tables, so run `migrations` after a new
-migration and before `tests`.
-
-A session stops at its first failing command, so fix it and run the session again.
-
-```bash
-uv sync --group nox             # install nox once
-uv run nox -l                   # list all sessions
-uv run nox                      # run all sessions
-uv run nox -s lint              # run one session
-uv run nox -s tests -- -k health  # arguments after -- are passed to pytest
-```
-
-> [!NOTE]
-> On Windows, uv can print a warning about a registry entry and a warning about hardlinks. Both
-> are harmless. Setting `UV_LINK_MODE=copy` removes the second one.
-
-## Continuous integration
-
-The workflow [`backend.yml`](../../.github/workflows/backend.yml) runs on every pull request to
-`main` and on every push to `main`. It has two jobs, which run the nox sessions on Python 3.13:
-
-| Job | Sessions |
-|:----|:---------|
-| Lint, types, docstrings | `lint`, `types`, `docstrings` |
-| Tests | `migrations`, `tests` |
-
-The `Tests` job starts a PostgreSQL 16 service container with a health check, writes a test
-`config.toml` for it, with an empty list of CORS origins, and selects the file with
-`ENGRAM_CONFIG`. The password in that file belongs
-to the temporary database of the job and is not a secret. The job applies the migrations to the
-empty database first, so every migration is tested, and then runs the tests.
-
-A newer run on the same branch cancels an older run that is still going.
-
-[Dependabot](../../.github/dependabot.yml) opens one pull request a week for the GitHub Actions and
-one for the Python packages. The Python update changes only `uv.lock`. The titles are
-`ci: bump ...` and `build(backend): bump ...`.
