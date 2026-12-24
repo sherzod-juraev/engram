@@ -7,6 +7,7 @@ new endpoint cannot be added without it.
 from __future__ import annotations
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +16,12 @@ from engram.core.database import get_session
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.admin.dependencies import require_admin
 from engram.features.admin.schemas import AdminUserCreate, AdminUserRead, UserSort
-from engram.features.admin.service import list_users
+from engram.features.admin.service import (
+    AdminAccountError,
+    UserNotFoundError,
+    delete_user,
+    list_users,
+)
 from engram.features.users.models import User
 from engram.features.users.service import EmailAlreadyRegisteredError, add_user
 
@@ -89,3 +95,31 @@ async def read_users(
     users, total = await list_users(session, params, search, sort)
     items = [AdminUserRead.model_validate(user) for user in users]
     return Page[AdminUserRead].create(items, total, params)
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(user_id: UUID, session: _SessionDep) -> None:
+    """Delete an account with its decks, cards, reviews and settings.
+
+    Parameters
+    ----------
+    user_id : UUID
+        The id of the account, from the path.
+    session : AsyncSession
+        The database session of the request.
+
+    Raises
+    ------
+    HTTPException
+        With status 404 if no account has the id, and with status 409 if the account is an admin.
+    """
+    try:
+        await delete_user(session, user_id)
+    except UserNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="The account was not found"
+        ) from error
+    except AdminAccountError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="An admin account cannot be deleted"
+        ) from error

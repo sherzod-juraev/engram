@@ -8,7 +8,8 @@ interface ActionsMenuProps {
   name: string;
   /** The page that shows the item. Without it the menu has no View. */
   viewTo?: string;
-  onEdit: () => void;
+  /** Without it the menu has no Edit. */
+  onEdit?: () => void;
   onDelete: () => void;
 }
 
@@ -35,24 +36,27 @@ export function ActionsMenu({ name, viewTo, onEdit, onDelete }: ActionsMenuProps
       >
         <EllipsisVertical size={18} aria-hidden="true" />
       </Dropdown.Toggle>
-      <Dropdown.Menu>
+      {/* "fixed" lets the menu leave a box that scrolls, such as a wide table, which would cut it. */}
+      <Dropdown.Menu popperConfig={{ strategy: 'fixed' }}>
         {viewTo !== undefined && (
           <Dropdown.Item as={Link} to={viewTo} className="d-flex align-items-center gap-2">
             <Eye size={16} aria-hidden="true" />
             View
           </Dropdown.Item>
         )}
-        <Dropdown.Item
-          as="button"
-          type="button"
-          className="d-flex align-items-center gap-2"
-          onClick={() => {
-            choose(onEdit);
-          }}
-        >
-          <Pencil size={16} aria-hidden="true" />
-          Edit
-        </Dropdown.Item>
+        {onEdit !== undefined && (
+          <Dropdown.Item
+            as="button"
+            type="button"
+            className="d-flex align-items-center gap-2"
+            onClick={() => {
+              choose(onEdit);
+            }}
+          >
+            <Pencil size={16} aria-hidden="true" />
+            Edit
+          </Dropdown.Item>
+        )}
         <Dropdown.Item
           as="button"
           type="button"

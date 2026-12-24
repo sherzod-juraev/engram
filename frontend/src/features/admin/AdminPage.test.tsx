@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -133,6 +133,59 @@ describe('AdminPage', () => {
     expect(post?.[1]?.body).toBe(
       '{"email":"demo@example.com","password":"long enough","first_name":"Demo","last_name":""}',
     );
+  });
+
+  it('has no menu of actions for an admin account', async () => {
+    respondByPath(fetchMock, {
+      '/admin/users': [200, page([ANN, { ...ANN, id: '2', email: 'bo@x.com', is_admin: false }])],
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Actions for bo@x.com' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Actions for ann@example.com' }),
+    ).not.toBeInTheDocument();
+  });
+
+  async function chooseDelete() {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for ann@example.com' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    // The dialog has its own button with the same name as the item of the menu.
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' });
+    return { user, confirm };
+  }
+
+  const BOB_LIKE = { ...ANN, is_admin: false };
+
+  it('deletes an account only after a confirmation', async () => {
+    respondByPath(fetchMock, {
+      '/admin/users': [200, page([BOB_LIKE])],
+      '/admin/users/1': [204],
+    });
+    renderPage();
+    const { user, confirm } = await chooseDelete();
+    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+    expect(deletes()).toHaveLength(0);
+
+    await user.click(confirm);
+
+    await expect.poll(() => screen.queryByRole('dialog')).toBeNull();
+    expect(deletes()).toHaveLength(1);
+  });
+
+  it('shows why an account was not deleted', async () => {
+    respondByPath(fetchMock, {
+      '/admin/users': [200, page([BOB_LIKE])],
+      '/admin/users/1': [409, { detail: 'An admin account cannot be deleted' }],
+    });
+    renderPage();
+    const { user, confirm } = await chooseDelete();
+
+    await user.click(confirm);
+
+    expect(await screen.findByText('An admin account cannot be deleted')).toBeInTheDocument();
   });
 
   it('keeps the dialog open and names a taken email', async () => {
