@@ -21,6 +21,7 @@ export interface UserRead {
   /** Null until the user gives a name. */
   first_name: string | null;
   last_name: string | null;
+  is_admin: boolean;
 }
 
 /** The answer of POST /auth/login. */

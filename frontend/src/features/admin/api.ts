@@ -1,0 +1,38 @@
+import { apiRequest } from '../../shared/api/client';
+import type { Page } from '../../shared/api/types';
+import type { AccountCreate, AdminUser, UserSort } from './types';
+
+/** The number of accounts in one page. The backend allows 1 to 50. */
+export const PAGE_SIZE = 20;
+
+/** The longest search text that the backend accepts. */
+export const MAX_SEARCH_LENGTH = 254;
+
+export interface UserQuery {
+  page: number;
+  search: string;
+  sort: UserSort;
+}
+
+/** Read one page of the accounts. The answer 403 means that the user is not an admin. */
+export function fetchUsers(
+  { page, search, sort }: UserQuery,
+  token: string | undefined,
+): Promise<Page<AdminUser>> {
+  const query = new URLSearchParams({
+    page: String(page),
+    page_size: String(PAGE_SIZE),
+    sort,
+  });
+  // The text goes into the query string, so it must be encoded. URLSearchParams does that.
+  if (search !== '') query.set('search', search);
+  return apiRequest<Page<AdminUser>>(`/admin/users?${query.toString()}`, { token });
+}
+
+/** Create an account. The answer 409 means that the email is already registered. */
+export function createAccount(
+  account: AccountCreate,
+  token: string | undefined,
+): Promise<AdminUser> {
+  return apiRequest<AdminUser>('/admin/users', { json: account, token });
+}

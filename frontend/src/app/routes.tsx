@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router';
 
+import { AdminPage } from '../features/admin/AdminPage';
 import { AboutPage } from '../features/about/AboutPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
@@ -14,6 +15,7 @@ import { ReviewsPage } from '../features/reviews/ReviewsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
 import { NotFoundPage } from './NotFoundPage';
+import { RequireAdmin } from './RequireAdmin';
 
 /**
  * The pages of the application. The router compares the address of the browser with these
@@ -39,6 +41,7 @@ export const routes: RouteObject[] = [
           { path: '/reviews', element: <ReviewsPage /> },
           { path: '/profile', element: <ProfilePage /> },
           { path: '/settings', element: <SettingsPage /> },
+          { element: <RequireAdmin />, children: [{ path: '/admin', element: <AdminPage /> }] },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

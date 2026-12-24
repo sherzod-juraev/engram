@@ -33,7 +33,7 @@ folder that holds all the API calls.
 | `src/shared/` | Code that several features use, such as an API client or a common component | `core/` |
 | `src/features/` | One folder for each feature, with its components, API calls and types together | `features/` |
 
-`features/` holds `about/` (the about page), `auth/` (the register page and the login page), `home/` (the landing page), `legal/` (the terms of service and the privacy policy), `decks/` (the list of the
+`features/` holds `about/` (the about page), `admin/` (the accounts, for admins), `auth/` (the register page and the login page), `home/` (the landing page), `legal/` (the terms of service and the privacy policy), `decks/` (the list of the
 decks), `cards/` (the cards of one deck) and `reviews/` (the review of the due cards); the other
 features are added together with their first code. `shared/` holds the [API client](#talking-to-the-api), the [controls of the
 pages](#pages-of-a-list), the [theme](#styling), the block of an empty list
@@ -107,6 +107,7 @@ page is not loaded again.
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
 | `/settings` | `SettingsPage` in `features/settings/`, behind `RequireAuth` |
 | `/profile` | `ProfilePage` in `features/profile/`, behind `RequireAuth` |
+| `/admin` | `AdminPage` in `features/admin/`, behind `RequireAuth` and `RequireAdmin` |
 | `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | `/reviews` | `ReviewsPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
@@ -392,13 +393,23 @@ the others.
 | `features/profile/api.ts` | `PATCH /users/me`, `PUT /users/me/email` and `PUT /users/me/password`. |
 | `features/profile/NameForm.tsx`, `EmailForm.tsx`, `PasswordForm.tsx` | One card each. The new email and the new password are typed twice; the repeated value stays in the browser. |
 | `features/profile/errors.ts` | Puts the messages of the server beside the fields. |
-| `features/profile/ProfileForm.tsx`, `TextField.tsx` | The card of a form and a labelled input. |
+| `features/profile/ProfileForm.tsx` | The card of a form. The labelled input is `shared/components/TextField.tsx`. |
 | `features/auth/displayName.ts` | The name for the header, or the email. |
 
 A change of the names or the email puts the answer into the cache of `GET /users/me`, so the header
 changes at once. A change of the password ends every earlier token, also the one of this browser,
 so the page stores the token of the answer. It cancels the running queries first, because a 401 of
 a request with the old token would sign the user out.
+
+## Administration
+
+The page `/admin` in `features/admin/` lists the accounts and creates new ones with
+`GET` and `POST /admin/users`. The search, the order and the page are in the address. The search is
+sent after a short pause in the typing.
+
+`app/RequireAdmin.tsx` shows the not found page to a user without the flag `is_admin`, and the
+header shows the link "Admin" only to an admin. Both only hide the pages. The backend protects the
+data.
 
 ## Styling
 

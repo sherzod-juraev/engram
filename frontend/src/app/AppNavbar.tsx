@@ -1,4 +1,13 @@
-import { House, Info, Layers, LogOut, Repeat, Settings, UserRound } from 'lucide-react';
+import {
+  House,
+  Info,
+  Layers,
+  LogOut,
+  Repeat,
+  Settings,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Container, Nav, Navbar, Offcanvas } from 'react-bootstrap';
 import { Link, NavLink, useNavigate } from 'react-router';
@@ -16,6 +25,8 @@ const PAGES = [
   { to: '/reviews', label: 'Reviews', Icon: Repeat },
   { to: '/about', label: 'About', Icon: Info },
 ];
+
+const ADMIN_PAGE = { to: '/admin', label: 'Admin', Icon: ShieldCheck };
 
 /** The width from which the header has room for the links: the breakpoint "sm" of Bootstrap. */
 const WIDE_QUERY = '(min-width: 576px)';
@@ -35,6 +46,7 @@ export function AppNavbar() {
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const hasDueCards = token !== null && due !== undefined && due.due_count > 0;
+  const pages = token !== null && user?.is_admin === true ? [...PAGES, ADMIN_PAGE] : PAGES;
 
   // An open panel would keep its dark backdrop over a window that becomes wide, so close it.
   useEffect(() => {
@@ -107,7 +119,7 @@ export function AppNavbar() {
           </Offcanvas.Header>
           <Offcanvas.Body className="d-flex flex-column flex-sm-row flex-sm-grow-1 align-items-sm-center">
             <Nav>
-              {PAGES.map((page) => (
+              {pages.map((page) => (
                 // NavLink marks the link of the current page.
                 <Nav.Link
                   key={page.to}
