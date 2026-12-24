@@ -6,10 +6,14 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from engram.core.config import get_auth_settings
 from engram.features.admin.service import set_admin
+from engram.features.cards.models import Card
+from engram.features.decks.models import Deck
+from engram.features.reviews.models import Review
+from engram.features.settings.models import UserSettings
 from engram.features.users.models import User
 from engram.main import app
 from tests.helpers import PASSWORD, new_email
@@ -64,6 +68,7 @@ async def test_every_admin_endpoint_refuses_other_users(client, bob) -> None:
     assert operations
 
     for method, path in operations:
+        path = path.replace("{user_id}", str(uuid4()))
         assert (await client.request(method, path)).status_code == 401
         assert (await client.request(method, path, headers=bob.headers)).status_code == 403
 
@@ -183,3 +188,66 @@ async def test_a_wrong_account_is_refused(client, admin, extra) -> None:
     response = await client.post("/admin/users", json=body, headers=admin.headers)
 
     assert response.status_code == 422
+
+
+async def rows(session) -> list[int]:
+    """Count the rows of every table that holds data of an account."""
+    return [
+        await session.scalar(select(func.count()).select_from(model))
+        for model in (User, Deck, Card, Review, UserSettings)
+    ]
+
+
+async def test_a_deleted_account_loses_its_data_and_its_token(client, session, admin, bob) -> None:
+    before = await rows(session)
+    headers = bob.headers
+    deck = await client.post("/decks", json={"title": "Biology"}, headers=headers)
+    card = await client.post(
+        f"/decks/{deck.json()['id']}/cards", json={"front": "a", "back": "b"}, headers=headers
+    )
+    reviews = f"/cards/{card.json()['id']}/reviews"
+    await client.post(reviews, json={"grade": "good"}, headers=headers)
+    await client.patch("/settings", json={"theme": "dark"}, headers=headers)
+    assert [now - old for now, old in zip(await rows(session), before, strict=True)] == [
+        0,
+        1,
+        1,
+        1,
+        1,
+    ]
+
+    response = await client.delete(f"/admin/users/{bob.id}", headers=admin.headers)
+
+    assert response.status_code == 204, response.text
+    assert [now - old for now, old in zip(await rows(session), before, strict=True)] == [
+        -1,
+        0,
+        0,
+        0,
+        0,
+    ]
+    assert (await client.get("/users/me", headers=headers)).status_code == 401
+
+
+async def test_an_unknown_account_is_not_found(client, admin) -> None:
+    response = await client.delete(f"/admin/users/{uuid4()}", headers=admin.headers)
+
+    assert response.status_code == 404
+
+
+async def test_an_admin_account_is_not_deleted(client, session, admin, bob) -> None:
+    me = await client.get("/users/me", headers=bob.headers)
+    await set_admin(session, me.json()["email"], is_admin=True)
+
+    for account in (admin, bob):
+        response = await client.delete(f"/admin/users/{account.id}", headers=admin.headers)
+        assert response.status_code == 409
+        assert (await client.get("/users/me", headers=account.headers)).status_code == 200
+
+
+async def test_accounts_without_a_name_follow_their_email(client, session, admin, marker) -> None:
+    second = await add(session, marker, "b")
+    first = await add(session, marker, "a")
+
+    for sort in ("name_asc", "name_desc"):
+        assert await emails(client, admin, search=marker, sort=sort) == [first, second]

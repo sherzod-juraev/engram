@@ -689,6 +689,11 @@ every request, so revoking it takes effect at once.
 | --- | --- |
 | `GET /admin/users` | A page of accounts: id, email, names, registration time, admin flag |
 | `POST /admin/users` | A new account from an email, a password and optional names |
+| `DELETE /admin/users/{id}` | 204. The account and all its data are removed |
+
+Deleting an account removes its decks, cards, reviews and settings through the foreign keys of the
+database. An unknown id is answered with 404. An admin account is answered with 409 and stays, so a
+stolen token cannot remove an admin: the role must first be revoked with the command.
 
 Both ways of creating an account work while the registration is closed. They store no acceptance
 of the terms, because nobody can accept them for another person, and the new account is never an
@@ -699,7 +704,8 @@ The list takes `page` and `page_size` like the other lists, and two more paramet
 - `search` is a part of an email or of a full name. Case is ignored, and `%` and `_` stand for
   themselves.
 - `sort` is `newest` (the default), `oldest`, `name_asc` or `name_desc`. Accounts without a first
-  name come last in both orders by name.
+  name come last in both orders by name, and
+  accounts with equal names follow their email.
 
 The administration does not read decks, cards or reviews.
 

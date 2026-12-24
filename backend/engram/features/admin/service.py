@@ -1,4 +1,4 @@
-"""Read the accounts for the administration and change the admin role.
+"""Read and delete accounts for the administration and change the admin role.
 
 No endpoint changes the role. It changes only through the command in ``cli.py``, which needs
 access to the server.
@@ -16,25 +16,27 @@ from engram.features.users.service import normalize_email
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from engram.core.pagination import PageParams
 
 # Names are compared in lowercase, and an account without a name comes last in both directions.
-# The id at the end of each order keeps two equal accounts in the same places on every request.
+# Accounts with equal names, or without any, follow their email. The last key of each order is
+# unique, so two accounts keep their places on every request.
 _ORDERS = {
     UserSort.NEWEST: (User.created_at.desc(), User.id),
     UserSort.OLDEST: (User.created_at.asc(), User.id),
     UserSort.NAME_ASC: (
         func.lower(User.first_name).asc().nulls_last(),
         func.lower(User.last_name).asc().nulls_last(),
-        User.id,
+        User.email,
     ),
     UserSort.NAME_DESC: (
         func.lower(User.first_name).desc().nulls_last(),
         func.lower(User.last_name).desc().nulls_last(),
-        User.id,
+        User.email,
     ),
 }
 
@@ -81,6 +83,44 @@ async def list_users(
         .offset(params.offset)
     )
     return result.all(), total or 0
+
+
+class UserNotFoundError(Exception):
+    """No account has the id."""
+
+
+class AdminAccountError(Exception):
+    """The account is an admin, so it cannot be deleted."""
+
+
+async def delete_user(session: AsyncSession, user_id: UUID) -> None:
+    """Delete an account with all its data and commit.
+
+    The database removes the decks, cards, reviews and settings of the account, because their
+    foreign keys delete them with their owner.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the account is deleted and committed.
+    user_id : UUID
+        The id of the account.
+
+    Raises
+    ------
+    UserNotFoundError
+        If no account has the id.
+    AdminAccountError
+        If the account is an admin. The role must be revoked on the server first, so a stolen
+        token cannot remove an admin.
+    """
+    user = await session.get(User, user_id)
+    if user is None:
+        raise UserNotFoundError
+    if user.is_admin:
+        raise AdminAccountError
+    await session.delete(user)
+    await session.commit()
 
 
 async def set_admin(session: AsyncSession, email: str, *, is_admin: bool) -> bool:
