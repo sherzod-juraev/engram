@@ -2,6 +2,7 @@ import { Card } from 'react-bootstrap';
 import { Link } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
+import { useRegistrationOpen } from '../auth/useRegistrationOpen';
 import { ForgettingCurve } from './ForgettingCurve';
 import styles from './HomePage.module.css';
 
@@ -29,6 +30,9 @@ const STEPS = [
 /** The landing page: what the name means, what the application does and where to start. */
 export function HomePage() {
   const { token } = useAuth();
+  const registrationOpen = useRegistrationOpen(token === null);
+  // A visitor has no decks yet, so the start is the registration, or the log in when it is closed.
+  const start = token !== null ? '/decks' : registrationOpen ? '/register' : '/login';
 
   return (
     <div className="d-flex flex-column gap-5 py-lg-4">
@@ -39,8 +43,7 @@ export function HomePage() {
             Review at the moment you are about to forget.
           </p>
           <div className="d-flex flex-wrap gap-2">
-            {/* A visitor has no decks yet, so the start is the registration. */}
-            <Link to={token === null ? '/register' : '/decks'} className="btn btn-primary btn-lg">
+            <Link to={start} className="btn btn-primary btn-lg">
               Get started
             </Link>
             <Link to="/about" className="btn btn-outline-primary btn-lg">

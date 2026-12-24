@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import { Alert } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router';
 
 import { ApiError } from '../../shared/api/errors';
@@ -12,6 +13,7 @@ import { useAuth } from './AuthContext';
 import { AuthForm } from './AuthForm';
 import { describeError } from './formErrors';
 import type { Registration, TokenRead } from './types';
+import { useRegistrationOpen } from './useRegistrationOpen';
 
 /**
  * Create the account and log in with it. The result is null when the account exists now but the
@@ -27,6 +29,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const auth = useAuth();
   const legal = useLegalDocuments();
+  const registrationOpen = useRegistrationOpen();
   const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: registerAndLogIn,
@@ -49,6 +52,17 @@ export function RegisterPage() {
       }
     },
   });
+
+  if (!registrationOpen) {
+    return (
+      <AuthCard title="Sign up" icon={UserPlus}>
+        <Alert variant="info">The registration is closed. New accounts cannot be created.</Alert>
+        <p className="mb-0 text-center">
+          Already have an account? <Link to="/login">Sign in</Link>
+        </p>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard title="Sign up" icon={UserPlus}>

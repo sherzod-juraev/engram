@@ -6,6 +6,7 @@ import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../features/auth/AuthContext';
 import { displayName } from '../features/auth/displayName';
 import { useCurrentUser } from '../features/auth/useCurrentUser';
+import { useRegistrationOpen } from '../features/auth/useRegistrationOpen';
 import { useDueTotals } from '../features/reviews/useDueTotals';
 import { ThemeMenu } from '../shared/theme/ThemeMenu';
 
@@ -21,7 +22,7 @@ const WIDE_QUERY = '(min-width: 576px)';
 
 /**
  * The bar at the top: the name of the application, the links to the pages, the theme menu and
- * the links to sign in and sign up or, for a logged-in user, the name, the links to the profile and the settings and the sign out button. The bar stays in view while the
+ * the links to sign in and, while the registration is open, to sign up or, for a logged-in user, the name, the links to the profile and the settings and the sign out button. The bar stays in view while the
  * page scrolls. On a narrow screen the links and the account controls are in a side panel
  * that a button opens. A wide screen shows the content of the same panel inside the bar.
  */
@@ -30,6 +31,7 @@ export function AppNavbar() {
   // RequireAuth asks the same question. The two components share one request.
   const { data: user } = useCurrentUser();
   const { data: due } = useDueTotals();
+  const registrationOpen = useRegistrationOpen(token === null);
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const hasDueCards = token !== null && due !== undefined && due.due_count > 0;
@@ -72,9 +74,11 @@ export function AppNavbar() {
                 Sign in
               </Link>
               {/* A new visitor needs this one, so it is the filled button. */}
-              <Link to="/register" className="btn btn-primary btn-sm">
-                Sign up
-              </Link>
+              {registrationOpen && (
+                <Link to="/register" className="btn btn-primary btn-sm">
+                  Sign up
+                </Link>
+              )}
             </>
           )}
           <Navbar.Toggle

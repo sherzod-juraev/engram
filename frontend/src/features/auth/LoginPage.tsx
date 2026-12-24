@@ -8,6 +8,7 @@ import { AuthCard } from './AuthCard';
 import { useAuth } from './AuthContext';
 import { AuthForm } from './AuthForm';
 import { describeError } from './formErrors';
+import { useRegistrationOpen } from './useRegistrationOpen';
 
 /** The state that the register page gives to this page. React Router types it as any. */
 function cameFromRegistration(state: unknown): boolean {
@@ -23,6 +24,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const auth = useAuth();
+  const registrationOpen = useRegistrationOpen();
   const mutation = useMutation({
     mutationFn: login,
     onSuccess: (token) => {
@@ -44,9 +46,11 @@ export function LoginPage() {
           mutation.mutate({ email, password });
         }}
       />
-      <p className="mt-3 mb-0 text-center">
-        No account yet? <Link to="/register">Sign up</Link>
-      </p>
+      {registrationOpen && (
+        <p className="mt-3 mb-0 text-center">
+          No account yet? <Link to="/register">Sign up</Link>
+        </p>
+      )}
     </AuthCard>
   );
 }
