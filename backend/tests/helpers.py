@@ -18,14 +18,22 @@ password = "secret-password"
 """
 
 
-def auth_table(*, secret_key: str = SECRET_KEY, algorithm: str = "HS256", minutes: int = 60) -> str:
+def auth_table(
+    *,
+    secret_key: str = SECRET_KEY,
+    algorithm: str = "HS256",
+    minutes: int = 60,
+    registration_open: str | None = "true",
+) -> str:
     """Build the table ``[auth]``, with valid values unless a test changes one."""
+    # The value is written as TOML text. `None` leaves the key out.
+    flag = "" if registration_open is None else f"registration_open = {registration_open}\n"
     return f"""
 [auth]
 secret_key = "{secret_key}"
 algorithm = "{algorithm}"
 access_token_expire_minutes = {minutes}
-"""
+{flag}"""
 
 
 def cors_table(origins: tuple[str, ...] = ("http://localhost:5173",)) -> str:

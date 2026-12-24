@@ -21,6 +21,7 @@ from engram.features.users.models import User
 from engram.features.users.schemas import (
     EmailChange,
     PasswordChange,
+    RegistrationRead,
     TokenRead,
     UserCreate,
     UserRead,
@@ -75,6 +76,20 @@ def _email_taken() -> HTTPException:
     )
 
 
+@router.get("/auth/registration", response_model=RegistrationRead)
+async def read_registration() -> RegistrationRead:
+    """Tell whether a visitor may create an account.
+
+    The endpoint needs no token, because the frontend asks before anyone is logged in.
+
+    Returns
+    -------
+    RegistrationRead
+        The setting ``registration_open`` of the configuration.
+    """
+    return RegistrationRead(open=get_auth_settings().registration_open)
+
+
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=UserRead)
 async def register(data: UserCreate, session: _SessionDep) -> User:
     """Register a new user.
@@ -94,11 +109,16 @@ async def register(data: UserCreate, session: _SessionDep) -> User:
     Raises
     ------
     HTTPException
-        With status 409 if the email is already registered.
+        With status 403 if the registration is closed, and with status 409 if the email is
+        already registered.
     RequestValidationError
         Answered with status 422 if ``terms_version`` is not the current version. The body has
         the shape of every validation error, so the client finds the field in ``loc``.
     """
+    if not get_auth_settings().registration_open:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="The registration is closed"
+        )
     try:
         return await create_user(session, data.email, data.password, data.terms_version)
     except OutdatedTermsError as error:

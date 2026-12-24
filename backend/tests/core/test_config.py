@@ -335,3 +335,17 @@ def test_example_file_has_a_valid_cors_table() -> None:
     settings = CorsSettings.model_validate(table)
 
     assert settings.allowed_origins == ("http://localhost:5173",)
+
+
+@pytest.mark.parametrize("value", [None, '"false"', "0"], ids=["missing", "text", "number"])
+def test_registration_open_must_be_a_toml_boolean(write_config, value: str | None) -> None:
+    write_config(DATABASE_TABLE + auth_table(registration_open=value) + cors_table())
+
+    with pytest.raises(ValidationError, match="registration_open"):
+        get_auth_settings()
+
+
+def test_registration_open_false_is_read(write_config) -> None:
+    write_config(DATABASE_TABLE + auth_table(registration_open="false") + cors_table())
+
+    assert get_auth_settings().registration_open is False
