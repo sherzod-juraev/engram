@@ -38,8 +38,9 @@ The imports follow six rules, and the arrows of the diagram show the allowed dir
 - A feature imports `core` when it needs the settings, a database session or a token function.
 - A feature imports another feature only when the list `ALLOWED` of `tests/features/test_dependencies.py`
   allows it, and the dependency goes in one direction. Every feature that needs the current user imports `users`.
-  Besides that there are six: `cards` to `decks`, `reviews` to `cards`, `summary` to `cards`
-  and `decks`, `users` to `legal`, and `admin` to `users`.
+  Besides that there are nine: `cards` to `decks`, `reviews` to `cards`, `summary` to `cards`
+  and `decks`, `users` to `legal`, and `admin` to `users`,
+  `decks`, `cards` and `reviews`.
   A feature may also import the scheduler.
 - `core` imports no feature, and the scheduler imports neither `core` nor a feature.
 - `migrations/env.py` imports `core` and `features/models.py`, which imports the model module of
@@ -63,6 +64,9 @@ flowchart LR
     summary --> users
     settings["settings"] --> users
     admin["admin"] --> users
+    admin --> decks
+    admin --> cards
+    admin --> reviews
     migrations["migrations/env.py"] --> core
     migrations --> models["features/models.py"]
     models --> feature
