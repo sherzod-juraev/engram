@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -6,18 +6,18 @@ import { mockApi, respondByPath } from '../../shared/testing/mockApi';
 import { renderWithProviders } from '../../shared/testing/renderWithProviders';
 import { AuthProvider } from '../auth/AuthProvider';
 import { readToken, saveToken } from '../auth/tokenStorage';
-import { ProfilePage } from './ProfilePage';
+import { ProfileSections } from './ProfileSections';
 
 const USER = { id: '1', email: 'a@b.com', first_name: 'Ada', last_name: null };
-const routes = [{ path: '/profile', element: <ProfilePage /> }];
+const routes = [{ path: '/settings', element: <ProfileSections /> }];
 
-describe('ProfilePage', () => {
+describe('ProfileSections', () => {
   const fetchMock = mockApi();
 
   async function open(answers: Parameters<typeof respondByPath>[1] = {}) {
     saveToken('old');
     respondByPath(fetchMock, { '/users/me': [200, USER], ...answers });
-    renderWithProviders(routes, '/profile', AuthProvider);
+    renderWithProviders(routes, '/settings', AuthProvider);
     await screen.findByRole('heading', { name: 'Profile' });
     return userEvent.setup();
   }
@@ -33,9 +33,31 @@ describe('ProfilePage', () => {
       ]);
   }
 
-  function form(name: string) {
-    return within(screen.getByRole('form', { name }));
+  /** Open the dialog of one change and return the queries inside it. */
+  async function dialog(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name }));
+    return within(screen.getByRole('dialog'));
   }
+
+  async function expectClosed() {
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  }
+
+  it('shows the values and no form', async () => {
+    await open();
+
+    expect(screen.getByText('Ada')).toBeInTheDocument();
+    expect(screen.getByText('a@b.com')).toBeInTheDocument();
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+
+  it('says that no name is set', async () => {
+    await open({ '/users/me': [200, { ...USER, first_name: null }] });
+
+    expect(await screen.findByText('Not set')).toBeInTheDocument();
+  });
 
   it('saves the names and shows what the server stored', async () => {
     const user = await open({
@@ -44,14 +66,15 @@ describe('ProfilePage', () => {
         init?.method === 'PATCH' ? { ...USER, last_name: 'Lovelace' } : USER,
       ],
     });
-    const name = form('Name');
+    const name = await dialog(user, 'Edit name');
     expect(name.getByLabelText('First name')).toHaveValue('Ada');
 
     await user.type(name.getByLabelText('Last name'), ' Lovelace ');
     await user.click(name.getByRole('button', { name: 'Save name' }));
 
-    expect(await name.findByText('Your name is saved.')).toBeInTheDocument();
-    expect(name.getByLabelText('Last name')).toHaveValue('Lovelace');
+    await expectClosed();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your name is saved.');
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
     expect(changes()).toEqual([
       ['PATCH', '/users/me', { first_name: 'Ada', last_name: ' Lovelace ' }],
     ]);
@@ -59,25 +82,26 @@ describe('ProfilePage', () => {
 
   it('changes the email and sends the new address once', async () => {
     const user = await open({ '/users/me/email': [200, { ...USER, email: 'new@b.com' }] });
-    const email = form('Email');
+    const email = await dialog(user, 'Change email');
 
     await user.type(email.getByLabelText('New email'), 'new@b.com');
     await user.type(email.getByLabelText('Repeat new email'), 'New@b.com');
     await user.type(email.getByLabelText('Current password'), 'secret123');
     await user.click(email.getByRole('button', { name: 'Change email' }));
 
-    expect(await email.findByText('Your email is changed.')).toBeInTheDocument();
-    expect(email.getByText('You sign in with new@b.com.')).toBeInTheDocument();
+    await expectClosed();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your email is changed.');
+    expect(screen.getByText('new@b.com')).toBeInTheDocument();
     expect(changes()).toEqual([
       ['PUT', '/users/me/email', { new_email: 'new@b.com', current_password: 'secret123' }],
     ]);
   });
 
-  it('says that the email is taken', async () => {
+  it('says that the email is taken and stays open', async () => {
     const user = await open({
       '/users/me/email': [409, { detail: 'The email is already registered' }],
     });
-    const email = form('Email');
+    const email = await dialog(user, 'Change email');
 
     await user.type(email.getByLabelText('New email'), 'new@b.com');
     await user.type(email.getByLabelText('Repeat new email'), 'new@b.com');
@@ -91,16 +115,16 @@ describe('ProfilePage', () => {
     const user = await open({
       '/users/me/password': [200, { access_token: 'new', token_type: 'bearer' }],
     });
-    const password = form('Password');
+    const password = await dialog(user, 'Change password');
 
     await user.type(password.getByLabelText('Current password'), 'secret123');
     await user.type(password.getByLabelText('New password'), 'another123');
     await user.type(password.getByLabelText('Repeat new password'), 'another123');
     await user.click(password.getByRole('button', { name: 'Change password' }));
 
-    expect(await password.findByText(/Your password is changed/)).toBeInTheDocument();
+    await expectClosed();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your password is changed');
     expect(readToken()).toBe('new');
-    expect(password.getByLabelText('Current password')).toHaveValue('');
     expect(changes()).toEqual([
       ['PUT', '/users/me/password', { current_password: 'secret123', new_password: 'another123' }],
     ]);
@@ -109,7 +133,7 @@ describe('ProfilePage', () => {
   it('shows a wrong current password beside its field and stays signed in', async () => {
     const detail = [{ loc: ['body', 'current_password'], msg: 'The current password is wrong.' }];
     const user = await open({ '/users/me/password': [422, { detail }] });
-    const password = form('Password');
+    const password = await dialog(user, 'Change password');
 
     await user.type(password.getByLabelText('Current password'), 'wrong123');
     await user.type(password.getByLabelText('New password'), 'another123');
@@ -120,31 +144,50 @@ describe('ProfilePage', () => {
     expect(readToken()).toBe('old');
   });
 
-  it('sends nothing when a repeated value differs', async () => {
+  it('sends nothing when the two emails differ', async () => {
     const user = await open();
-    const email = form('Email');
-    const password = form('Password');
+    const email = await dialog(user, 'Change email');
 
     await user.type(email.getByLabelText('New email'), 'new@b.com');
     await user.type(email.getByLabelText('Repeat new email'), 'now@b.com');
     await user.type(email.getByLabelText('Current password'), 'secret123');
     await user.click(email.getByRole('button', { name: 'Change email' }));
+
+    expect(email.getByText('The two emails are not the same.')).toBeInTheDocument();
+    expect(changes()).toEqual([]);
+  });
+
+  it('sends nothing when the two passwords differ', async () => {
+    const user = await open();
+    const password = await dialog(user, 'Change password');
+
     await user.type(password.getByLabelText('Current password'), 'secret123');
     await user.type(password.getByLabelText('New password'), 'another123');
     await user.type(password.getByLabelText('Repeat new password'), 'another124');
     await user.click(password.getByRole('button', { name: 'Change password' }));
 
-    expect(email.getByText('The two emails are not the same.')).toBeInTheDocument();
     expect(password.getByText('The two passwords are not the same.')).toBeInTheDocument();
     expect(changes()).toEqual([]);
   });
 
   it('shows the passwords on request', async () => {
     const user = await open();
-    const password = form('Password');
+    const password = await dialog(user, 'Change password');
 
     await user.click(password.getByLabelText('Show passwords'));
 
     expect(password.getByLabelText('New password')).toHaveAttribute('type', 'text');
+  });
+
+  it('starts with empty fields when a dialog opens again', async () => {
+    const user = await open();
+    const email = await dialog(user, 'Change email');
+    await user.type(email.getByLabelText('New email'), 'new@b.com');
+    await user.click(email.getByRole('button', { name: 'Cancel' }));
+    await expectClosed();
+
+    const again = await dialog(user, 'Change email');
+
+    expect(again.getByLabelText('New email')).toHaveValue('');
   });
 });

@@ -5,10 +5,11 @@ import { useAuth } from '../auth/AuthContext';
 import type { UserRead } from '../auth/types';
 import { updateNames, type NameChange } from './api';
 import { formMessages } from './errors';
-import { ProfileForm } from './ProfileForm';
+import type { ProfileModalProps } from './modalProps';
+import { ProfileFormModal } from './ProfileFormModal';
 import { TextField } from '../../shared/components/TextField';
 
-export function NameForm({ user }: { user: UserRead }) {
+export function NameModal({ user, onClose, onSaved }: ProfileModalProps & { user: UserRead }) {
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const [firstName, setFirstName] = useState(user.first_name ?? '');
@@ -18,23 +19,21 @@ export function NameForm({ user }: { user: UserRead }) {
     onSuccess: (changed) => {
       // The answer is the new user, so the header shows the name without a second request.
       queryClient.setQueryData(['currentUser'], changed);
-      // The server removes the spaces around a name.
-      setFirstName(changed.first_name ?? '');
-      setLastName(changed.last_name ?? '');
+      onSaved('Your name is saved.');
     },
   });
   const messages = formMessages(mutation.error, ['first_name', 'last_name']);
 
   return (
-    <ProfileForm
+    <ProfileFormModal
       title="Name"
       submitLabel="Save name"
       isPending={mutation.isPending}
-      success={mutation.isSuccess ? 'Your name is saved.' : undefined}
       error={messages.general}
       onSubmit={() => {
-        mutation.mutate({ first_name: firstName, last_name: lastName });
+        mutation.mutate({ first_name: firstName, last_name: lastName }, { onSuccess: onClose });
       }}
+      onClose={onClose}
     >
       <TextField
         id="first-name"
@@ -54,6 +53,6 @@ export function NameForm({ user }: { user: UserRead }) {
         error={messages.last_name}
         onChange={setLastName}
       />
-    </ProfileForm>
+    </ProfileFormModal>
   );
 }

@@ -204,7 +204,7 @@
   backdrop-filter: blur(12px);
 }
 
-/* The profile, settings and sign out buttons: the same size, with the icon and the word in the middle. */
+/* The settings and sign out buttons: the same size, with the icon and the word in the middle. */
 .account-button {
   display: inline-flex;
   align-items: center;

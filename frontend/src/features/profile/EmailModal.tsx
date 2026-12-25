@@ -5,10 +5,11 @@ import { useAuth } from '../auth/AuthContext';
 import type { UserRead } from '../auth/types';
 import { changeEmail, type EmailChange } from './api';
 import { formMessages } from './errors';
-import { ProfileForm } from './ProfileForm';
+import type { ProfileModalProps } from './modalProps';
+import { ProfileFormModal } from './ProfileFormModal';
 import { TextField } from '../../shared/components/TextField';
 
-export function EmailForm({ user }: { user: UserRead }) {
+export function EmailModal({ user, onClose, onSaved }: ProfileModalProps & { user: UserRead }) {
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
@@ -19,9 +20,7 @@ export function EmailForm({ user }: { user: UserRead }) {
     mutationFn: (change: EmailChange) => changeEmail(change, token ?? undefined),
     onSuccess: (changed) => {
       queryClient.setQueryData(['currentUser'], changed);
-      setEmail('');
-      setRepeated('');
-      setPassword('');
+      onSaved('Your email is changed.');
     },
   });
   const messages = formMessages(mutation.error, ['new_email', 'current_password']);
@@ -35,17 +34,17 @@ export function EmailForm({ user }: { user: UserRead }) {
       mutation.reset();
       return;
     }
-    mutation.mutate({ new_email: email, current_password: password });
+    mutation.mutate({ new_email: email, current_password: password }, { onSuccess: onClose });
   }
 
   return (
-    <ProfileForm
+    <ProfileFormModal
       title="Email"
       submitLabel="Change email"
       isPending={mutation.isPending}
-      success={mutation.isSuccess ? 'Your email is changed.' : undefined}
       error={messages.general}
       onSubmit={submit}
+      onClose={onClose}
     >
       <p className="text-body-secondary small">You sign in with {user.email}.</p>
       <TextField
@@ -76,6 +75,6 @@ export function EmailForm({ user }: { user: UserRead }) {
         error={messages.current_password}
         onChange={setPassword}
       />
-    </ProfileForm>
+    </ProfileFormModal>
   );
 }
