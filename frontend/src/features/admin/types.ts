@@ -1,7 +1,7 @@
 /** The orders of the list, as GET /admin/users names them. */
 export type UserSort = 'newest' | 'oldest' | 'name_asc' | 'name_desc';
 
-/** An account as GET and POST /admin/users give it. */
+/** An account as the endpoints under /admin/users give it. */
 export interface AdminUser {
   id: string;
   email: string;
@@ -9,6 +9,9 @@ export interface AdminUser {
   last_name: string | null;
   created_at: string;
   is_admin: boolean;
+  /** The moment of the block, or null for an account that is not blocked. */
+  blocked_at: string | null;
+  block_reason: string | null;
 }
 
 /** What POST /admin/users receives. An empty name means no name. */

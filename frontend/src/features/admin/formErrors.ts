@@ -21,3 +21,17 @@ export function describeAccountError(error: Error | null): AccountMessages {
   }
   return Object.keys(messages).length > 0 ? messages : { general: error.message };
 }
+
+export interface BlockMessages {
+  reason?: string;
+  general?: string;
+}
+
+/** A 422 answer about the reason belongs to its field, and everything else to the whole form. */
+export function describeBlockError(error: Error | null): BlockMessages {
+  if (error === null) return {};
+  if (!(error instanceof ApiError)) return { general: 'Something went wrong. Please try again.' };
+
+  const reason = error.fieldErrors.find(({ field }) => field === 'reason');
+  return reason !== undefined ? { reason: reason.message } : { general: error.message };
+}

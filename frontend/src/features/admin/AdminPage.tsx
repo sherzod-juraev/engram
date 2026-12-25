@@ -7,10 +7,12 @@ import { EmptyState } from '../../shared/components/EmptyState';
 import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 
+import { BlockAccountModal } from './BlockAccountModal';
 import { CreateAccountModal } from './CreateAccountModal';
 import { DeleteAccountModal } from './DeleteAccountModal';
 import { SearchBox } from './SearchBox';
 import type { AdminUser, UserSort } from './types';
+import { UnblockAccountModal } from './UnblockAccountModal';
 import { useUsers } from './useUsers';
 import { UsersTable } from './UsersTable';
 
@@ -40,6 +42,8 @@ export function AdminPage() {
   const { data, error, isPending, isPlaceholderData, refetch } = useUsers({ page, search, sort });
   const [isCreating, setIsCreating] = useState(false);
   // Kept here and not in the row, because a new read of the list can remove the row.
+  const [userToBlock, setUserToBlock] = useState<AdminUser | null>(null);
+  const [userToUnblock, setUserToUnblock] = useState<AdminUser | null>(null);
   const [userToDelete, setUserToDelete] = useState<AdminUser | null>(null);
 
   /** Change one parameter of the list and go back to page 1. The default has no parameter. */
@@ -112,7 +116,12 @@ export function AdminPage() {
     return (
       <>
         <p className="text-body-secondary small">Accounts: {data.total}</p>
-        <UsersTable users={data.items} onDelete={setUserToDelete} />
+        <UsersTable
+          users={data.items}
+          onBlock={setUserToBlock}
+          onUnblock={setUserToUnblock}
+          onDelete={setUserToDelete}
+        />
         <PageControls
           label="Pages of accounts"
           page={data.page}
@@ -161,6 +170,22 @@ export function AdminPage() {
         </Col>
       </Row>
       {renderList()}
+      {userToBlock !== null && (
+        <BlockAccountModal
+          user={userToBlock}
+          onClose={() => {
+            setUserToBlock(null);
+          }}
+        />
+      )}
+      {userToUnblock !== null && (
+        <UnblockAccountModal
+          user={userToUnblock}
+          onClose={() => {
+            setUserToUnblock(null);
+          }}
+        />
+      )}
       {userToDelete !== null && (
         <DeleteAccountModal
           user={userToDelete}
