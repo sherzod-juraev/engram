@@ -5,10 +5,11 @@ import { Form } from 'react-bootstrap';
 import { useAuth } from '../auth/AuthContext';
 import { changePassword, type PasswordChange } from './api';
 import { formMessages } from './errors';
-import { ProfileForm } from './ProfileForm';
+import type { ProfileModalProps } from './modalProps';
+import { ProfileFormModal } from './ProfileFormModal';
 import { TextField } from '../../shared/components/TextField';
 
-export function PasswordForm() {
+export function PasswordModal({ onClose, onSaved }: ProfileModalProps) {
   const { token, login } = useAuth();
   const queryClient = useQueryClient();
   const [current, setCurrent] = useState('');
@@ -22,9 +23,7 @@ export function PasswordForm() {
     onMutate: () => queryClient.cancelQueries(),
     onSuccess: (answer) => {
       login(answer.access_token);
-      setCurrent('');
-      setPassword('');
-      setRepeated('');
+      onSaved('Your password is changed. Your other devices are signed out.');
     },
   });
   const messages = formMessages(mutation.error, ['current_password', 'new_password']);
@@ -37,21 +36,17 @@ export function PasswordForm() {
       mutation.reset();
       return;
     }
-    mutation.mutate({ current_password: current, new_password: password });
+    mutation.mutate({ current_password: current, new_password: password }, { onSuccess: onClose });
   }
 
   return (
-    <ProfileForm
+    <ProfileFormModal
       title="Password"
       submitLabel="Change password"
       isPending={mutation.isPending}
-      success={
-        mutation.isSuccess
-          ? 'Your password is changed. Your other devices are signed out.'
-          : undefined
-      }
       error={messages.general}
       onSubmit={submit}
+      onClose={onClose}
     >
       <TextField
         id="current-password"
@@ -94,6 +89,6 @@ export function PasswordForm() {
           setShown(event.target.checked);
         }}
       />
-    </ProfileForm>
+    </ProfileFormModal>
   );
 }

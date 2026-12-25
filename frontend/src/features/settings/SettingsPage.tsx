@@ -4,6 +4,7 @@ import { Alert, Button, Card, Spinner, ToggleButton, ToggleButtonGroup } from 'r
 
 import { PageColumn } from '../../shared/components/PageColumn';
 import { ACCENTS, THEMES, type Appearance } from '../../shared/theme/appearance';
+import { ProfileSections } from '../profile/ProfileSections';
 import { useChangeSettings } from './useChangeSettings';
 import { useSettings } from './useSettings';
 
@@ -31,9 +32,9 @@ function Choice<T extends string>({ title, hint, name, value, options, onChange 
   return (
     <Card className="mb-3">
       <Card.Body>
-        <h2 className="h5" id={titleId}>
+        <h3 className="h6" id={titleId}>
           {title}
-        </h2>
+        </h3>
         <p className="text-body-secondary small">{hint}</p>
         <ToggleButtonGroup
           type="radio"
@@ -60,36 +61,32 @@ function Choice<T extends string>({ title, hint, name, value, options, onChange 
   );
 }
 
-/** The settings of the appearance. Every choice is saved at once. */
-export function SettingsPage() {
+/** The choices of the appearance. Every choice is saved at once. */
+function AppearanceChoices() {
   const { data, error, isPending, refetch } = useSettings();
   const change = useChangeSettings();
 
   if (isPending) {
     return (
-      <PageColumn title="Settings">
-        <Spinner animation="border" role="status">
-          <span className="visually-hidden">Loading settings...</span>
-        </Spinner>
-      </PageColumn>
+      <Spinner animation="border" role="status">
+        <span className="visually-hidden">Loading settings...</span>
+      </Spinner>
     );
   }
 
   if (data === undefined) {
     return (
-      <PageColumn title="Settings">
-        <Alert variant="danger">
-          <p>We could not load your settings: {error?.message ?? 'unknown error'}.</p>
-          <Button variant="outline-danger" onClick={() => void refetch()}>
-            Try again
-          </Button>
-        </Alert>
-      </PageColumn>
+      <Alert variant="danger">
+        <p>We could not load your settings: {error?.message ?? 'unknown error'}.</p>
+        <Button variant="outline-danger" onClick={() => void refetch()}>
+          Try again
+        </Button>
+      </Alert>
     );
   }
 
   return (
-    <PageColumn title="Settings">
+    <>
       {change.isError && (
         <Alert variant="danger">We could not save your choice: {change.error.message}.</Alert>
       )}
@@ -155,6 +152,21 @@ export function SettingsPage() {
         <RotateCcw size={16} aria-hidden="true" />
         Set default
       </Button>
+    </>
+  );
+}
+
+/** The profile, the account and the appearance of the user. */
+export function SettingsPage() {
+  return (
+    <PageColumn title="Settings">
+      <ProfileSections />
+      <section aria-labelledby="settings-appearance">
+        <h2 className="h5" id="settings-appearance">
+          Appearance
+        </h2>
+        <AppearanceChoices />
+      </section>
     </PageColumn>
   );
 }
