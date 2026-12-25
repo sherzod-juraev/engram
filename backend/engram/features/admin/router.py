@@ -16,6 +16,7 @@ from engram.core.database import get_session
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.admin.dependencies import require_admin
 from engram.features.admin.schemas import (
+    AdminStats,
     AdminUserCreate,
     AdminUserRead,
     BlockRequest,
@@ -29,6 +30,7 @@ from engram.features.admin.service import (
     list_users,
     unblock_user,
 )
+from engram.features.admin.stats import read_stats
 from engram.features.users.models import User
 from engram.features.users.service import EmailAlreadyRegisteredError, add_user
 
@@ -36,6 +38,23 @@ router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(requir
 
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 _PageDep = Annotated[PageParams, Depends(get_page_params)]
+
+
+@router.get("/stats", response_model=AdminStats)
+async def read_statistics(session: _SessionDep) -> AdminStats:
+    """Give the totals of the server.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    AdminStats
+        The numbers of accounts, decks, cards and reviews, without data about a single account.
+    """
+    return await read_stats(session)
 
 
 @router.post("/users", status_code=status.HTTP_201_CREATED, response_model=AdminUserRead)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
@@ -110,3 +110,85 @@ class AdminUserRead(BaseModel):
     is_admin: bool
     blocked_at: datetime | None
     block_reason: str | None
+
+
+class AccountStats(BaseModel):
+    """The numbers of the accounts.
+
+    Attributes
+    ----------
+    total : int
+        All accounts, the admins included.
+    blocked : int
+        The accounts that are blocked now.
+    new_7_days : int
+        The accounts that were created in the last 7 days.
+    new_30_days : int
+        The accounts that were created in the last 30 days.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    total: int
+    blocked: int
+    new_7_days: int
+    new_30_days: int
+
+
+class ReviewStats(BaseModel):
+    """The numbers of the reviews.
+
+    Attributes
+    ----------
+    total : int
+        All reviews that are stored.
+    last_7_days : int
+        The reviews of the last 7 days.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    total: int
+    last_7_days: int
+
+
+class DayCount(BaseModel):
+    """The number of reviews of one day.
+
+    Attributes
+    ----------
+    date : date
+        The day in UTC.
+    count : int
+        The reviews of that day.
+    """
+
+    date: date
+    count: int
+
+
+class AdminStats(BaseModel):
+    """The totals of the server, without data about a single account.
+
+    Attributes
+    ----------
+    accounts : AccountStats
+        The numbers of the accounts.
+    decks : int
+        All decks.
+    cards : int
+        All cards.
+    reviews : ReviewStats
+        The numbers of the reviews.
+    active_accounts_7_days : int
+        The accounts with at least one review in the last 7 days.
+    reviews_per_day : list[DayCount]
+        The reviews of each of the last 30 days, the oldest first, today included.
+    """
+
+    accounts: AccountStats
+    decks: int
+    cards: int
+    reviews: ReviewStats
+    active_accounts_7_days: int
+    reviews_per_day: list[DayCount]
