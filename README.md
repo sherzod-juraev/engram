@@ -21,7 +21,7 @@ A flashcard web application that schedules reviews with spaced repetition.
   settings that follow the account: theme, accent color and animations.
 - **Administration.** A list of accounts with search and sorting, creating and deleting accounts,
   and a command that grants the admin role. An account can be blocked with a reason and unblocked.
-  The API gives totals of the server, such as the number of reviews for each day.
+  The page shows totals of the server and a chart of the reviews for each day.
 - **Operation.** The registration can be closed, requests are logged, and the terms of service and
   the privacy policy are versioned.
 
