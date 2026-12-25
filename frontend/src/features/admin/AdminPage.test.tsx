@@ -15,6 +15,8 @@ const ANN = {
   last_name: 'Lee',
   created_at: '2026-01-02T10:00:00Z',
   is_admin: true,
+  blocked_at: null,
+  block_reason: null,
 };
 
 function page(items: object[], extra: object = {}) {
@@ -201,5 +203,108 @@ describe('AdminPage', () => {
 
     expect(await screen.findByText('The email is already registered')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveValue('demo@example.com');
+  });
+
+  const BLOCKED = { ...BOB_LIKE, blocked_at: '2026-02-03T10:00:00Z', block_reason: 'Spam' };
+
+  async function choose(action: 'Block' | 'Unblock') {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for ann@example.com' }));
+    await user.click(screen.getByRole('button', { name: action }));
+    const dialog = within(screen.getByRole('dialog'));
+    return { user, dialog, confirm: dialog.getByRole('button', { name: action }) };
+  }
+
+  const requests = (method: string) =>
+    fetchMock.mock.calls.filter(([, init]) => init?.method === method);
+
+  it('marks a blocked account', async () => {
+    respondByPath(fetchMock, { '/admin/users': [200, page([BLOCKED])] });
+
+    renderPage();
+
+    expect(await screen.findByText('Blocked')).toBeInTheDocument();
+  });
+
+  it('blocks an account with a reason and reads the list again', async () => {
+    let row: object = BOB_LIKE;
+    respondByPath(fetchMock, {
+      '/admin/users': () => [200, page([row])],
+      '/admin/users/1/block': () => {
+        row = BLOCKED;
+        return [200, BLOCKED];
+      },
+    });
+    renderPage();
+    const { user, dialog, confirm } = await choose('Block');
+
+    await user.type(dialog.getByLabelText('Reason'), 'Spam');
+    await user.click(confirm);
+
+    await expect.poll(() => screen.queryByRole('dialog')).toBeNull();
+    expect(requests('PUT')[0]?.[1]?.body).toBe('{"reason":"Spam"}');
+    expect(await screen.findByText('Blocked')).toBeInTheDocument();
+  });
+
+  it('sends no block without a reason', async () => {
+    respondByPath(fetchMock, { '/admin/users': [200, page([BOB_LIKE])] });
+    renderPage();
+    const { user, confirm } = await choose('Block');
+
+    await user.click(confirm);
+
+    expect(requests('PUT')).toHaveLength(0);
+  });
+
+  it('shows a refused reason under the field and keeps the text', async () => {
+    respondByPath(fetchMock, {
+      '/admin/users': [200, page([BOB_LIKE])],
+      '/admin/users/1/block': [
+        422,
+        { detail: [{ loc: ['body', 'reason'], msg: 'The reason is too short' }] },
+      ],
+    });
+    renderPage();
+    const { user, dialog, confirm } = await choose('Block');
+
+    await user.type(dialog.getByLabelText('Reason'), ' ');
+    await user.click(confirm);
+
+    expect(await screen.findByText('The reason is too short')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Reason')).toHaveClass('is-invalid');
+    expect(dialog.getByLabelText('Reason')).toHaveValue(' ');
+  });
+
+  it('reads the list again when the account to block is gone', async () => {
+    respondByPath(fetchMock, {
+      '/admin/users': [200, page([BOB_LIKE])],
+      '/admin/users/1/block': [404, { detail: 'The account was not found' }],
+    });
+    renderPage();
+    const { user, dialog, confirm } = await choose('Block');
+    const reads = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'GET').length;
+    const before = reads();
+
+    await user.type(dialog.getByLabelText('Reason'), 'Spam');
+    await user.click(confirm);
+
+    expect(await screen.findByText('The account was not found')).toBeInTheDocument();
+    await expect.poll(reads).toBeGreaterThan(before);
+  });
+
+  it('shows the reason and unblocks only after a confirmation', async () => {
+    respondByPath(fetchMock, {
+      '/admin/users': [200, page([BLOCKED])],
+      '/admin/users/1/block': [200, BOB_LIKE],
+    });
+    renderPage();
+    const { user, dialog, confirm } = await choose('Unblock');
+    expect(dialog.getByText('Spam')).toBeInTheDocument();
+    expect(requests('DELETE')).toHaveLength(0);
+
+    await user.click(confirm);
+
+    await expect.poll(() => screen.queryByRole('dialog')).toBeNull();
+    expect(requests('DELETE')).toHaveLength(1);
   });
 });

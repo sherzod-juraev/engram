@@ -1,4 +1,4 @@
-import { EllipsisVertical, Eye, Pencil, Trash2 } from 'lucide-react';
+import { EllipsisVertical, Eye, Pencil, Trash2, type LucideIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { Dropdown } from 'react-bootstrap';
 import { Link } from 'react-router';
@@ -10,11 +10,13 @@ interface ActionsMenuProps {
   viewTo?: string;
   /** Without it the menu has no Edit. */
   onEdit?: () => void;
+  /** One more action of this kind of item. It stands before Delete. */
+  extraAction?: { label: string; icon: LucideIcon; onSelect: () => void };
   onDelete: () => void;
 }
 
 /** A button with three dots that opens the actions of one item of a list. */
-export function ActionsMenu({ name, viewTo, onEdit, onDelete }: ActionsMenuProps) {
+export function ActionsMenu({ name, viewTo, onEdit, extraAction, onDelete }: ActionsMenuProps) {
   const toggle = useRef<HTMLButtonElement>(null);
 
   // Edit and Delete open a dialog, and a closing dialog gives the focus back to where it was.
@@ -55,6 +57,19 @@ export function ActionsMenu({ name, viewTo, onEdit, onDelete }: ActionsMenuProps
           >
             <Pencil size={16} aria-hidden="true" />
             Edit
+          </Dropdown.Item>
+        )}
+        {extraAction !== undefined && (
+          <Dropdown.Item
+            as="button"
+            type="button"
+            className="d-flex align-items-center gap-2"
+            onClick={() => {
+              choose(extraAction.onSelect);
+            }}
+          >
+            <extraAction.icon size={16} aria-hidden="true" />
+            {extraAction.label}
           </Dropdown.Item>
         )}
         <Dropdown.Item

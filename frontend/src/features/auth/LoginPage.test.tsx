@@ -54,6 +54,20 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 
+  it('shows why an account is blocked and saves no token', async () => {
+    respondByPath(fetchMock, {
+      '/auth/login': [403, { detail: 'The account is blocked. Reason: Spam' }],
+    });
+    renderWithProviders(routes, '/login', AuthProvider);
+
+    await fillAndSubmit('a@b.com', 'secret123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The account is blocked. Reason: Spam',
+    );
+    expect(readToken()).toBeNull();
+  });
+
   it('shows a 422 answer about the field username under the email field', async () => {
     respondByPath(fetchMock, {
       '/auth/login': [

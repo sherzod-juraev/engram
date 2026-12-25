@@ -41,3 +41,24 @@ export function createAccount(
 export async function deleteAccount(id: string, token: string | undefined): Promise<void> {
   await apiRequest<undefined>(`/admin/users/${id}`, { method: 'DELETE', token });
 }
+
+/** The longest reason of a block that the backend accepts. */
+export const MAX_REASON_LENGTH = 500;
+
+/** Block an account and end its sessions. The answer 409 means that it is an admin. */
+export function blockAccount(
+  id: string,
+  reason: string,
+  token: string | undefined,
+): Promise<AdminUser> {
+  return apiRequest<AdminUser>(`/admin/users/${id}/block`, {
+    method: 'PUT',
+    json: { reason },
+    token,
+  });
+}
+
+/** Remove the block of an account. */
+export function unblockAccount(id: string, token: string | undefined): Promise<AdminUser> {
+  return apiRequest<AdminUser>(`/admin/users/${id}/block`, { method: 'DELETE', token });
+}

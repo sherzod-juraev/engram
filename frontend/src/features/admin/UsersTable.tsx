@@ -1,3 +1,4 @@
+import { Ban, CircleCheck } from 'lucide-react';
 import { Badge, Table } from 'react-bootstrap';
 
 import { ActionsMenu } from '../../shared/components/ActionsMenu';
@@ -6,14 +7,16 @@ import type { AdminUser } from './types';
 
 interface UsersTableProps {
   users: AdminUser[];
+  onBlock: (user: AdminUser) => void;
+  onUnblock: (user: AdminUser) => void;
   onDelete: (user: AdminUser) => void;
 }
 
 /**
  * The accounts of one page. On a narrow screen the table scrolls sideways. An admin account has no
- * menu of actions, because it cannot be deleted.
+ * menu of actions, because it cannot be blocked or deleted.
  */
-export function UsersTable({ users, onDelete }: UsersTableProps) {
+export function UsersTable({ users, onBlock, onUnblock, onDelete }: UsersTableProps) {
   return (
     <Table responsive hover className="align-middle text-nowrap">
       <thead>
@@ -34,6 +37,11 @@ export function UsersTable({ users, onDelete }: UsersTableProps) {
               <td>
                 {name === '' ? <span className="text-body-secondary">No name</span> : name}
                 {user.is_admin && <Badge className="ms-2">Admin</Badge>}
+                {user.blocked_at !== null && (
+                  <Badge bg="warning" text="dark" className="ms-2">
+                    Blocked
+                  </Badge>
+                )}
               </td>
               <td>{user.email}</td>
               <td>{new Date(user.created_at).toLocaleDateString()}</td>
@@ -41,6 +49,23 @@ export function UsersTable({ users, onDelete }: UsersTableProps) {
                 {!user.is_admin && (
                   <ActionsMenu
                     name={user.email}
+                    extraAction={
+                      user.blocked_at === null
+                        ? {
+                            label: 'Block',
+                            icon: Ban,
+                            onSelect: () => {
+                              onBlock(user);
+                            },
+                          }
+                        : {
+                            label: 'Unblock',
+                            icon: CircleCheck,
+                            onSelect: () => {
+                              onUnblock(user);
+                            },
+                          }
+                    }
                     onDelete={() => {
                       onDelete(user);
                     }}

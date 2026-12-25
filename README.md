@@ -20,7 +20,7 @@ A flashcard web application that schedules reviews with spaced repetition.
 - **Account.** Registration and login, a profile with names, email and password, and appearance
   settings that follow the account: theme, accent color and animations.
 - **Administration.** A list of accounts with search and sorting, creating and deleting accounts,
-  and a command that grants the admin role. Accounts can be blocked through the API.
+  and a command that grants the admin role. An account can be blocked with a reason and unblocked.
 - **Operation.** The registration can be closed, requests are logged, and the terms of service and
   the privacy policy are versioned.
 

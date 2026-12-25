@@ -29,8 +29,7 @@ every request, so revoking it takes effect at once.
 A block stores its time and its reason, which has 1 to 500 characters. It raises `token_version`,
 so every token of the account is refused at once, and unblocking does not bring them back.
 `POST /auth/login` answers a blocked account with 403 and the reason, but only after the right
-password, so nobody else learns of the block. An admin account is answered with 409. Blocking is
-available in the API only; the admin page of the frontend has no control for it.
+password, so nobody else learns of the block. An admin account is answered with 409.
 
 Deleting an account removes its decks, cards, reviews and settings through the foreign keys of the
 database. An unknown id is answered with 404. An admin account is answered with 409 and stays, so a
