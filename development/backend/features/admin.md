@@ -20,6 +20,7 @@ every request, so revoking it takes effect at once.
 
 | Endpoint | Result |
 | --- | --- |
+| `GET /admin/stats` | Totals of the server, without data about a single account |
 | `GET /admin/users` | A page of accounts: id, email, names, registration time, admin flag |
 | `POST /admin/users` | A new account from an email, a password and optional names |
 | `DELETE /admin/users/{id}` | 204. The account and all its data are removed |
@@ -47,4 +48,11 @@ The list takes `page` and `page_size` like the other lists, and two more paramet
   name come last in both orders by name, and
   accounts with equal names follow their email.
 
-The administration does not read decks, cards or reviews.
+`GET /admin/stats` counts the accounts (all, blocked, new in 7 and 30 days), the decks, the cards,
+the reviews (all and in the last 7 days) and the accounts with a review in the last 7 days.
+`reviews_per_day` has one entry `{date, count}` for each of the last 30 days, the oldest first and
+today included. A day without reviews has the count 0. The 7 and 30 days are periods that end now,
+and the days of the list are calendar days in UTC.
+
+The administration reads decks, cards and reviews only to count them. No endpoint of it returns
+their content or a number of a single account.
