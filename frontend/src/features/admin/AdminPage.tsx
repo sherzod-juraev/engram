@@ -11,6 +11,7 @@ import { BlockAccountModal } from './BlockAccountModal';
 import { CreateAccountModal } from './CreateAccountModal';
 import { DeleteAccountModal } from './DeleteAccountModal';
 import { SearchBox } from './SearchBox';
+import { StatsPanel } from './StatsPanel';
 import type { AdminUser, UserSort } from './types';
 import { UnblockAccountModal } from './UnblockAccountModal';
 import { useUsers } from './useUsers';
@@ -149,6 +150,7 @@ export function AdminPage() {
           New account
         </Button>
       </div>
+      <StatsPanel />
       <Row className="g-2 mb-3">
         <Col xs={12} sm>
           <SearchBox value={search} onSearch={handleSearch} />

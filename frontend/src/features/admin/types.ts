@@ -21,3 +21,19 @@ export interface AccountCreate {
   first_name: string;
   last_name: string;
 }
+
+/** The totals of the server as GET /admin/stats gives them. */
+export interface AdminStats {
+  accounts: { total: number; blocked: number; new_7_days: number; new_30_days: number };
+  decks: number;
+  cards: number;
+  reviews: { total: number; last_7_days: number };
+  active_accounts_7_days: number;
+  reviews_per_day: DayCount[];
+}
+
+/** The reviews of one day. The date is a day in UTC, written as YYYY-MM-DD. */
+export interface DayCount {
+  date: string;
+  count: number;
+}

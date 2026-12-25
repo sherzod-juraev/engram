@@ -1,6 +1,6 @@
 import { apiRequest } from '../../shared/api/client';
 import type { Page } from '../../shared/api/types';
-import type { AccountCreate, AdminUser, UserSort } from './types';
+import type { AccountCreate, AdminStats, AdminUser, UserSort } from './types';
 
 /** The number of accounts in one page. The backend allows 1 to 50. */
 export const PAGE_SIZE = 20;
@@ -61,4 +61,9 @@ export function blockAccount(
 /** Remove the block of an account. */
 export function unblockAccount(id: string, token: string | undefined): Promise<AdminUser> {
   return apiRequest<AdminUser>(`/admin/users/${id}/block`, { method: 'DELETE', token });
+}
+
+/** Read the totals of the server. */
+export function fetchStats(token: string | undefined): Promise<AdminStats> {
+  return apiRequest<AdminStats>('/admin/stats', { token });
 }

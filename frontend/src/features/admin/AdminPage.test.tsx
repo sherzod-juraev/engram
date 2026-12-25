@@ -43,7 +43,7 @@ describe('AdminPage', () => {
   /** The query of every request that read the list. */
   function queries() {
     return fetchMock.mock.calls
-      .filter(([, init]) => init?.method !== 'POST')
+      .filter(([url, init]) => init?.method !== 'POST' && !(url as string).includes('/stats'))
       .map(([url]) => new URL(url as string).searchParams);
   }
 
