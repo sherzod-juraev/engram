@@ -39,7 +39,7 @@ export function ActionsMenu({ name, viewTo, onEdit, extraAction, onDelete }: Act
         <EllipsisVertical size={18} aria-hidden="true" />
       </Dropdown.Toggle>
       {/* "fixed" lets the menu leave a box that scrolls, such as a wide table, which would cut it. */}
-      <Dropdown.Menu popperConfig={{ strategy: 'fixed' }}>
+      <Dropdown.Menu className="actions-menu" popperConfig={{ strategy: 'fixed' }}>
         {viewTo !== undefined && (
           <Dropdown.Item as={Link} to={viewTo} className="d-flex align-items-center gap-2">
             <Eye size={16} aria-hidden="true" />

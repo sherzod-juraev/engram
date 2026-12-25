@@ -326,3 +326,9 @@ a.title-link:focus-visible {
 .actions-toggle::after {
   display: none;
 }
+
+/* Popper measures the menu before it makes it "fixed". Without this rule the first opening uses the
+   wrong measure, and the menu appears far from its button. */
+.dropdown-menu.actions-menu {
+  position: fixed;
+}
