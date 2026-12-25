@@ -17,8 +17,8 @@ A flashcard web application that schedules reviews with spaced repetition.
 
 - **Study.** Decks and cards, a list of the cards that are due, and a review with four grades. Each
   grade schedules the next review with the SM-2 algorithm and is kept in a history.
-- **Account.** Registration and login, a profile with names, email and password, and appearance
-  settings that follow the account: theme, accent color and animations.
+- **Account.** Registration and login, and one settings page with the names, email, password and
+  the appearance that follows the account: theme, accent color and animations.
 - **Administration.** A list of accounts with search and sorting, creating and deleting accounts,
   and a command that grants the admin role. An account can be blocked with a reason and unblocked.
   The page shows totals of the server and a chart of the reviews for each day.

@@ -35,7 +35,7 @@ folder that holds all the API calls.
 `features/` holds `about/` (the about page), `admin/` (the accounts, for admins), `auth/` (register
 and login), `cards/` (the cards of one deck), `decks/` (the list of the decks), `home/` (the landing
 page), `legal/` (the Terms of Service and the Privacy Policy), `profile/` (names, email and
-password), `reviews/` (the review of the due cards) and `settings/` (the appearance). `shared/`
+password), `reviews/` (the review of the due cards) and `settings/` (the settings page and the appearance). `shared/`
 holds the [API client](#talking-to-the-api), the [controls of the pages](#pages-of-a-list), the
 [theme](styling.md), common components, the [personal texts and links](#personal-texts-and-links)
 and the helpers for tests.
@@ -102,7 +102,7 @@ page is not loaded again.
 | `/decks` | `DecksPage` in `features/decks/`, behind `RequireAuth` |
 | `/decks/:deckId` | `CardsPage` in `features/cards/`, behind `RequireAuth` |
 | `/settings` | `SettingsPage` in `features/settings/`, behind `RequireAuth` |
-| `/profile` | `ProfilePage` in `features/profile/`, behind `RequireAuth` |
+| `/profile` | Leads to `/settings`, behind `RequireAuth` |
 | `/admin` | `AdminPage` in `features/admin/`, behind `RequireAuth` and `RequireAdmin` |
 | `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | `/reviews` | `ReviewsPage` in `features/reviews/`, behind `RequireAuth` |
@@ -116,7 +116,7 @@ short page still has its footer at the bottom of the window. The header holds th
 application, the links "Home", "Decks", "Reviews" (with the number of due cards) and "About", the
 controls of the account. A visitor gets the theme menu and the links "Sign in" and "Sign up" (see
 [closed registration](features/authentication.md#closed-registration)). A logged-in user gets
-the name (the email if there is no name), the links to the profile and the settings and the button
+the name (the email if there is no name), the link to the settings and the button
 "Sign out"; the theme is chosen on the settings page. The header
 stays in view while the page scrolls, and the page shows through its blurred background. The blur
 is on a pseudo-element of the header, because a filter on the header itself would keep the side
