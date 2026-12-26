@@ -1,6 +1,6 @@
 # Review
 
-The folder `src/features/reviews/` holds the review page, `/decks/:deckId/review`, and the reviews
+The folder `src/features/reviews/` holds the review page, `/reviews/:deckId`, and the reviews
 page, `/reviews`, which lists the decks with due cards. The button
 Review of a deck with due cards and the button "Review due cards" of the page of the cards lead to
 it.
