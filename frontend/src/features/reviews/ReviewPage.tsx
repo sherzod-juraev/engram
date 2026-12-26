@@ -26,18 +26,14 @@ export function ReviewPage() {
 
   const breadcrumbs = (
     <Breadcrumbs
-      items={[
-        { label: 'Decks', to: '/decks' },
-        { label: deck.data?.title ?? 'Cards', to: `/decks/${deckId}` },
-        { label: 'Review' },
-      ]}
+      items={[{ label: 'Reviews', to: '/reviews' }, { label: deck.data?.title ?? 'Deck' }]}
     />
   );
 
   if (isNotFound(deck.error) || isNotFound(due.error)) {
     return (
       <>
-        <Breadcrumbs items={[{ label: 'Decks', to: '/decks' }, { label: 'Deck not found' }]} />
+        <Breadcrumbs items={[{ label: 'Reviews', to: '/reviews' }, { label: 'Deck not found' }]} />
         <h1 className="mb-4">Deck not found</h1>
         <p>The deck was not found. It may have been deleted.</p>
       </>

@@ -36,7 +36,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/decks', element: <DecksPage /> },
           { path: '/decks/:deckId', element: <CardsPage /> },
-          { path: '/decks/:deckId/review', element: <ReviewPage /> },
+          { path: '/reviews/:deckId', element: <ReviewPage /> },
           { path: '/reviews', element: <ReviewsPage /> },
           // The profile was a page of its own. Old links still work.
           { path: '/profile', element: <Navigate to="/settings" replace /> },

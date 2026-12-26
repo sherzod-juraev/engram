@@ -49,8 +49,8 @@ describe('ReviewPage', () => {
   function renderPage() {
     saveToken('tok');
     return renderWithProviders(
-      [{ path: '/decks/:deckId/review', element: <ReviewPage /> }],
-      '/decks/d1/review',
+      [{ path: '/reviews/:deckId', element: <ReviewPage /> }],
+      '/reviews/d1',
       AuthProvider,
     );
   }
@@ -60,6 +60,7 @@ describe('ReviewPage', () => {
     renderPage();
     expect(await screen.findByText('cell')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Review: Biology' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reviews' })).toHaveAttribute('href', '/reviews');
     expect(screen.queryByText('Back of cell')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument();
 

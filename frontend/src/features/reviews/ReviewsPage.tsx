@@ -95,7 +95,7 @@ export function ReviewsPage() {
                     </span>
                   </div>
                   <Link
-                    to={`/decks/${deck.id}/review`}
+                    to={`/reviews/${deck.id}`}
                     className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
                     aria-label={`Review ${deck.title}`}
                   >

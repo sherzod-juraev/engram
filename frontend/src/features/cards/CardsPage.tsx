@@ -119,7 +119,7 @@ export function CardsPage() {
         <div className="d-flex flex-wrap justify-content-end gap-2 ms-auto">
           {data.total > 0 && (
             <Link
-              to={`/decks/${deckId}/review`}
+              to={`/reviews/${deckId}`}
               className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
             >
               <Play size={16} aria-hidden="true" />

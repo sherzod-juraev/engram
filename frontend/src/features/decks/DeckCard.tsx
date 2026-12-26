@@ -42,7 +42,7 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
         {deck.due_count > 0 && (
           <div className="mt-3">
             <Link
-              to={`/decks/${deck.id}/review`}
+              to={`/reviews/${deck.id}`}
               className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
               aria-label={`Review ${deck.title}`}
             >
