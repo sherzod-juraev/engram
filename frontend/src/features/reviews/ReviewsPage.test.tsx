@@ -50,7 +50,7 @@ describe('ReviewsPage', () => {
     expect(list.getByText('1 card due')).toBeInTheDocument();
     expect(list.getByRole('link', { name: 'Review Biology' })).toHaveAttribute(
       'href',
-      '/decks/a/review',
+      '/reviews/a',
     );
   });
 

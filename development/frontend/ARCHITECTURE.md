@@ -104,7 +104,7 @@ page is not loaded again.
 | `/settings` | `SettingsPage` in `features/settings/`, behind `RequireAuth` |
 | `/profile` | Leads to `/settings`, behind `RequireAuth` |
 | `/admin` | `AdminPage` in `features/admin/`, behind `RequireAuth` and `RequireAdmin` |
-| `/decks/:deckId/review` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
+| `/reviews/:deckId` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | `/reviews` | `ReviewsPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
 

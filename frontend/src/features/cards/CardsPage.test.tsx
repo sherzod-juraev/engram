@@ -397,7 +397,7 @@ describe('CardsPage', () => {
 
     expect(await screen.findByRole('link', { name: 'Review due cards' })).toHaveAttribute(
       'href',
-      '/decks/d1/review',
+      '/reviews/d1',
     );
   });
 });

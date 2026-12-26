@@ -94,7 +94,7 @@ describe('DeckCard', () => {
     const { unmount } = renderCard();
     expect(screen.getByRole('link', { name: 'Review Biology' })).toHaveAttribute(
       'href',
-      '/decks/1/review',
+      '/reviews/1',
     );
     unmount();
 
