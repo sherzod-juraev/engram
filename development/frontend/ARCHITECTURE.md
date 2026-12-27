@@ -188,7 +188,7 @@ because the address that it opens is different for each list.
 ## Dependencies
 
 The packages of the application are `react`, `react-dom`, `react-router`,
-`@tanstack/react-query`, `bootstrap`, `react-bootstrap` and `lucide-react`. All other packages are tools for
+`@tanstack/react-query`, `bootstrap`, `react-bootstrap`, `lucide-react`, `react-markdown` and `remark-breaks`. All other packages are tools for
 building, checking and testing, and they never reach the browser.
 
 ## Documents

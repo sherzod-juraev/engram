@@ -9,10 +9,11 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 | `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state, `CardCreate`, the body of a new card, and `CardUpdate`, the body of a change. |
 | `api.ts` | `fetchCards(deckId, page, token)`, `createCard`, `updateCard`, `deleteCard` and `PAGE_SIZE`, which is 10, because a side can be long. |
 | `useCards.ts` | The query of one page. The key is `['cards', deckId, page]`, so the cards of two decks never share a place in the cache. `keepPreviousData` keeps the old page on the screen while the new one loads. |
-| `CardItem.tsx` | One card with both sides and the menu with Edit and Delete. The front shows two lines and the back three; the button Show more appears only when a text is cut. The text keeps its line breaks and breaks a very long word. |
+| `CardItem.tsx` | One card with both sides and the menu with Edit and Delete. Both sides are Markdown. The front shows two lines and the back three; the button Show more appears only when a text is cut. |
+| `shared/components/Markdown.tsx`, `MarkdownBody.tsx` | The formatted text of a side, on the cards and in the review. The library is loaded on demand. A single line break stays, HTML stays text, images are not shown and links open in a new tab. |
 | `cardCache.ts` | The first part of the query key (`CARDS_KEY`) and `invalidateCards`, which marks the pages of one deck as out of date. |
 | `useCreateCard.ts`, `useUpdateCard.ts`, `useDeleteCard.ts` | The mutations. |
-| `CardFields.tsx` | The two controlled inputs of a card. The dialogs that create and edit a card both use them. |
+| `CardFields.tsx` | The two controlled inputs of a card with the switch between Write and Preview. The dialogs that create and edit a card both use them. |
 | `CreateCardModal.tsx` | The dialog that creates cards, one after the other. |
 | `EditCardModal.tsx` | The dialog that changes the front and the back. |
 | `DeleteCardModal.tsx` | The dialog that asks for a confirmation before a delete. |
