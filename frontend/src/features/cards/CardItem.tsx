@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, Card as BootstrapCard } from 'react-bootstrap';
 
 import { ActionsMenu } from '../../shared/components/ActionsMenu';
+import { Markdown } from '../../shared/components/Markdown';
 import type { Card } from './types';
 
 interface CardItemProps {
@@ -17,35 +18,45 @@ function isCut(element: HTMLElement | null): boolean {
 
 /**
  * One card with both of its sides. The list that manages cards shows the answer too, because
- * the user must see both sides to check or to change a card. The review page shows the front
- * first and the back after the user answers.
+ * the user must see both sides to check or to change a card.
  *
- * The front has room for two lines and the back for three, so the cards of the grid are equally high. A longer text is
- * cut, and only then the card has the button Show more. The text keeps its line breaks
- * (`pre-line`) and breaks a very long word. The menu only reports the click; the page owns the
- * dialogs.
+ * Both sides are Markdown. The front has room for two lines and the back for three, so the cards
+ * of the grid are equally high. A higher text is cut and fades out, and only then the card has the
+ * button Show more. The menu only reports the click; the page owns the dialogs.
  */
 export function CardItem({ card, onEdit, onDelete }: CardItemProps) {
-  const front = useRef<HTMLParagraphElement>(null);
-  const back = useRef<HTMLParagraphElement>(null);
+  const front = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLDivElement>(null);
   const [isOpen, setOpen] = useState(false);
-  const [isLong, setLong] = useState(false);
+  const [cut, setCut] = useState({ front: false, back: false });
+  const isLong = cut.front || cut.back;
   // A screen reader says which card a button belongs to. A front can be long, so it is cut.
-  const name = card.front.slice(0, 40);
-  const side = isOpen ? 'card-side' : 'card-side card-side-cut';
+  const name = card.front
+    .replace(/[#*`>]/g, '')
+    .trim()
+    .slice(0, 40);
+
+  function sideClass(isCutOff: boolean): string {
+    if (isOpen) return 'card-side';
+    return isCutOff ? 'card-side card-side-cut card-side-faded' : 'card-side card-side-cut';
+  }
 
   // Measured before the browser paints, and again when the width changes. An open card cuts
   // nothing, so it keeps the last answer and its button stays.
   useLayoutEffect(() => {
     if (isOpen) return;
     function measure() {
-      setLong(isCut(front.current) || isCut(back.current));
+      setCut({ front: isCut(front.current), back: isCut(back.current) });
     }
     measure();
     // The test environment has no ResizeObserver.
-    if (typeof ResizeObserver === 'undefined' || front.current === null) return;
+    if (typeof ResizeObserver === 'undefined') return;
+    // The content inside each box changes its height when the width changes and when the
+    // Markdown library has loaded. The box itself keeps its height.
     const observer = new ResizeObserver(measure);
-    observer.observe(front.current);
+    for (const box of [front.current, back.current]) {
+      if (box?.firstElementChild) observer.observe(box.firstElementChild);
+    }
     return () => {
       observer.disconnect();
     };
@@ -54,20 +65,24 @@ export function CardItem({ card, onEdit, onDelete }: CardItemProps) {
   return (
     <BootstrapCard className="flash-card">
       <BootstrapCard.Body className="d-flex flex-column">
-        <div className="card-sides text-break" style={{ whiteSpace: 'pre-line', minWidth: 0 }}>
+        <div className="card-sides text-break" style={{ minWidth: 0 }}>
           <div className="d-flex justify-content-between align-items-start gap-2">
             <BootstrapCard.Subtitle className="text-muted small mb-1">Front</BootstrapCard.Subtitle>
             <div className="card-menu">
               <ActionsMenu name={name} onEdit={onEdit} onDelete={onDelete} />
             </div>
           </div>
-          <BootstrapCard.Text ref={front} className={`${side} card-side-front`}>
-            {card.front}
-          </BootstrapCard.Text>
+          <div ref={front} className={`${sideClass(cut.front)} card-side-front mb-3`}>
+            <div>
+              <Markdown text={card.front} />
+            </div>
+          </div>
           <BootstrapCard.Subtitle className="text-muted small mb-1">Back</BootstrapCard.Subtitle>
-          <BootstrapCard.Text ref={back} className={`${side} mb-0`}>
-            {card.back}
-          </BootstrapCard.Text>
+          <div ref={back} className={sideClass(cut.back)}>
+            <div>
+              <Markdown text={card.back} />
+            </div>
+          </div>
         </div>
         {/* The line stays also without the button, so that the cards are equally high. */}
         <div className="card-more mt-2">

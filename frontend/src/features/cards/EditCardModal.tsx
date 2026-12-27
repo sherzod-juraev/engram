@@ -17,6 +17,7 @@ import { useUpdateCard } from './useUpdateCard';
 export function EditCardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [front, setFront] = useState(card.front);
   const [back, setBack] = useState(card.back);
+  const [isPreview, setPreview] = useState(false);
   const mutation = useUpdateCard(card.deck_id);
   const messages = describeCardError(mutation.error);
 
@@ -44,6 +45,8 @@ export function EditCardModal({ card, onClose }: { card: Card; onClose: () => vo
             onFrontChange={setFront}
             onBackChange={setBack}
             readOnly={mutation.isPending}
+            isPreview={isPreview}
+            onPreviewChange={setPreview}
           />
         </Modal.Body>
         <Modal.Footer>
