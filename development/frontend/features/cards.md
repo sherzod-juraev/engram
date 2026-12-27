@@ -7,9 +7,9 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 | File | Holds |
 |:-----|:------|
 | `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state, `CardCreate`, the body of a new card, and `CardUpdate`, the body of a change. |
-| `api.ts` | `fetchCards(deckId, page, token)`, `createCard`, `updateCard`, `deleteCard` and `PAGE_SIZE`, which is 10, because the cards are shown one below the other and a side can be long. |
+| `api.ts` | `fetchCards(deckId, page, token)`, `createCard`, `updateCard`, `deleteCard` and `PAGE_SIZE`, which is 10, because a side can be long. |
 | `useCards.ts` | The query of one page. The key is `['cards', deckId, page]`, so the cards of two decks never share a place in the cache. `keepPreviousData` keeps the old page on the screen while the new one loads. |
-| `CardItem.tsx` | One card with both sides and the menu with Edit and Delete. The text keeps its line breaks and breaks a very long word. |
+| `CardItem.tsx` | One card with both sides and the menu with Edit and Delete. The front shows two lines and the back three; the button Show more appears only when a text is cut. The text keeps its line breaks and breaks a very long word. |
 | `cardCache.ts` | The first part of the query key (`CARDS_KEY`) and `invalidateCards`, which marks the pages of one deck as out of date. |
 | `useCreateCard.ts`, `useUpdateCard.ts`, `useDeleteCard.ts` | The mutations. |
 | `CardFields.tsx` | The two controlled inputs of a card. The dialogs that create and edit a card both use them. |
@@ -22,7 +22,7 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 The title and the cards are two queries that start together. A 404 answer from either of them
 means that the user has no such deck (a foreign deck and an unknown deck give the same answer), and
 the page says so. Any other failure of the title leaves the cards on the screen under the title
-"Cards". The list shows both sides of a card, because a user who manages cards must see both; the
+"Cards". The cards form a grid of three, two or one columns, and a card lifts on hover unless animations are off. The list shows both sides of a card, because a user who manages cards must see both; the
 [review page](review.md) shows the front first.
 
 A card is created in `CreateCardModal`. Cards are often typed one after the other, so the dialog
