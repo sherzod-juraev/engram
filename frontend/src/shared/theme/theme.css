@@ -446,3 +446,21 @@ a.title-link:focus-visible {
 :root[data-animations='off'] .flash-card:hover {
   top: 0;
 }
+
+/* The card of a review turns when its answer is shown: it starts edge-on and opens. A device that
+   asks for less motion gets no turn, and the setting "Off" stops it with every other animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .card-turn {
+    animation: card-turn 0.35s ease-out;
+  }
+}
+
+@keyframes card-turn {
+  from {
+    transform: perspective(60rem) rotateY(-90deg);
+  }
+
+  to {
+    transform: perspective(60rem) rotateY(0deg);
+  }
+}

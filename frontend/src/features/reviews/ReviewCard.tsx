@@ -73,7 +73,8 @@ export function ReviewCard({ card }: { card: Card }) {
       {mutation.error !== null && (
         <Alert variant="danger">The grade was not saved: {mutation.error.message}.</Alert>
       )}
-      <BootstrapCard className="mb-3 shadow-sm">
+      {/* The class arrives with the answer, so the card turns once, and a new card does not turn. */}
+      <BootstrapCard className={`mb-3 shadow-sm ${isAnswerShown ? 'card-turn' : ''}`}>
         <BootstrapCard.Body className="p-4 text-break" style={{ minHeight: '16rem' }}>
           <BootstrapCard.Subtitle className="text-muted small mb-2">Front</BootstrapCard.Subtitle>
           <div className="fs-4 mb-3">

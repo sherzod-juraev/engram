@@ -11,7 +11,7 @@ it.
 | `api.ts` | `fetchDueCards`, which reads `GET /decks/{deck_id}/cards/due`, and `reviewCard`, which sends the grade to `POST /cards/{card_id}/reviews`. |
 | `useDueCards.ts` | The query of the due cards. The list is not kept after the page is left. |
 | `useReviewCard.ts` | The mutation of a grade. |
-| `ReviewCard.tsx` | The front, the button "Show answer", then the back and the four grades. |
+| `ReviewCard.tsx` | The front, the button "Show answer", then the back and the four grades. The card turns when the answer is shown, unless animations are off or the device asks for less motion. |
 | `useReviewKeys.ts` | The keyboard: Space shows the answer, and the keys 1 to 4 give the grades. |
 | `ReviewPage.tsx` | The first due card, and the messages for loading, errors, no due card and a deck that was not found. |
 | `ReviewsPage.tsx` | The number of due cards and the due decks in numbered pages, each with the button Review. |

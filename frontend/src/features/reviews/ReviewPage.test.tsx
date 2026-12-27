@@ -63,10 +63,12 @@ describe('ReviewPage', () => {
     expect(screen.getByRole('link', { name: 'Reviews' })).toHaveAttribute('href', '/reviews');
     expect(screen.queryByText('Back of cell')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument();
+    expect(screen.getByText('cell').closest('.card')).not.toHaveClass('card-turn');
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Show answer' }));
 
     expect(screen.getByText('Back of cell')).toBeInTheDocument();
+    expect(screen.getByText('cell').closest('.card')).toHaveClass('card-turn');
     for (const name of ['Again', 'Hard', 'Good', 'Easy']) {
       expect(screen.getByRole('button', { name })).toBeEnabled();
     }
