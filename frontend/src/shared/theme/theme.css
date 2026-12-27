@@ -360,3 +360,62 @@ a.title-link:focus-visible {
 .table-responsive {
   position: relative;
 }
+
+/* A card of the grid. A side has room for some lines of 1.5 and cuts the rest until it is open.
+   A front is mostly a short question, so it has one line less than the back. */
+.card-side {
+  --lines: 3;
+  line-height: 1.5;
+  min-height: calc(var(--lines) * 1.5em);
+}
+
+.card-side-front {
+  --lines: 2;
+}
+
+.card-side-cut {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+  height: calc(var(--lines) * 1.5em);
+  overflow: hidden;
+}
+
+/* The menu does not make the line of the label higher. */
+.card-menu {
+  margin: -0.25rem -0.5rem -0.5rem 0;
+}
+
+.card-more {
+  display: flex;
+  min-height: 1.5rem;
+}
+
+/* The lift uses top and not transform: a transformed box would move the fixed menu inside it. */
+.flash-card {
+  top: 0;
+  transition:
+    top 0.15s,
+    box-shadow 0.15s;
+}
+
+@media (hover: hover) {
+  .flash-card:hover {
+    top: -2px;
+    box-shadow: var(--bs-box-shadow-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-card {
+    transition: none;
+  }
+
+  .flash-card:hover {
+    top: 0;
+  }
+}
+
+:root[data-animations='off'] .flash-card:hover {
+  top: 0;
+}

@@ -1,6 +1,6 @@
 import { Play, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Alert, Button, Spinner } from 'react-bootstrap';
+import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
 import { Link, Navigate, useParams } from 'react-router';
 
 import { ApiError } from '../../shared/api/errors';
@@ -140,9 +140,17 @@ export function CardsPage() {
           </Button>
         </EmptyState>
       ) : (
-        <ul className="list-unstyled d-grid gap-3" aria-label="Cards of the deck">
+        // A card that is open grows alone: the others of its row keep their height.
+        <Row
+          as="ul"
+          xs={1}
+          md={2}
+          lg={3}
+          className="list-unstyled g-3 align-items-start"
+          aria-label="Cards of the deck"
+        >
           {data.items.map((card) => (
-            <li key={card.id}>
+            <Col as="li" key={card.id}>
               <CardItem
                 card={card}
                 onEdit={() => {
@@ -152,9 +160,9 @@ export function CardsPage() {
                   setDialog({ kind: 'delete', card });
                 }}
               />
-            </li>
+            </Col>
           ))}
-        </ul>
+        </Row>
       )}
       <PageControls
         label="Pages of cards"
