@@ -374,11 +374,38 @@ a.title-link:focus-visible {
 }
 
 .card-side-cut {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--lines);
   height: calc(var(--lines) * 1.5em);
   overflow: hidden;
+}
+
+/* The last line of a cut side fades out, which says that the text goes on. */
+.card-side-faded {
+  mask-image: linear-gradient(to bottom, black calc(100% - 1.5em), transparent);
+}
+
+/* The formatted text of a card. Its headings are only a little larger than the text. */
+.markdown :is(h3, h4, h5, h6) {
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.markdown :is(p, ul, ol, pre, blockquote, h3, h4, h5, h6) {
+  margin-bottom: 0.5rem;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown pre {
+  padding: 0.5rem;
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+}
+
+.markdown blockquote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--bs-border-color);
 }
 
 /* The menu does not make the line of the label higher. */

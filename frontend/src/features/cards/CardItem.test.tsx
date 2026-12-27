@@ -27,14 +27,6 @@ describe('CardItem', () => {
     expect(screen.getByText('The part of a cell that makes energy')).toBeInTheDocument();
   });
 
-  it('keeps the line breaks of a side', () => {
-    const { container } = render(
-      <CardItem card={{ ...card, back: 'one\ntwo' }} onEdit={vi.fn()} onDelete={vi.fn()} />,
-    );
-
-    expect(container.querySelector('.card-sides')).toHaveStyle({ whiteSpace: 'pre-line' });
-  });
-
   it('has no Show more when the text fits', () => {
     render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />);
 
@@ -49,11 +41,11 @@ describe('CardItem', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show more of mitochondria' }));
 
-    expect(screen.getByText('mitochondria')).not.toHaveClass('card-side-cut');
+    expect(screen.getByText('mitochondria').closest('.card-side')).not.toHaveClass('card-side-cut');
 
     await user.click(screen.getByRole('button', { name: 'Show less of mitochondria' }));
 
-    expect(screen.getByText('mitochondria')).toHaveClass('card-side-cut');
+    expect(screen.getByText('mitochondria').closest('.card-side')).toHaveClass('card-side-cut');
     height.mockRestore();
   });
 

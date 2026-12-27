@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, Card as BootstrapCard, Col, Row } from 'react-bootstrap';
 
+import { Markdown } from '../../shared/components/Markdown';
 import type { Card } from '../cards/types';
 import type { Grade } from './types';
 import { useReviewKeys } from './useReviewKeys';
@@ -73,19 +74,20 @@ export function ReviewCard({ card }: { card: Card }) {
         <Alert variant="danger">The grade was not saved: {mutation.error.message}.</Alert>
       )}
       <BootstrapCard className="mb-3 shadow-sm">
-        <BootstrapCard.Body
-          className="p-4 text-break"
-          style={{ whiteSpace: 'pre-line', minHeight: '16rem' }}
-        >
+        <BootstrapCard.Body className="p-4 text-break" style={{ minHeight: '16rem' }}>
           <BootstrapCard.Subtitle className="text-muted small mb-2">Front</BootstrapCard.Subtitle>
-          <BootstrapCard.Text className="fs-4">{card.front}</BootstrapCard.Text>
+          <div className="fs-4 mb-3">
+            <Markdown text={card.front} />
+          </div>
           {isAnswerShown && (
             <>
               <hr />
               <BootstrapCard.Subtitle className="text-muted small mb-2">
                 Back
               </BootstrapCard.Subtitle>
-              <BootstrapCard.Text className="fs-4 mb-0">{card.back}</BootstrapCard.Text>
+              <div className="fs-4">
+                <Markdown text={card.back} />
+              </div>
             </>
           )}
         </BootstrapCard.Body>

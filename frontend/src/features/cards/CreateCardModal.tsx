@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
 
 import { CardFields } from './CardFields';
@@ -24,6 +25,7 @@ export function CreateCardModal({ deckId, onClose, onCreated }: CreateCardModalP
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const [added, setAdded] = useState(0);
+  const [isPreview, setPreview] = useState(false);
   // A ref keeps a handle to the element of the page, here to move the cursor to it.
   const frontInput = useRef<HTMLTextAreaElement>(null);
   const mutation = useCreateCard(deckId);
@@ -39,6 +41,10 @@ export function CreateCardModal({ deckId, onClose, onCreated }: CreateCardModalP
           setFront('');
           setBack('');
           setAdded((count) => count + 1);
+          // A hidden field cannot take the cursor, so the inputs are shown first.
+          flushSync(() => {
+            setPreview(false);
+          });
           frontInput.current?.focus();
           onCreated();
         },
@@ -66,6 +72,8 @@ export function CreateCardModal({ deckId, onClose, onCreated }: CreateCardModalP
             readOnly={mutation.isPending}
             frontRef={frontInput}
             autoFocus
+            isPreview={isPreview}
+            onPreviewChange={setPreview}
           />
           <p className="text-success small mb-0" role="status">
             {added > 0 && `${String(added)} ${added === 1 ? 'card' : 'cards'} added.`}
