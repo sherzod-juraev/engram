@@ -35,3 +35,6 @@ follows before the screen is drawn again. The buttons are off until the due card
 read fails, the page shows the error instead of the old list, which may still start with the
 graded card. A review also changes the cards of the deck and the number of due cards of the deck,
 so `useReviewCard` marks both as out of date.
+
+The backend refuses a card that is not due with 409, for example one that was already graded in
+another window. The page then reads the due cards again and shows the next one.

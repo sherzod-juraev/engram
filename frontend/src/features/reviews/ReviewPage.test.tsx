@@ -129,6 +129,26 @@ describe('ReviewPage', () => {
     expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
   });
 
+  it('moves on when the card was already graded elsewhere', async () => {
+    const queue = [makeCard('cell'), makeCard('gene')];
+    respondByPath(fetchMock, {
+      '/decks/d1': [200, deck],
+      '/decks/d1/cards/due': () => [200, [...queue]],
+      '/cards/id-cell/reviews': () => {
+        queue.shift();
+        return [409, { detail: 'The card is not due yet' }] as const;
+      },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+
+    expect(await screen.findByText('gene')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('hides the graded card when the list cannot be read again', async () => {
     serve(['cell']);
     renderPage();
