@@ -6,6 +6,7 @@ from pydantic import SecretStr
 from sqlalchemy import (
     CheckConstraint,
     Column,
+    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -13,14 +14,18 @@ from sqlalchemy import (
     String,
     Table,
     UniqueConstraint,
+    Uuid,
 )
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from engram.core.config import DatabaseSettings
 from engram.core.database import (
     NAMING_CONVENTION,
     Base,
+    CreatedAtMixin,
+    UUIDPrimaryKeyMixin,
     create_engine,
     create_sessionmaker,
     get_session,
@@ -162,3 +167,42 @@ def test_index_over_several_columns_is_named_after_all_of_them() -> None:
     # An index over one column keeps its name, so the two indexes that start with `deck_id` differ.
     assert names == {"ix_cards_deck_id", "ix_cards_deck_id_due", "ix_cards_front"}
     assert "CREATE INDEX ix_cards_deck_id_due ON cards (deck_id, due)" in index_sql
+
+
+class _OwnBase(DeclarativeBase):
+    """A separate registry, so the models of these tests are not tables of the application."""
+
+
+class _First(UUIDPrimaryKeyMixin, CreatedAtMixin, _OwnBase):
+    __tablename__ = "first"
+
+
+class _Second(UUIDPrimaryKeyMixin, CreatedAtMixin, _OwnBase):
+    __tablename__ = "second"
+
+
+def test_primary_key_mixin_gives_a_uuid_that_python_generates() -> None:
+    column = _OwnBase.metadata.tables["first"].c.id
+
+    assert column.primary_key
+    assert isinstance(column.type, Uuid)
+    assert column.default is not None
+    assert column.default.is_callable
+    assert column.server_default is None
+
+
+def test_created_at_mixin_gives_a_moment_with_time_zone_that_the_database_sets() -> None:
+    column = _OwnBase.metadata.tables["first"].c.created_at
+
+    assert isinstance(column.type, DateTime)
+    assert column.type.timezone
+    assert not column.nullable
+    assert column.server_default is not None
+
+
+def test_every_model_gets_its_own_copy_of_the_columns_of_a_mixin() -> None:
+    first = _OwnBase.metadata.tables["first"].c
+    second = _OwnBase.metadata.tables["second"].c
+
+    assert first.id is not second.id
+    assert first.created_at is not second.created_at

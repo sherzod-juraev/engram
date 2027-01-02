@@ -8,7 +8,7 @@ from datetime import datetime
 from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from engram.core.database import Base
+from engram.core.database import Base, UUIDPrimaryKeyMixin
 from engram.scheduler import Grade
 from engram.scheduler.sm2 import MIN_EASE_FACTOR
 
@@ -18,7 +18,7 @@ from engram.scheduler.sm2 import MIN_EASE_FACTOR
 _GRADE_VALUES = ", ".join(f"'{grade.name.lower()}'" for grade in Grade)
 
 
-class Review(Base):
+class Review(UUIDPrimaryKeyMixin, Base):
     """One review of a card: the grade that the user gave and the state of the card around it.
 
     A review is a row of history. It is written when the user grades a card, and it is never
@@ -31,8 +31,6 @@ class Review(Base):
 
     Attributes
     ----------
-    id : uuid.UUID
-        The primary key. Python generates it.
     card_id : uuid.UUID
         The id of the reviewed card. A foreign key to ``cards.id`` with ``ON DELETE CASCADE``.
     grade : str
@@ -77,7 +75,6 @@ class Review(Base):
         Index(None, "card_id", "reviewed_at"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     # The reviews of a card are deleted with the card, and so with its deck and its user.
     card_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cards.id", ondelete="CASCADE"))
     grade: Mapped[str] = mapped_column(String(5))

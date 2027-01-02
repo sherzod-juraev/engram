@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, String, false, func
+from sqlalchemy import CheckConstraint, DateTime, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
-from engram.core.database import Base
+from engram.core.database import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
 
 
-class User(Base):
+class User(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     """A person who has registered in engram.
 
     The email is unique and always in lowercase. The database enforces both rules, so they hold
@@ -19,15 +18,10 @@ class User(Base):
 
     Attributes
     ----------
-    id : uuid.UUID
-        The primary key. Python generates it, so the migration does not depend on a function of
-        PostgreSQL.
     email : str
         The address used to log in. At most 254 characters, which is the longest valid address.
     password_hash : str
         The encoded Argon2id hash of the password. The password itself is never stored.
-    created_at : datetime
-        The moment of registration, with time zone. The database sets it.
     terms_version : str | None
         The version of the legal documents that the user accepted, written as ``YYYY-MM-DD``.
         ``None`` for an account that is older than the acceptance.
@@ -65,10 +59,8 @@ class User(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     terms_version: Mapped[str | None] = mapped_column(String(10))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_name: Mapped[str | None] = mapped_column(String(100))

@@ -1,4 +1,6 @@
-"""Create the database engine, give a session to each request and define the model base class.
+"""Create the database engine, give a session to each request and define the model classes.
+
+The model classes are the base of every model and the mixins that give models their shared columns.
 
 The engine and the session factory are created once, in the lifespan of the application, and are
 kept in ``app.state``. Apart from the registry of the tables in ``Base.metadata``, this module
@@ -7,12 +9,14 @@ keeps no global state.
 
 from __future__ import annotations
 
+import uuid
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from fastapi import Request
-from sqlalchemy import URL, MetaData
+from sqlalchemy import URL, DateTime, MetaData, func
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -49,6 +53,33 @@ class Base(DeclarativeBase):
     """
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+class UUIDPrimaryKeyMixin:
+    """Give a model a UUID primary key that Python generates.
+
+    A mixin is not a model and has no table. SQLAlchemy copies its column into the table of every
+    model that lists it, for example ``class Deck(UUIDPrimaryKeyMixin, Base)``.
+
+    Attributes
+    ----------
+    id : uuid.UUID
+        The primary key. Python generates it, so no migration depends on a function of PostgreSQL.
+    """
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+
+
+class CreatedAtMixin:
+    """Give a model the moment of its creation, which the database sets.
+
+    Attributes
+    ----------
+    created_at : datetime
+        The moment of the creation, with time zone. The database sets it.
+    """
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 def create_engine(settings: DatabaseSettings) -> AsyncEngine:
