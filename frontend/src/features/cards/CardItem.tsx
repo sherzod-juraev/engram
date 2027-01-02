@@ -69,7 +69,12 @@ export function CardItem({ card, onEdit, onDelete }: CardItemProps) {
           <div className="d-flex justify-content-between align-items-start gap-2">
             <BootstrapCard.Subtitle className="text-muted small mb-1">Front</BootstrapCard.Subtitle>
             <div className="card-menu">
-              <ActionsMenu name={name} onEdit={onEdit} onDelete={onDelete} />
+              <ActionsMenu
+                name={name}
+                historyTo={`/cards/${card.id}/history`}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
             </div>
           </div>
           <div ref={front} className={`${sideClass(cut.front)} card-side-front mb-3`}>

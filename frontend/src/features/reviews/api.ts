@@ -3,7 +3,7 @@ import type { Page } from '../../shared/api/types';
 import type { Card } from '../cards/types';
 import { PAGE_SIZE } from '../decks/api';
 import type { DeckSummary } from '../decks/types';
-import type { DueTotals, Grade } from './types';
+import type { DueTotals, Grade, Review } from './types';
 
 /**
  * Read the next due cards of a deck, the most overdue first. The backend gives at most 10 of them
@@ -17,6 +17,21 @@ export function fetchDueCards(deckId: string, token: string | undefined): Promis
 /** Grade a card. The backend computes the next due date and gives the card with its new state. */
 export function reviewCard(cardId: string, grade: Grade, token: string | undefined): Promise<Card> {
   return apiRequest<Card>(`/cards/${cardId}/reviews`, { json: { grade }, token });
+}
+
+/** The number of reviews in one page of the history of a card. */
+export const HISTORY_PAGE_SIZE = 20;
+
+/** Read one page of the reviews of a card, newest first. The answer 404 means an unknown card. */
+export function fetchReviews(
+  cardId: string,
+  page: number,
+  token: string | undefined,
+): Promise<Page<Review>> {
+  return apiRequest<Page<Review>>(
+    `/cards/${cardId}/reviews?page=${String(page)}&page_size=${String(HISTORY_PAGE_SIZE)}`,
+    { token },
+  );
 }
 
 /** Read one page of the decks that have a due card, newest first. */

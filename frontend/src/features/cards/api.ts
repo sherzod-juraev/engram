@@ -20,6 +20,11 @@ export function fetchCards(
   );
 }
 
+/** Read one card. The answer 404 means that the card does not exist (any more). */
+export function fetchCard(id: string, token: string | undefined): Promise<Card> {
+  return apiRequest<Card>(`/cards/${id}`, { token });
+}
+
 /** Create a card in a deck. The answer 404 means that the deck does not exist (any more). */
 export function createCard(
   deckId: string,

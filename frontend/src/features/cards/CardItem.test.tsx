@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CardItem } from './CardItem';
@@ -19,7 +20,7 @@ const card: Card = {
 
 describe('CardItem', () => {
   it('shows both sides, each with its label', () => {
-    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />, { wrapper: MemoryRouter });
 
     expect(screen.getByText('Front')).toBeInTheDocument();
     expect(screen.getByText('mitochondria')).toBeInTheDocument();
@@ -28,7 +29,7 @@ describe('CardItem', () => {
   });
 
   it('has no Show more when the text fits', () => {
-    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />, { wrapper: MemoryRouter });
 
     expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
   });
@@ -36,7 +37,7 @@ describe('CardItem', () => {
   it('opens and closes a text that does not fit', async () => {
     // The test environment draws nothing, so the height of the text is given by hand.
     const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
-    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />, { wrapper: MemoryRouter });
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Show more of mitochondria' }));
@@ -49,10 +50,21 @@ describe('CardItem', () => {
     height.mockRestore();
   });
 
+  it('links to the history of the card from the menu', async () => {
+    render(<CardItem card={card} onEdit={vi.fn()} onDelete={vi.fn()} />, { wrapper: MemoryRouter });
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Actions for mitochondria' }));
+
+    expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute(
+      'href',
+      '/cards/c1/history',
+    );
+  });
+
   it('reports a click on Edit and on Delete', async () => {
     const onEdit = vi.fn();
     const onDelete = vi.fn();
-    render(<CardItem card={card} onEdit={onEdit} onDelete={onDelete} />);
+    render(<CardItem card={card} onEdit={onEdit} onDelete={onDelete} />, { wrapper: MemoryRouter });
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Actions for mitochondria' }));

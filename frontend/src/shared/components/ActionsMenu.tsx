@@ -1,4 +1,4 @@
-import { EllipsisVertical, Eye, Pencil, Trash2, type LucideIcon } from 'lucide-react';
+import { EllipsisVertical, Eye, History, Pencil, Trash2, type LucideIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { Dropdown } from 'react-bootstrap';
 import { Link } from 'react-router';
@@ -8,6 +8,8 @@ interface ActionsMenuProps {
   name: string;
   /** The page that shows the item. Without it the menu has no View. */
   viewTo?: string;
+  /** The page with the history of the item. Without it the menu has no History. */
+  historyTo?: string;
   /** Without it the menu has no Edit. */
   onEdit?: () => void;
   /** One more action of this kind of item. It stands before Delete. */
@@ -16,7 +18,14 @@ interface ActionsMenuProps {
 }
 
 /** A button with three dots that opens the actions of one item of a list. */
-export function ActionsMenu({ name, viewTo, onEdit, extraAction, onDelete }: ActionsMenuProps) {
+export function ActionsMenu({
+  name,
+  viewTo,
+  historyTo,
+  onEdit,
+  extraAction,
+  onDelete,
+}: ActionsMenuProps) {
   const toggle = useRef<HTMLButtonElement>(null);
 
   // Edit and Delete open a dialog, and a closing dialog gives the focus back to where it was.
@@ -44,6 +53,12 @@ export function ActionsMenu({ name, viewTo, onEdit, extraAction, onDelete }: Act
           <Dropdown.Item as={Link} to={viewTo} className="d-flex align-items-center gap-2">
             <Eye size={16} aria-hidden="true" />
             View
+          </Dropdown.Item>
+        )}
+        {historyTo !== undefined && (
+          <Dropdown.Item as={Link} to={historyTo} className="d-flex align-items-center gap-2">
+            <History size={16} aria-hidden="true" />
+            History
           </Dropdown.Item>
         )}
         {onEdit !== undefined && (
