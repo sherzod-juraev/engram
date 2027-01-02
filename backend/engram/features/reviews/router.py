@@ -14,16 +14,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engram.core.database import get_session
+from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.cards.models import Card
 from engram.features.cards.schemas import CardRead
-from engram.features.reviews.schemas import ReviewCreate
-from engram.features.reviews.service import CardNotDueError, review_card
+from engram.features.reviews.schemas import ReviewCreate, ReviewRead
+from engram.features.reviews.service import CardNotDueError, list_reviews, review_card
 from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(tags=["reviews"])
 
 _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 _OwnerDep = Annotated[UUID, Depends(get_current_user_id)]
+
+_PageDep = Annotated[PageParams, Depends(get_page_params)]
 
 _CARD_NOT_FOUND = "The card was not found"
 _CARD_NOT_DUE = "The card is not due yet"
@@ -69,3 +72,38 @@ async def create(
     if card is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_CARD_NOT_FOUND)
     return card
+
+
+@router.get("/cards/{card_id}/reviews", response_model=Page[ReviewRead])
+async def read_history(
+    card_id: UUID, owner_id: _OwnerDep, session: _SessionDep, params: _PageDep
+) -> Page[ReviewRead]:
+    """List the reviews of a card of the current user, the newest first.
+
+    Parameters
+    ----------
+    card_id : UUID
+        The id of the card, from the path.
+    owner_id : UUID
+        The id of the current user, from the token.
+    session : AsyncSession
+        The database session of the request.
+    params : PageParams
+        The page that is asked for, from the query string.
+
+    Returns
+    -------
+    Page[ReviewRead]
+        One page of the history. It is empty for a card that was never reviewed.
+
+    Raises
+    ------
+    HTTPException
+        With status 404 if the user has no card with this id.
+    """
+    found = await list_reviews(session, owner_id, card_id, params)
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_CARD_NOT_FOUND)
+    reviews, total = found
+    items = [ReviewRead.model_validate(review) for review in reviews]
+    return Page[ReviewRead].create(items, total, params)

@@ -14,11 +14,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from engram.core.pagination import PageParams
 from engram.features.cards.models import Card
 from engram.features.decks.service import create_deck
 from engram.features.reviews import service
 from engram.features.reviews.models import Review
-from engram.features.reviews.service import review_card
+from engram.features.reviews.service import list_reviews, review_card
 from engram.features.users.models import User
 from engram.scheduler import Grade
 from tests.helpers import new_email
@@ -243,3 +244,38 @@ async def test_a_failed_review_changes_neither_the_card_nor_the_history(
     ).one()
     assert tuple(row) == (2.5, 6, 2, old_due)
     assert await reviews_of(session, card_id) == []
+
+
+async def test_list_reviews_gives_pages_with_the_newest_review_first(session) -> None:
+    """Three reviews on pages of two: the two newest, then the oldest, and then nothing."""
+    owner_id = await make_user(session)
+    card = await make_card(session, owner_id)
+    moments = [NOW, NOW + 10 * DAY, NOW + 20 * DAY]
+    for moment in moments:
+        await review_card(session, owner_id, card.id, Grade.GOOD, now=moment)
+
+    pages = []
+    for page in (1, 2, 3):
+        found = await list_reviews(session, owner_id, card.id, PageParams(page=page, page_size=2))
+        # None means a card that the user does not have, which would be a failure here.
+        assert found is not None
+        reviews, total = found
+        pages.append(([review.reviewed_at for review in reviews], total))
+
+    assert pages == [
+        ([moments[2], moments[1]], 3),
+        ([moments[0]], 3),
+        ([], 3),
+    ]
+
+
+async def test_list_reviews_is_empty_for_a_new_card_and_none_for_a_foreign_one(session) -> None:
+    """A card without reviews is not the same answer as a card that the user does not have."""
+    owner_id = await make_user(session)
+    other_id = await make_user(session)
+    card = await make_card(session, owner_id)
+    params = PageParams(page=1, page_size=20)
+
+    assert await list_reviews(session, owner_id, card.id, params) == ([], 0)
+    assert await list_reviews(session, other_id, card.id, params) is None
+    assert await list_reviews(session, owner_id, uuid.uuid4(), params) is None

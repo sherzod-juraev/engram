@@ -1,4 +1,4 @@
-"""Review the cards of a user.
+"""Review the cards of a user and read the history of the reviews.
 
 The functions work with an ``AsyncSession`` and know nothing about HTTP. A review asks the
 scheduler for the new state of a card, changes the card and writes the review in one transaction.
@@ -12,15 +12,19 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from engram.features.cards.service import get_card_for_update
+from sqlalchemy import func, select
+
+from engram.features.cards.service import get_card, get_card_for_update
 from engram.features.reviews.models import Review
 from engram.scheduler import CardState, schedule
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from engram.core.pagination import PageParams
     from engram.features.cards.models import Card
     from engram.scheduler import Grade
 
@@ -103,3 +107,45 @@ async def review_card(
     )
     await session.commit()
     return card
+
+
+async def list_reviews(
+    session: AsyncSession, owner_id: UUID, card_id: UUID, params: PageParams
+) -> tuple[Sequence[Review], int] | None:
+    """List one page of the reviews of a card of a user, the newest first.
+
+    The order is ``reviewed_at`` from the newest, and then ``id``, so two reviews with the same
+    time cannot change places between two requests. The card is only read, so it is not locked.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the reviews are read.
+    owner_id : UUID
+        The id of the user who must own the deck of the card.
+    card_id : UUID
+        The id of the card.
+    params : PageParams
+        The page that is asked for.
+
+    Returns
+    -------
+    tuple[Sequence[Review], int] | None
+        The reviews of the page and the number of all the reviews of the card. The reviews are
+        empty after the last page, or if the card was never reviewed. The result is ``None`` if
+        the user has no card with this id.
+    """
+    card = await get_card(session, owner_id, card_id)
+    if card is None:
+        return None
+    result = await session.scalars(
+        select(Review)
+        .where(Review.card_id == card.id)
+        .order_by(Review.reviewed_at.desc(), Review.id)
+        .limit(params.limit)
+        .offset(params.offset)
+    )
+    total = await session.execute(
+        select(func.count()).select_from(Review).where(Review.card_id == card.id)
+    )
+    return result.all(), total.scalar_one()
