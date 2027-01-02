@@ -21,6 +21,7 @@ it.
 | `ReviewItem.tsx` | One review: the grade, the moment, and the interval and the ease factor before and after. |
 | `useReviewHistory.ts` | The query of one page of the history. |
 | `DueExplanation.tsx`, `useExplanation.ts` | The block "Why this due date?" and its query. |
+| `ForgettingCurve.tsx`, `recall.ts` | The block "Estimated recall", drawn as SVG, and the formula of the estimate. |
 | `format.ts` | The labels of the grades and the text of a number of days and of a moment. |
 
 Both keys start with `DECK_SUMMARIES_KEY`, so every mutation that refreshes the pages of the decks
@@ -61,3 +62,11 @@ decide which rule applied, and it takes every number from the last review. It on
 with the clock of the browser to say whether the card is due now. The block has its own query and
 its own error with the button Retry, so a failure there leaves the history on the screen. The
 numbers of a multiplied interval are joined by "≈", because the backend rounds to whole days.
+
+The block "Estimated recall" draws a forgetting curve from the last review. SM-2 says nothing about
+memory, so the curve is an assumption: the chance to recall is 90 percent on the due date and
+`0.9 ^ (days / interval)` at every other moment. It is not learned from the reviews of the user,
+the page says so, and every card has the same shape, stretched by its interval. The formula is in
+the frontend, because it changes no scheduling decision. The range is two intervals, or longer for a
+card that is later than that. The curve uses the answer of the explanation, so it needs no request
+of its own, and a card without a review has no curve. It is plain SVG without a chart library.
