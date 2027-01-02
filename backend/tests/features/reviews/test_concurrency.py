@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import delete, select
@@ -21,27 +21,25 @@ from engram.core.database import create_engine
 from engram.features.cards.service import create_card, get_card_for_update
 from engram.features.decks.service import create_deck
 from engram.features.reviews.models import Review
-from engram.features.reviews.service import review_card
+from engram.features.reviews.service import CardNotDueError, review_card
 from engram.features.users.models import User
 from engram.scheduler import Grade
 from tests.helpers import new_email
 
 pytestmark = pytest.mark.anyio
 
-FIRST = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
-SECOND = FIRST + timedelta(minutes=1)
 # How long the test waits to see that the second review does not finish. A review takes a few
 # milliseconds, so half a second is long enough to show that it is blocked and not just slow.
 WAIT = 0.5
 TIMEOUT = 20
 
 
-async def test_a_second_review_waits_and_starts_from_the_state_of_the_first() -> None:
-    """While the first request holds the lock, the second one waits and then builds on its result.
+async def test_a_second_review_waits_and_is_then_refused() -> None:
+    """While the first request holds the lock, the second one waits and then finds the card not due.
 
-    Without the lock, both requests would read the new card and the second one would start from
-    the interval 0, so its review would show ``before = 0``. With the lock, it reads the interval
-    1 that the first review wrote. The test is the proof that the history is one chain.
+    Without the lock, both requests would read the new card, both would find it due and both
+    would write a review. With the lock, the second one reads the due date that the first review
+    wrote, and it is refused.
 
     A failing test must not hang the suite, so the body has a time limit, the waiting request is
     cancelled when the test ends, and the rows are removed in every case.
@@ -69,11 +67,7 @@ async def test_a_second_review_waits_and_starts_from_the_state_of_the_first() ->
                         select(Review).where(Review.card_id == card_id).order_by(Review.reviewed_at)
                     )
                 ).all()
-            assert [(r.interval_days_before, r.interval_days_after) for r in rows] == [
-                (0, 1),
-                (1, 6),
-            ]
-            assert [(r.repetitions_before, r.repetitions_after) for r in rows] == [(0, 1), (1, 2)]
+            assert [(r.interval_days_before, r.interval_days_after) for r in rows] == [(0, 1)]
     finally:
         try:
             if owner_id is not None:
@@ -98,15 +92,15 @@ async def _review_while_the_card_is_locked(sessions, owner_id, card_id) -> None:
     """
     async with sessions() as first, sessions() as second:
         assert await get_card_for_update(first, owner_id, card_id) is not None
-        waiting = asyncio.create_task(
-            review_card(second, owner_id, card_id, Grade.GOOD, now=SECOND)
-        )
+        # No fixed moments: the new card is due from the real moment at which it was created.
+        waiting = asyncio.create_task(review_card(second, owner_id, card_id, Grade.GOOD))
         try:
             await asyncio.sleep(WAIT)
             assert not waiting.done()
 
-            await review_card(first, owner_id, card_id, Grade.GOOD, now=FIRST)
-            await waiting
+            await review_card(first, owner_id, card_id, Grade.GOOD, now=datetime.now(UTC))
+            with pytest.raises(CardNotDueError):
+                await waiting
         finally:
             if not waiting.done():
                 waiting.cancel()

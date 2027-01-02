@@ -22,8 +22,9 @@ function invalidateAfterReview(queryClient: QueryClient, deckId: string) {
 
 /**
  * Grade a card of a deck. The mutation stays pending until the due cards are read again, so the
- * same card cannot be graded twice. A 404 answer means that the card is gone, so the list is read
- * again in that case too.
+ * same card cannot be graded twice. A 404 answer means that the card is gone, and a 409 answer
+ * means that it is not due any more, for example because it was graded in another window. The list
+ * is read again in both cases.
  */
 export function useReviewCard(deckId: string) {
   const { token } = useAuth();
@@ -34,7 +35,7 @@ export function useReviewCard(deckId: string) {
       reviewCard(cardId, grade, token ?? undefined),
     onSuccess: () => invalidateAfterReview(queryClient, deckId),
     onError: (error) => {
-      if (error instanceof ApiError && error.status === 404) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
         return invalidateAfterReview(queryClient, deckId);
       }
       return undefined;

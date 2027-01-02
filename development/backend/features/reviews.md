@@ -23,7 +23,7 @@ The endpoint needs the header `Authorization: Bearer <token>`.
 
 | Method and path | Request | Success | Errors |
 |:----------------|:--------|:--------|:-------|
-| `POST /cards/{card_id}/reviews` | JSON: `grade`, one of `again`, `hard`, `good` and `easy` | 201: the card with its new state, in the same form as in the feature `cards` | 401; 404: the card; 422: invalid input |
+| `POST /cards/{card_id}/reviews` | JSON: `grade`, one of `again`, `hard`, `good` and `easy` | 201: the card with its new state, in the same form as in the feature `cards` | 401; 404: the card; 409: the card is not due; 422: invalid input |
 
 The decisions behind it:
 
@@ -42,8 +42,11 @@ The decisions behind it:
   another service, so the wait is short.
 - **The state before and after is stored with the review.** The history stays true if the
   scheduler changes later, and the reason for a due date can be shown without a new calculation.
-- **A card can be reviewed before it is due.** There is no 409. The review stores the old due date
-  in `due_before`, so an early review is visible in the history.
+- **A card cannot be reviewed before it is due.** The request gives 409, `The card is not due yet`,
+  and nothing is written. The scheduler does not use the elapsed time, so an early review would
+  move the card forward as if the whole interval had passed. This could happen when the review
+  page was open in two windows. The check runs after the lock, so of two parallel reviews only
+  one succeeds. The scheduler itself has no such rule: it stays the plain SM-2.
 - **One 404 for two cases.** A card of another user and a card that does not exist give the same
   answer, `The card was not found`, and nothing is written.
 - **The dependency goes from `reviews` to `cards`.** The service calls `get_card_for_update`, so

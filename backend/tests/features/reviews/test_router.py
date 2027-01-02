@@ -77,11 +77,28 @@ async def test_the_answer_is_the_same_as_reading_the_card_afterwards(client, ali
     assert read.json()["ease_factor"] == 2.6
 
 
-async def test_two_reviews_in_a_row_build_on_each_other(client, alice) -> None:
-    """The second ``good`` is the second review in a row, so the interval is 6 days."""
+async def test_a_second_review_at_once_gives_409_and_changes_nothing(
+    client, session, alice
+) -> None:
+    """After a review the card is not due, so a second request is refused."""
     card_id = await make_card(client, alice)
+    first = await review(client, alice, card_id)
 
+    second = await review(client, alice, card_id)
+
+    assert second.status_code == status.HTTP_409_CONFLICT
+    assert second.json() == {"detail": "The card is not due yet"}
+    assert await count_reviews(session, card_id) == 1
+    assert (await client.get(f"/cards/{card_id}", headers=alice.headers)).json() == first.json()
+
+
+async def test_a_card_that_is_due_again_builds_on_the_last_review(client, session, alice) -> None:
+    """The second ``good`` in a row, given when the card is due, has an interval of 6 days."""
+    card_id = await make_card(client, alice)
     await review(client, alice, card_id)
+    past = datetime.now(UTC) - DAY
+    await session.execute(update(Card).where(Card.id == uuid.UUID(card_id)).values(due=past))
+
     second = await review(client, alice, card_id)
 
     assert second.json()["interval_days"] == 6
@@ -104,18 +121,6 @@ async def test_a_reviewed_card_leaves_the_list_of_the_due_cards(client, alice) -
 
     after = await client.get(due_url, headers=alice.headers)
     assert after.json() == []
-
-
-async def test_a_card_can_be_reviewed_before_it_is_due(client, session, alice) -> None:
-    """There is no 409 for an early review: the user may practise a card that is not due."""
-    card_id = await make_card(client, alice)
-    far = datetime.now(UTC) + 30 * DAY
-    await session.execute(update(Card).where(Card.id == uuid.UUID(card_id)).values(due=far))
-
-    response = await review(client, alice, card_id)
-
-    assert response.status_code == status.HTTP_201_CREATED
-    assert datetime.fromisoformat(response.json()["due"]) < far
 
 
 async def test_a_card_of_another_user_and_an_unknown_card_give_the_same_404(
