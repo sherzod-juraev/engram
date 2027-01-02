@@ -9,6 +9,7 @@ stays in the cards feature. ``get_session`` never commits, so the function calls
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -16,7 +17,7 @@ from sqlalchemy import func, select
 
 from engram.features.cards.service import get_card, get_card_for_update
 from engram.features.reviews.models import Review
-from engram.scheduler import CardState, schedule
+from engram.scheduler import CardState, IntervalRule, interval_rule, schedule
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -31,6 +32,25 @@ if TYPE_CHECKING:
 
 class CardNotDueError(Exception):
     """A card was reviewed before its due date."""
+
+
+@dataclass(frozen=True)
+class Explanation:
+    """Why a card is due at its due date.
+
+    Attributes
+    ----------
+    due : datetime
+        The due date of the card.
+    rule : IntervalRule
+        The rule that gave this date.
+    last_review : Review | None
+        The review that applied the rule, or ``None`` for a card that was never reviewed.
+    """
+
+    due: datetime
+    rule: IntervalRule
+    last_review: Review | None
 
 
 async def review_card(
@@ -149,3 +169,36 @@ async def list_reviews(
         select(func.count()).select_from(Review).where(Review.card_id == card.id)
     )
     return result.all(), total.scalar_one()
+
+
+async def explain_card(session: AsyncSession, owner_id: UUID, card_id: UUID) -> Explanation | None:
+    """Explain the due date of a card of a user from its newest review.
+
+    The newest review is the first one of the history, in the same order as ``list_reviews``.
+    Nothing is changed, so the card is not locked.
+
+    Parameters
+    ----------
+    session : AsyncSession
+        The session in which the card and the review are read.
+    owner_id : UUID
+        The id of the user who must own the deck of the card.
+    card_id : UUID
+        The id of the card.
+
+    Returns
+    -------
+    Explanation | None
+        The explanation, or ``None`` if the user has no card with this id.
+    """
+    card = await get_card(session, owner_id, card_id)
+    if card is None:
+        return None
+    last = await session.scalar(
+        select(Review)
+        .where(Review.card_id == card.id)
+        .order_by(Review.reviewed_at.desc(), Review.id)
+        .limit(1)
+    )
+    rule = IntervalRule.NEW if last is None else interval_rule(last.repetitions_after)
+    return Explanation(due=card.due, rule=rule, last_review=last)

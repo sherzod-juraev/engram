@@ -4,7 +4,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from engram.scheduler import CardState, Grade, new_card, schedule
+from engram.scheduler import (
+    CardState,
+    Grade,
+    IntervalRule,
+    interval_rule,
+    new_card,
+    schedule,
+)
 
 NOW = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
 
@@ -106,3 +113,17 @@ def test_schedule_is_pure() -> None:
 def test_schedule_rejects_a_naive_now() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         schedule(new_card(NOW), Grade.GOOD, datetime(2026, 12, 18, 12, 0))
+
+
+@pytest.mark.parametrize(
+    ("repetitions", "rule"),
+    [
+        (0, IntervalRule.LAPSE),
+        (1, IntervalRule.FIRST_PASS),
+        (2, IntervalRule.SECOND_PASS),
+        (3, IntervalRule.MULTIPLIED),
+        (10, IntervalRule.MULTIPLIED),
+    ],
+)
+def test_interval_rule_follows_the_repetitions(repetitions: int, rule: IntervalRule) -> None:
+    assert interval_rule(repetitions) is rule

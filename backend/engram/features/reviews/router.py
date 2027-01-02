@@ -17,8 +17,13 @@ from engram.core.database import get_session
 from engram.core.pagination import Page, PageParams, get_page_params
 from engram.features.cards.models import Card
 from engram.features.cards.schemas import CardRead
-from engram.features.reviews.schemas import ReviewCreate, ReviewRead
-from engram.features.reviews.service import CardNotDueError, list_reviews, review_card
+from engram.features.reviews.schemas import ExplanationRead, ReviewCreate, ReviewRead
+from engram.features.reviews.service import (
+    CardNotDueError,
+    explain_card,
+    list_reviews,
+    review_card,
+)
 from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(tags=["reviews"])
@@ -107,3 +112,34 @@ async def read_history(
     reviews, total = found
     items = [ReviewRead.model_validate(review) for review in reviews]
     return Page[ReviewRead].create(items, total, params)
+
+
+@router.get("/cards/{card_id}/explanation", response_model=ExplanationRead)
+async def read_explanation(
+    card_id: UUID, owner_id: _OwnerDep, session: _SessionDep
+) -> ExplanationRead:
+    """Explain why a card of the current user is due at its due date.
+
+    Parameters
+    ----------
+    card_id : UUID
+        The id of the card, from the path.
+    owner_id : UUID
+        The id of the current user, from the token.
+    session : AsyncSession
+        The database session of the request.
+
+    Returns
+    -------
+    ExplanationRead
+        The due date, the rule that gave it and the review that applied the rule.
+
+    Raises
+    ------
+    HTTPException
+        With status 404 if the user has no card with this id.
+    """
+    explanation = await explain_card(session, owner_id, card_id)
+    if explanation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_CARD_NOT_FOUND)
+    return ExplanationRead.model_validate(explanation)

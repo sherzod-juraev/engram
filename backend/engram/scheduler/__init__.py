@@ -4,7 +4,7 @@ The package is pure Python and imports nothing from the rest of engram. It decid
 is due again, from the previous state of the card and the grade of the user.
 """
 
-from engram.scheduler.models import CardState, Grade, new_card
-from engram.scheduler.sm2 import schedule
+from engram.scheduler.models import CardState, Grade, IntervalRule, new_card
+from engram.scheduler.sm2 import interval_rule, schedule
 
-__all__ = ["CardState", "Grade", "new_card", "schedule"]
+__all__ = ["CardState", "Grade", "IntervalRule", "interval_rule", "new_card", "schedule"]

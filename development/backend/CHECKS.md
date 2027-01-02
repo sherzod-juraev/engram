@@ -156,6 +156,7 @@ The [CI](#continuous-integration) runs these checks on every pull request.
 | A review gives the SM-2 result that was calculated by hand for each grade, stores the state before and after, and the reviews of a card form one chain | `tests/features/reviews/test_service.py` |
 | A review before the due date gives 409 and writes nothing | `tests/features/reviews/test_service.py` and `test_router.py` |
 | The history of a card is paged with the newest review first, and only its owner reads it | `tests/features/reviews/test_service.py` and `test_router.py` |
+| The explanation of a card names the rule of its newest review, and only its owner gets it | `tests/scheduler/test_sm2.py`, `tests/features/reviews/test_service.py` and `test_router.py` |
 | A review changes the card and writes the review together or not at all | `tests/features/reviews/test_service.py`: the insert is made to fail, and the card must keep its old state |
 | A card is reviewed by its owner only, an invalid grade or an extra field gives 422, and a request without a token gives 401 | `tests/features/reviews/test_router.py`, with two users |
 | A card is read with `FOR UPDATE` and with the state that the database has | `tests/features/cards/test_service.py` |

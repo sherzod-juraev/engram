@@ -2,7 +2,8 @@
 
 The scheduler answers one question: given the state of a card and the answer of the user, when is
 the card due again? It implements the SM-2 algorithm. The public names of the package
-`engram.scheduler` are `Grade`, `CardState`, `new_card` and `schedule`.
+`engram.scheduler` are `Grade`, `CardState`, `IntervalRule`, `new_card`, `schedule` and
+`interval_rule`.
 
 ## Types
 
@@ -67,6 +68,13 @@ factor after the update, so a grade acts at once. A new card answered with `GOOD
 | `GOOD` | 2.5 | 1 | 1 day |
 | `GOOD` | 2.5 | 2 | 6 days |
 | `EASY` | 2.6 | 3 | 16 days (6 x 2.6 = 15.6) |
+
+## The rule behind an interval
+
+`interval_rule(repetitions)` names the branch that a review took, from the repetitions that it
+left. It gives `lapse` for 0, `first_pass` for 1, `second_pass` for 2 and `multiplied` for 3 or
+more. `IntervalRule` has one more value, `new`, for a card that has no review. The function stands
+next to `schedule`, because it follows the same conditions and must change with them.
 
 ## Properties
 
