@@ -19,9 +19,9 @@ from engram.features.cards.models import Card
 from engram.features.decks.service import create_deck
 from engram.features.reviews import service
 from engram.features.reviews.models import Review
-from engram.features.reviews.service import list_reviews, review_card
+from engram.features.reviews.service import explain_card, list_reviews, review_card
 from engram.features.users.models import User
-from engram.scheduler import Grade
+from engram.scheduler import Grade, IntervalRule
 from tests.helpers import new_email
 
 pytestmark = pytest.mark.anyio
@@ -279,3 +279,38 @@ async def test_list_reviews_is_empty_for_a_new_card_and_none_for_a_foreign_one(s
     assert await list_reviews(session, owner_id, card.id, params) == ([], 0)
     assert await list_reviews(session, other_id, card.id, params) is None
     assert await list_reviews(session, owner_id, uuid.uuid4(), params) is None
+
+
+async def test_explain_card_names_the_rule_of_the_newest_review(session) -> None:
+    """A new card, three passes in a row and then a lapse give the five rules."""
+    owner_id = await make_user(session)
+    card = await make_card(session, owner_id)
+    new = await explain_card(session, owner_id, card.id)
+    assert new is not None
+    assert (new.rule, new.last_review, new.due) == (IntervalRule.NEW, None, card.due)
+
+    steps = [
+        (Grade.GOOD, NOW, IntervalRule.FIRST_PASS),
+        (Grade.GOOD, NOW + 10 * DAY, IntervalRule.SECOND_PASS),
+        (Grade.GOOD, NOW + 20 * DAY, IntervalRule.MULTIPLIED),
+        (Grade.AGAIN, NOW + 100 * DAY, IntervalRule.LAPSE),
+    ]
+    for grade, moment, rule in steps:
+        await review_card(session, owner_id, card.id, grade, now=moment)
+        explanation = await explain_card(session, owner_id, card.id)
+
+        assert explanation is not None
+        assert explanation.rule is rule
+        assert explanation.last_review is not None
+        assert explanation.last_review.reviewed_at == moment
+        assert explanation.due == card.due
+
+
+async def test_explain_card_is_none_for_a_foreign_or_unknown_card(session) -> None:
+    """Only the owner gets an explanation."""
+    owner_id = await make_user(session)
+    other_id = await make_user(session)
+    card = await make_card(session, owner_id)
+
+    assert await explain_card(session, other_id, card.id) is None
+    assert await explain_card(session, owner_id, uuid.uuid4()) is None

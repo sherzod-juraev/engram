@@ -250,3 +250,47 @@ async def test_history_needs_a_token_and_a_valid_page(client, alice) -> None:
 
     assert anonymous.status_code == status.HTTP_401_UNAUTHORIZED
     assert bad_page.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+async def explanation(client, account, card_id: str):
+    """Ask why a card is due."""
+    return await client.get(f"/cards/{card_id}/explanation", headers=account.headers)
+
+
+async def test_explanation_of_a_new_card_has_no_review(client, alice) -> None:
+    """A new card is due since its creation."""
+    card_id = await make_card(client, alice)
+    card = await client.get(f"/cards/{card_id}", headers=alice.headers)
+
+    response = await explanation(client, alice, card_id)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {"due": card.json()["due"], "rule": "new", "last_review": None}
+
+
+async def test_explanation_after_a_review_gives_the_rule_and_the_review(client, alice) -> None:
+    """The review is the same as the one of the history."""
+    card_id = await make_card(client, alice)
+    reviewed = await review(client, alice, card_id)
+
+    response = await explanation(client, alice, card_id)
+
+    [item] = (await history(client, alice, card_id)).json()["items"]
+    assert response.json() == {
+        "due": reviewed.json()["due"],
+        "rule": "first_pass",
+        "last_review": item,
+    }
+
+
+async def test_explanation_is_only_for_the_owner(client, alice, bob) -> None:
+    """A foreign and an unknown card give the same 404, and no token gives 401."""
+    card_id = await make_card(client, alice)
+
+    foreign = await explanation(client, bob, card_id)
+    unknown = await explanation(client, alice, str(uuid.uuid4()))
+    anonymous = await client.get(f"/cards/{card_id}/explanation")
+
+    assert foreign.status_code == unknown.status_code == status.HTTP_404_NOT_FOUND
+    assert foreign.json() == unknown.json() == CARD_NOT_FOUND
+    assert anonymous.status_code == status.HTTP_401_UNAUTHORIZED

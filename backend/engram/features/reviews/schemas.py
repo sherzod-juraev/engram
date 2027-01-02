@@ -15,7 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from engram.scheduler import Grade
+from engram.scheduler import Grade, IntervalRule
 
 # The grades as the client writes them: the names of the members of `Grade` in lowercase. The
 # model of the review stores the same four names, and a test checks that the lists agree.
@@ -87,3 +87,23 @@ class ReviewRead(BaseModel):
     repetitions_after: int
     due_before: datetime
     due_after: datetime
+
+
+class ExplanationRead(BaseModel):
+    """Why a card is due at its due date, as the API shows it.
+
+    Attributes
+    ----------
+    due : datetime
+        The due date of the card, with time zone.
+    rule : IntervalRule
+        ``new``, ``first_pass``, ``second_pass``, ``multiplied`` or ``lapse``.
+    last_review : ReviewRead | None
+        The review that applied the rule, or ``None`` for the rule ``new``.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    due: datetime
+    rule: IntervalRule
+    last_review: ReviewRead | None
