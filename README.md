@@ -16,7 +16,8 @@ A flashcard web application that schedules reviews with spaced repetition.
 ## Features
 
 - **Study.** Decks and cards with Markdown, a list of the cards that are due, and a review with four grades. Each
-  grade schedules the next review with the SM-2 algorithm and is kept in the history of the card.
+  grade schedules the next review with the SM-2 algorithm and is kept in the history of the card. The history page
+  also says why the card is due at its date.
 - **Account.** Registration and login, and one settings page with the names, email, password and
   the appearance that follows the account: theme, accent color and animations.
 - **Administration.** A list of accounts with search and sorting, creating and deleting accounts,

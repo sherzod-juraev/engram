@@ -9,6 +9,7 @@ import { PageControls } from '../../shared/pagination/PageControls';
 import { usePageParam } from '../../shared/pagination/usePageParam';
 import { useCard } from '../cards/useCard';
 import { useDeck } from '../decks/useDeck';
+import { DueExplanation } from './DueExplanation';
 import { ReviewItem } from './ReviewItem';
 import { useReviewHistory } from './useReviewHistory';
 
@@ -94,6 +95,7 @@ export function HistoryPage() {
           <Markdown text={card.data.front} />
         </BootstrapCard.Body>
       </BootstrapCard>
+      <DueExplanation cardId={cardId} />
       {data.items.length === 0 ? (
         <EmptyState title="This card has not been reviewed yet.">
           <p>Each grade that you give in a review appears here.</p>
