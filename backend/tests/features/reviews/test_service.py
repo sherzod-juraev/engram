@@ -157,18 +157,25 @@ async def test_a_lapse_starts_the_repetitions_again(session) -> None:
     assert (recovery.repetitions_before, recovery.repetitions_after) == (0, 1)
 
 
-async def test_a_card_can_be_reviewed_before_it_is_due(session) -> None:
-    """A review before the due date is accepted, and the old due date is kept in the review."""
+async def test_a_card_that_is_not_due_is_refused_and_nothing_changes(session) -> None:
+    """A review one second before the due date raises, and no review is written."""
     owner_id = await make_user(session)
-    far_due = NOW + 10 * DAY
-    card = await make_card(session, owner_id, due=far_due)
+    due = NOW + timedelta(seconds=1)
+    card = await make_card(session, owner_id, due=due)
 
-    result = await review_card(session, owner_id, card.id, Grade.GOOD, now=NOW)
+    with pytest.raises(service.CardNotDueError):
+        await review_card(session, owner_id, card.id, Grade.GOOD, now=NOW)
 
-    assert result is not None
-    assert card.due == NOW + DAY
-    [review] = await reviews_of(session, card.id)
-    assert review.due_before == far_due
+    assert (card.ease_factor, card.interval_days, card.repetitions, card.due) == (2.5, 0, 0, due)
+    assert await reviews_of(session, card.id) == []
+
+
+async def test_a_card_can_be_reviewed_at_the_moment_it_is_due(session) -> None:
+    """The due date itself belongs to the time in which a review is accepted."""
+    owner_id = await make_user(session)
+    card = await make_card(session, owner_id, due=NOW)
+
+    assert await review_card(session, owner_id, card.id, Grade.GOOD, now=NOW) is card
 
 
 async def test_review_card_uses_one_moment_for_the_scheduler_and_the_review(session) -> None:

@@ -17,7 +17,7 @@ from engram.core.database import get_session
 from engram.features.cards.models import Card
 from engram.features.cards.schemas import CardRead
 from engram.features.reviews.schemas import ReviewCreate
-from engram.features.reviews.service import review_card
+from engram.features.reviews.service import CardNotDueError, review_card
 from engram.features.users.dependencies import get_current_user_id
 
 router = APIRouter(tags=["reviews"])
@@ -26,6 +26,7 @@ _SessionDep = Annotated[AsyncSession, Depends(get_session)]
 _OwnerDep = Annotated[UUID, Depends(get_current_user_id)]
 
 _CARD_NOT_FOUND = "The card was not found"
+_CARD_NOT_DUE = "The card is not due yet"
 
 
 @router.post(
@@ -58,9 +59,13 @@ async def create(
     Raises
     ------
     HTTPException
-        With status 404 if the user has no card with this id.
+        With status 404 if the user has no card with this id, and with status 409 if the card is
+        not due yet.
     """
-    card = await review_card(session, owner_id, card_id, data.to_grade())
+    try:
+        card = await review_card(session, owner_id, card_id, data.to_grade())
+    except CardNotDueError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CARD_NOT_DUE) from error
     if card is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_CARD_NOT_FOUND)
     return card

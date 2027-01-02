@@ -25,6 +25,10 @@ if TYPE_CHECKING:
     from engram.scheduler import Grade
 
 
+class CardNotDueError(Exception):
+    """A card was reviewed before its due date."""
+
+
 async def review_card(
     session: AsyncSession,
     owner_id: UUID,
@@ -40,7 +44,9 @@ async def review_card(
     chain: the state after a review is the state before the next one. The scheduler computes the
     new state from the old one, the card gets the new state, and the review stores both states.
     The change of the card and the new review are committed together, so one cannot exist
-    without the other. A review is allowed before the due date.
+    without the other. A review before the due date is refused, because the scheduler does not
+    use the elapsed time and would treat it as if the whole interval had passed. The check runs
+    after the lock, so of two parallel reviews of the same card only one succeeds.
 
     Parameters
     ----------
@@ -62,11 +68,18 @@ async def review_card(
     Card | None
         The card with its new state, or ``None`` if no card has this id or if its deck belongs to
         another user. In that case nothing is written.
+
+    Raises
+    ------
+    CardNotDueError
+        If the due date of the card is later than the moment of the review. Nothing is written.
     """
     card = await get_card_for_update(session, owner_id, card_id)
     if card is None:
         return None
     moment = now or datetime.now(UTC)
+    if card.due > moment:
+        raise CardNotDueError
     before = CardState(card.ease_factor, card.interval_days, card.repetitions, card.due)
     after = schedule(before, grade, moment)
     card.ease_factor = after.ease_factor
