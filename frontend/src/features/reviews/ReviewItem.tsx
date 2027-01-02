@@ -1,19 +1,7 @@
 import { Badge, ListGroup } from 'react-bootstrap';
 
-import type { Grade, Review } from './types';
-
-/** The label and the color of each grade, as on the buttons of the review. */
-const GRADE_BADGES: Record<Grade, { label: string; color: string }> = {
-  again: { label: 'Again', color: 'danger' },
-  hard: { label: 'Hard', color: 'warning' },
-  good: { label: 'Good', color: 'primary' },
-  easy: { label: 'Easy', color: 'success' },
-};
-
-/** "1 day" and "6 days". */
-function days(number: number): string {
-  return `${String(number)} ${number === 1 ? 'day' : 'days'}`;
-}
+import { days, formatMoment, GRADE_BADGES } from './format';
+import type { Review } from './types';
 
 /** One review of the history: the grade, the moment and what it changed. */
 export function ReviewItem({ review }: { review: Review }) {
@@ -24,10 +12,7 @@ export function ReviewItem({ review }: { review: Review }) {
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
         <Badge bg={color}>{label}</Badge>
         <time dateTime={review.reviewed_at} className="small text-body-secondary">
-          {new Date(review.reviewed_at).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          })}
+          {formatMoment(review.reviewed_at)}
         </time>
       </div>
       <dl className="d-flex flex-wrap column-gap-4 row-gap-1 mb-0 small">

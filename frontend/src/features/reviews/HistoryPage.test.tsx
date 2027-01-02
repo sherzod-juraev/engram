@@ -61,6 +61,7 @@ describe('HistoryPage', () => {
     respondByPath(fetchMock, {
       '/cards/c1': [200, card],
       '/decks/d1': [200, deck],
+      '/cards/c1/explanation': [200, { due: card.due, rule: 'first_pass', last_review: review }],
       '/cards/c1/reviews': (url) => {
         const page = pages[Number(url.searchParams.get('page'))];
         return page === undefined ? [404, { detail: 'No such page' }] : [200, page];
@@ -87,6 +88,20 @@ describe('HistoryPage', () => {
       'href',
       '/decks/d1',
     );
+  });
+
+  it('keeps the history when the explanation cannot be read', async () => {
+    respondByPath(fetchMock, {
+      '/cards/c1': [200, card],
+      '/decks/d1': [200, deck],
+      '/cards/c1/reviews': [200, makePage([review], 1, 1)],
+      '/cards/c1/explanation': [500, { detail: 'Broken' }],
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Reviews of the card' })).toBeInTheDocument();
   });
 
   it('says that a card without reviews has not been reviewed', async () => {

@@ -3,7 +3,7 @@ import type { Page } from '../../shared/api/types';
 import type { Card } from '../cards/types';
 import { PAGE_SIZE } from '../decks/api';
 import type { DeckSummary } from '../decks/types';
-import type { DueTotals, Grade, Review } from './types';
+import type { DueTotals, Explanation, Grade, Review } from './types';
 
 /**
  * Read the next due cards of a deck, the most overdue first. The backend gives at most 10 of them
@@ -32,6 +32,11 @@ export function fetchReviews(
     `/cards/${cardId}/reviews?page=${String(page)}&page_size=${String(HISTORY_PAGE_SIZE)}`,
     { token },
   );
+}
+
+/** Read why a card is due at its due date. The answer 404 means an unknown card. */
+export function fetchExplanation(cardId: string, token: string | undefined): Promise<Explanation> {
+  return apiRequest<Explanation>(`/cards/${cardId}/explanation`, { token });
 }
 
 /** Read one page of the decks that have a due card, newest first. */
