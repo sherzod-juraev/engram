@@ -98,6 +98,10 @@ a normal import, because a library reads its annotations at run time. The settin
 | Index | `ix_<table>_<column 1>_<column 2>...`, with all its columns | `ix_decks_title` |
 
 - Every model is a subclass of `Base`.
+- A model with a UUID primary key `id` takes it from `UUIDPrimaryKeyMixin`, and a model with
+  `created_at` takes it from `CreatedAtMixin`, both in `engram/core/database.py`. The mixins come
+  before `Base`: `class Deck(UUIDPrimaryKeyMixin, CreatedAtMixin, Base)`. A column that only one
+  model has stays in that model.
 - A column that has a unique constraint at its start needs no index of its own. The index of the
   constraint serves the lookups, so `decks` has no `ix_decks_owner_id`.
 
