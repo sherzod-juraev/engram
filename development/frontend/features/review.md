@@ -1,14 +1,15 @@
 # Review
 
-The folder `src/features/reviews/` holds the review page, `/reviews/:deckId`, and the reviews
-page, `/reviews`, which lists the decks with due cards. The button
+The folder `src/features/reviews/` holds the review page, `/reviews/:deckId`, the reviews page,
+`/reviews`, which lists the decks with due cards, and the [history of a card](#history-of-a-card),
+`/cards/:cardId/history`. The button
 Review of a deck with due cards and the button "Review due cards" of the page of the cards lead to
 it.
 
 | File | Holds |
 |:-----|:------|
-| `types.ts` | `Grade`: `again`, `hard`, `good` or `easy`. |
-| `api.ts` | `fetchDueCards`, which reads `GET /decks/{deck_id}/cards/due`, and `reviewCard`, which sends the grade to `POST /cards/{card_id}/reviews`. |
+| `types.ts` | `Grade`: `again`, `hard`, `good` or `easy`. `Review`, one entry of the history, and `DueTotals`. |
+| `api.ts` | `fetchDueCards`, which reads `GET /decks/{deck_id}/cards/due`, and `reviewCard`, which sends the grade to `POST /cards/{card_id}/reviews`. `fetchReviews` reads one page of 20 of `GET /cards/{card_id}/reviews`. |
 | `useDueCards.ts` | The query of the due cards. The list is not kept after the page is left. |
 | `useReviewCard.ts` | The mutation of a grade. |
 | `ReviewCard.tsx` | The front, the button "Show answer", then the back and the four grades. The card turns when the answer is shown, unless animations are off or the device asks for less motion. |
@@ -16,6 +17,9 @@ it.
 | `ReviewPage.tsx` | The first due card, and the messages for loading, errors, no due card and a deck that was not found. |
 | `ReviewsPage.tsx` | The number of due cards and the due decks in numbered pages, each with the button Review. |
 | `useDueDecks.ts`, `useDueTotals.ts` | The queries of `GET /summary/decks?due_only=true` and `GET /summary/due`. The header uses the totals too. |
+| `HistoryPage.tsx` | The front of a card and its reviews in numbered pages, with the messages for loading, errors, no review and a card that was not found. |
+| `ReviewItem.tsx` | One review: the grade, the moment, and the interval and the ease factor before and after. |
+| `useReviewHistory.ts` | The query of one page of the history. |
 
 Both keys start with `DECK_SUMMARIES_KEY`, so every mutation that refreshes the pages of the decks
 also refreshes the due decks and the number in the header. The backend filters the decks, because a
@@ -38,3 +42,14 @@ so `useReviewCard` marks both as out of date.
 
 The backend refuses a card that is not due with 409, for example one that was already graded in
 another window. The page then reads the due cards again and shows the next one.
+
+## History of a card
+
+The item History in the menu of a card leads to `/cards/:cardId/history`. It is a page and not a
+dialog, because the list is split into pages and each page has an address. The page is in
+`reviews`, since `cards` never imports `reviews`; the menu only links by the address.
+
+The page reads the card and one page of its reviews at the same time, then the deck of the card for
+its title in the breadcrumbs. A 404 answer from the card or the history means that the card is not
+there (a foreign card and an unknown card give the same answer). The history is read again on each
+visit, so a grade that was just given is in the list without an extra invalidation.
