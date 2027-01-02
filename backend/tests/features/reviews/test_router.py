@@ -193,3 +193,60 @@ async def test_an_id_that_is_not_a_uuid_gives_422(client, alice) -> None:
     response = await review(client, alice, "not-a-uuid")
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+async def history(client, account, card_id: str, query: str = ""):
+    """Send a request that reads the reviews of a card."""
+    return await client.get(f"/cards/{card_id}/reviews{query}", headers=account.headers)
+
+
+async def test_history_shows_the_state_before_and_after_a_review(client, alice) -> None:
+    """A new card goes from the interval 0 to 1, and the due date of the card is the new one."""
+    card_id = await make_card(client, alice)
+    reviewed = await review(client, alice, card_id)
+
+    response = await history(client, alice, card_id)
+
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert (body["total"], body["page"], body["total_pages"]) == (1, 1, 1)
+    [item] = body["items"]
+    assert item["grade"] == "good"
+    assert (item["interval_days_before"], item["interval_days_after"]) == (0, 1)
+    assert (item["repetitions_before"], item["repetitions_after"]) == (0, 1)
+    assert (item["ease_factor_before"], item["ease_factor_after"]) == (2.5, 2.5)
+    assert item["due_after"] == reviewed.json()["due"]
+    assert "card_id" not in item
+
+
+async def test_history_of_a_new_card_is_an_empty_page(client, alice) -> None:
+    """No review is not an error."""
+    card_id = await make_card(client, alice)
+
+    response = await history(client, alice, card_id)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert (response.json()["items"], response.json()["total"]) == ([], 0)
+
+
+async def test_history_of_a_foreign_or_unknown_card_is_the_same_404(client, alice, bob) -> None:
+    """The answer does not tell whether the id exists."""
+    card_id = await make_card(client, alice)
+    await review(client, alice, card_id)
+
+    foreign = await history(client, bob, card_id)
+    unknown = await history(client, alice, str(uuid.uuid4()))
+
+    assert foreign.status_code == unknown.status_code == status.HTTP_404_NOT_FOUND
+    assert foreign.json() == unknown.json() == CARD_NOT_FOUND
+
+
+async def test_history_needs_a_token_and_a_valid_page(client, alice) -> None:
+    """Without a token the answer is 401, and a page outside the range is 422."""
+    card_id = await make_card(client, alice)
+
+    anonymous = await client.get(f"/cards/{card_id}/reviews")
+    bad_page = await history(client, alice, card_id, "?page=0")
+
+    assert anonymous.status_code == status.HTTP_401_UNAUTHORIZED
+    assert bad_page.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

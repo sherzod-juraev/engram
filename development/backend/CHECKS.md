@@ -154,10 +154,12 @@ The [CI](#continuous-integration) runs these checks on every pull request.
 | The table `reviews` refuses what its constraints forbid, has no default on its state columns, has the index over `card_id` and `reviewed_at` that the planner uses, and a delete cascades from the card, the deck and the user | `tests/features/reviews/test_models.py`, with a real database |
 | The request body accepts only the four grade names, and they are the names of the scheduler `Grade` | `tests/features/reviews/test_schemas.py` |
 | A review gives the SM-2 result that was calculated by hand for each grade, stores the state before and after, and the reviews of a card form one chain | `tests/features/reviews/test_service.py` |
+| A review before the due date gives 409 and writes nothing | `tests/features/reviews/test_service.py` and `test_router.py` |
+| The history of a card is paged with the newest review first, and only its owner reads it | `tests/features/reviews/test_service.py` and `test_router.py` |
 | A review changes the card and writes the review together or not at all | `tests/features/reviews/test_service.py`: the insert is made to fail, and the card must keep its old state |
 | A card is reviewed by its owner only, an invalid grade or an extra field gives 422, and a request without a token gives 401 | `tests/features/reviews/test_router.py`, with two users |
 | A card is read with `FOR UPDATE` and with the state that the database has | `tests/features/cards/test_service.py` |
-| A second review of the same card waits for the lock and starts from the state that the first one wrote | `tests/features/reviews/test_concurrency.py`, with two real connections |
+| A second review of the same card waits for the lock and is then refused, because the card is not due any more | `tests/features/reviews/test_concurrency.py`, with two real connections |
 | An index over several columns is named after all of them | `tests/core/test_database.py` |
 | The features depend on each other only in the allowed direction, with no cycle | `tests/features/test_dependencies.py` |
 | The summary counts the cards and the due cards of each deck in one query, keeps a deck without cards, counts the boundary as due, and never counts the data of another user | `tests/features/summary/test_service.py`, `tests/features/summary/test_router.py`, with a real database |

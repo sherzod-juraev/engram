@@ -19,11 +19,12 @@ columns:
 The ten columns after `card_id` have no default in the database. The application takes them from
 the card and from the scheduler, so a default would be a second copy of that decision.
 
-The endpoint needs the header `Authorization: Bearer <token>`.
+Both endpoints need the header `Authorization: Bearer <token>`.
 
 | Method and path | Request | Success | Errors |
 |:----------------|:--------|:--------|:-------|
 | `POST /cards/{card_id}/reviews` | JSON: `grade`, one of `again`, `hard`, `good` and `easy` | 201: the card with its new state, in the same form as in the feature `cards` | 401; 404: the card; 409: the card is not due; 422: invalid input |
+| `GET /cards/{card_id}/reviews` | Query: `page` and `page_size` | 200: a page of reviews, the newest first, each with `id`, `grade`, `reviewed_at` and the state before and after | 401; 404: the card; 422: invalid query |
 
 The decisions behind it:
 
@@ -56,5 +57,6 @@ The decisions behind it:
   uses the members of `Grade`, whose values are the SM-2 qualities. `ReviewCreate.to_grade`
   converts one to the other. The schema lists the four names itself, and a test checks that they
   are the names of `Grade`, so a new grade of the scheduler cannot be forgotten in one place.
-- **The history has no endpoint yet.** The table is written and indexed for reading, but no
-  endpoint reads it.
+- **The history is paged and read without a lock.** The page has the shared form of
+  `core/pagination.py`. A card that was never reviewed gives an empty page, and a card of another
+  user gives 404.
