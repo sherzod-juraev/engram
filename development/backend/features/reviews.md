@@ -19,12 +19,13 @@ columns:
 The ten columns after `card_id` have no default in the database. The application takes them from
 the card and from the scheduler, so a default would be a second copy of that decision.
 
-Both endpoints need the header `Authorization: Bearer <token>`.
+All endpoints need the header `Authorization: Bearer <token>`.
 
 | Method and path | Request | Success | Errors |
 |:----------------|:--------|:--------|:-------|
 | `POST /cards/{card_id}/reviews` | JSON: `grade`, one of `again`, `hard`, `good` and `easy` | 201: the card with its new state, in the same form as in the feature `cards` | 401; 404: the card; 409: the card is not due; 422: invalid input |
 | `GET /cards/{card_id}/reviews` | Query: `page` and `page_size` | 200: a page of reviews, the newest first, each with `id`, `grade`, `reviewed_at` and the state before and after | 401; 404: the card; 422: invalid query |
+| `GET /cards/{card_id}/explanation` | | 200: `due`, `rule` and `last_review` | 401; 404: the card; 422: invalid id |
 
 The decisions behind it:
 
@@ -60,3 +61,8 @@ The decisions behind it:
 - **The history is paged and read without a lock.** The page has the shared form of
   `core/pagination.py`. A card that was never reviewed gives an empty page, and a card of another
   user gives 404.
+- **The backend says why a card is due.** `rule` is `new`, `first_pass`, `second_pass`,
+  `multiplied` or `lapse`, and `last_review` is the newest review, in the same form as in the
+  history, or null for `new`. The scheduler names the rule (see [the scheduler](../scheduler.md)),
+  so the client does not repeat the conditions of the algorithm. The rule comes from the review and
+  not from the card, because a new card and a card after AGAIN both have no repetitions.
