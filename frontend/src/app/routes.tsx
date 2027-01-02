@@ -9,6 +9,7 @@ import { CardsPage } from '../features/cards/CardsPage';
 import { DecksPage } from '../features/decks/DecksPage';
 import { HomePage } from '../features/home/HomePage';
 import { LegalPage } from '../features/legal/LegalPage';
+import { HistoryPage } from '../features/reviews/HistoryPage';
 import { ReviewPage } from '../features/reviews/ReviewPage';
 import { ReviewsPage } from '../features/reviews/ReviewsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -38,6 +39,7 @@ export const routes: RouteObject[] = [
           { path: '/decks/:deckId', element: <CardsPage /> },
           { path: '/reviews/:deckId', element: <ReviewPage /> },
           { path: '/reviews', element: <ReviewsPage /> },
+          { path: '/cards/:cardId/history', element: <HistoryPage /> },
           // The profile was a page of its own. Old links still work.
           { path: '/profile', element: <Navigate to="/settings" replace /> },
           { path: '/settings', element: <SettingsPage /> },

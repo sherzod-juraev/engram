@@ -7,10 +7,11 @@ of 10, newest first, and `GET /decks/{id}` for the title.
 | File | Holds |
 |:-----|:------|
 | `types.ts` | `Card`, as `CardRead` of the backend gives it, with the fields of the scheduling state, `CardCreate`, the body of a new card, and `CardUpdate`, the body of a change. |
-| `api.ts` | `fetchCards(deckId, page, token)`, `createCard`, `updateCard`, `deleteCard` and `PAGE_SIZE`, which is 10, because a side can be long. |
+| `api.ts` | `fetchCards(deckId, page, token)`, `fetchCard`, `createCard`, `updateCard`, `deleteCard` and `PAGE_SIZE`, which is 10, because a side can be long. |
 | `useCards.ts` | The query of one page. The key is `['cards', deckId, page]`, so the cards of two decks never share a place in the cache. `keepPreviousData` keeps the old page on the screen while the new one loads. |
-| `CardItem.tsx` | One card with both sides and the menu with Edit and Delete. Both sides are Markdown. The front shows two lines and the back three; the button Show more appears only when a text is cut. |
+| `CardItem.tsx` | One card with both sides and the menu with History, Edit and Delete. Both sides are Markdown. The front shows two lines and the back three; the button Show more appears only when a text is cut. |
 | `shared/components/Markdown.tsx`, `MarkdownBody.tsx` | The formatted text of a side, on the cards and in the review. The library is loaded on demand. A single line break stays, HTML stays text, images are not shown and links open in a new tab. |
+| `useCard.ts` | The query of one card, used by the [history page](review.md#history-of-a-card). |
 | `cardCache.ts` | The first part of the query key (`CARDS_KEY`) and `invalidateCards`, which marks the pages of one deck as out of date. |
 | `useCreateCard.ts`, `useUpdateCard.ts`, `useDeleteCard.ts` | The mutations. |
 | `CardFields.tsx` | The two controlled inputs of a card with the switch between Write and Preview. The dialogs that create and edit a card both use them. |

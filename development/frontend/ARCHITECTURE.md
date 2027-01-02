@@ -35,7 +35,7 @@ folder that holds all the API calls.
 `features/` holds `about/` (the about page), `admin/` (the accounts, for admins), `auth/` (register
 and login), `cards/` (the cards of one deck), `decks/` (the list of the decks), `home/` (the landing
 page), `legal/` (the Terms of Service and the Privacy Policy), `profile/` (names, email and
-password), `reviews/` (the review of the due cards) and `settings/` (the settings page and the appearance). `shared/`
+password), `reviews/` (the review of the due cards and the history of a card) and `settings/` (the settings page and the appearance). `shared/`
 holds the [API client](#talking-to-the-api), the [controls of the pages](#pages-of-a-list), the
 [theme](styling.md), common components, the [personal texts and links](#personal-texts-and-links)
 and the helpers for tests.
@@ -49,7 +49,7 @@ The import rules are the same as in the backend:
 
 Features import `auth` to read the token. Besides that, `cards` imports `decks` for the title of the
 deck, and `reviews` imports `decks` and `cards`, which never import `reviews`: they link to the
-review page with an address. `auth` never imports `decks` or `cards`, and `decks` never imports
+review page and the history page with an address. `auth` never imports `decks` or `cards`, and `decks` never imports
 `cards`, which is the same direction as in the backend. No automatic check enforces these rules.
 They are conventions that a review must hold.
 
@@ -106,6 +106,7 @@ page is not loaded again.
 | `/admin` | `AdminPage` in `features/admin/`, behind `RequireAuth` and `RequireAdmin` |
 | `/reviews/:deckId` | `ReviewPage` in `features/reviews/`, behind `RequireAuth` |
 | `/reviews` | `ReviewsPage` in `features/reviews/`, behind `RequireAuth` |
+| `/cards/:cardId/history` | `HistoryPage` in `features/reviews/`, behind `RequireAuth` |
 | any other address | `NotFoundPage` |
 
 All pages are children of `AppLayout`. It draws the header (`AppNavbar`), the Bootstrap
