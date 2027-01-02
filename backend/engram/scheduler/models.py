@@ -7,7 +7,7 @@ and tested without the API and without the database.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -41,6 +41,30 @@ class Grade(IntEnum):
     HARD = 3
     GOOD = 4
     EASY = 5
+
+
+class IntervalRule(StrEnum):
+    """The rule that gave a card its current due date.
+
+    Attributes
+    ----------
+    NEW
+        The card was never reviewed, so it is due from the moment of its creation.
+    FIRST_PASS
+        The first passed review in a row, which gives a fixed first interval.
+    SECOND_PASS
+        The second passed review in a row, which gives a fixed second interval.
+    MULTIPLIED
+        A later passed review: the previous interval times the ease factor.
+    LAPSE
+        The answer was AGAIN, so the card starts again.
+    """
+
+    NEW = "new"
+    FIRST_PASS = "first_pass"
+    SECOND_PASS = "second_pass"
+    MULTIPLIED = "multiplied"
+    LAPSE = "lapse"
 
 
 @dataclass(frozen=True)

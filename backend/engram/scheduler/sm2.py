@@ -6,7 +6,7 @@ import math
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from engram.scheduler.models import CardState, Grade
+from engram.scheduler.models import CardState, Grade, IntervalRule
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -94,6 +94,31 @@ def _next_interval(previous_interval: int, repetitions: int, ease_factor: float)
     if repetitions == 2:
         return SECOND_INTERVAL_DAYS
     return _round_half_up(previous_interval * ease_factor)
+
+
+def interval_rule(repetitions: int) -> IntervalRule:
+    """Name the rule that a review used, from the repetitions that it left.
+
+    It follows the branches of ``schedule`` and ``_next_interval``, so it must change together
+    with them. A card without a review has no such rule: the caller uses ``IntervalRule.NEW``.
+
+    Parameters
+    ----------
+    repetitions : int
+        The number of passed reviews in a row after the review. It is 0 after AGAIN.
+
+    Returns
+    -------
+    IntervalRule
+        The rule of the review.
+    """
+    if repetitions == 0:
+        return IntervalRule.LAPSE
+    if repetitions == 1:
+        return IntervalRule.FIRST_PASS
+    if repetitions == 2:
+        return IntervalRule.SECOND_PASS
+    return IntervalRule.MULTIPLIED
 
 
 def schedule(state: CardState, grade: Grade, now: datetime) -> CardState:
