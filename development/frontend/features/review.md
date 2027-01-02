@@ -8,8 +8,8 @@ it.
 
 | File | Holds |
 |:-----|:------|
-| `types.ts` | `Grade`: `again`, `hard`, `good` or `easy`. `Review`, one entry of the history, and `DueTotals`. |
-| `api.ts` | `fetchDueCards`, which reads `GET /decks/{deck_id}/cards/due`, and `reviewCard`, which sends the grade to `POST /cards/{card_id}/reviews`. `fetchReviews` reads one page of 20 of `GET /cards/{card_id}/reviews`. |
+| `types.ts` | `Grade`: `again`, `hard`, `good` or `easy`. `Review`, one entry of the history, `IntervalRule`, `Explanation` and `DueTotals`. |
+| `api.ts` | `fetchDueCards`, which reads `GET /decks/{deck_id}/cards/due`, and `reviewCard`, which sends the grade to `POST /cards/{card_id}/reviews`. `fetchReviews` reads one page of 20 of `GET /cards/{card_id}/reviews`, and `fetchExplanation` reads `GET /cards/{card_id}/explanation`. |
 | `useDueCards.ts` | The query of the due cards. The list is not kept after the page is left. |
 | `useReviewCard.ts` | The mutation of a grade. |
 | `ReviewCard.tsx` | The front, the button "Show answer", then the back and the four grades. The card turns when the answer is shown, unless animations are off or the device asks for less motion. |
@@ -20,6 +20,8 @@ it.
 | `HistoryPage.tsx` | The front of a card and its reviews in numbered pages, with the messages for loading, errors, no review and a card that was not found. |
 | `ReviewItem.tsx` | One review: the grade, the moment, and the interval and the ease factor before and after. |
 | `useReviewHistory.ts` | The query of one page of the history. |
+| `DueExplanation.tsx`, `useExplanation.ts` | The block "Why this due date?" and its query. |
+| `format.ts` | The labels of the grades and the text of a number of days and of a moment. |
 
 Both keys start with `DECK_SUMMARIES_KEY`, so every mutation that refreshes the pages of the decks
 also refreshes the due decks and the number in the header. The backend filters the decks, because a
@@ -53,3 +55,9 @@ The page reads the card and one page of its reviews at the same time, then the d
 its title in the breadcrumbs. A 404 answer from the card or the history means that the card is not
 there (a foreign card and an unknown card give the same answer). The history is read again on each
 visit, so a grade that was just given is in the list without an extra invalidation.
+
+The block "Why this due date?" shows one text for each rule of the backend. The frontend does not
+decide which rule applied, and it takes every number from the last review. It only compares `due`
+with the clock of the browser to say whether the card is due now. The block has its own query and
+its own error with the button Retry, so a failure there leaves the history on the screen. The
+numbers of a multiplied interval are joined by "≈", because the backend rounds to whole days.
